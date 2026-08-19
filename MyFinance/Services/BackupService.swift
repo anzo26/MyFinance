@@ -1,0 +1,627 @@
+import CryptoKit
+import Foundation
+import Security
+import SwiftData
+import SwiftUI
+import UniformTypeIdentifiers
+
+struct BackupAccount: Codable {
+    let id: UUID
+    let name: String
+    let typeRawValue: String
+    let currencyCode: String
+    let openingBalance: Decimal
+    let createdAt: Date
+    let sortOrder: Int
+    let isArchived: Bool
+}
+
+struct BackupCategory: Codable {
+    let id: UUID
+    let name: String
+    let icon: String
+    let typeRawValue: String
+    let sortOrder: Int
+    let isArchived: Bool
+    let colorKey: String?
+}
+
+struct BackupTransaction: Codable {
+    let id: UUID
+    let typeRawValue: String
+    let amount: Decimal
+    let date: Date
+    let note: String
+    let accountID: UUID?
+    let transferAccountID: UUID?
+    let categoryID: UUID?
+    let createdAt: Date
+    let updatedAt: Date
+}
+
+struct BackupSnapshot: Codable {
+    let id: UUID
+    let accountID: UUID?
+    let date: Date
+    let balance: Decimal
+}
+
+struct BackupPayload: Codable {
+    let version: Int
+    let exportedAt: Date
+    let accounts: [BackupAccount]
+    let categories: [BackupCategory]
+    let transactions: [BackupTransaction]
+    let snapshots: [BackupSnapshot]
+}
+
+private struct EncryptedBackupEnvelope: Codable {
+    let format: String
+    let version: Int
+    let cipher: String
+    let kdf: String
+    let iterations: Int
+    let salt: Data
+    let sealedPayload: Data
+}
+
+struct BackupDocument: FileDocument {
+    static var readableContentTypes: [UTType] { [.data] }
+    var data: Data
+
+    init(data: Data) {
+        self.data = data
+    }
+
+    init(configuration: ReadConfiguration) throws {
+        self.data = configuration.file.regularFileContents ?? Data()
+    }
+
+    func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper {
+        FileWrapper(regularFileWithContents: data)
+    }
+}
+
+enum BackupService {
+    static let minimumBackupPasswordLength = 12
+
+    private static let payloadVersion = 1
+    private static let envelopeFormat = "com.myfinance.encrypted-backup"
+    private static let envelopeVersion = 1
+    private static let cipherName = "AES-256-GCM"
+    private static let kdfName = "PBKDF2-HMAC-SHA256"
+    private static let pbkdf2Iterations = 210_000
+    private static let saltByteCount = 16
+    private static let keyByteCount = 32
+
+    @MainActor
+    static func makePayloadData(
+        accounts: [Account],
+        categories: [Category],
+        transactions: [FinanceTransaction],
+        snapshots: [BalanceSnapshot]
+    ) throws -> Data {
+        let payload = BackupPayload(
+            version: payloadVersion,
+            exportedAt: .now,
+            accounts: accounts.map {
+                BackupAccount(
+                    id: $0.id,
+                    name: $0.name,
+                    typeRawValue: $0.typeRawValue,
+                    currencyCode: $0.currencyCode,
+                    openingBalance: $0.openingBalance,
+                    createdAt: $0.createdAt,
+                    sortOrder: $0.sortOrder,
+                    isArchived: $0.isArchived
+                )
+            },
+            categories: categories.map {
+                BackupCategory(
+                    id: $0.id,
+                    name: $0.name,
+                    icon: $0.icon,
+                    typeRawValue: $0.typeRawValue,
+                    sortOrder: $0.sortOrder,
+                    isArchived: $0.isArchived,
+                    colorKey: $0.categoryColor.rawValue
+                )
+            },
+            transactions: transactions.map {
+                BackupTransaction(
+                    id: $0.id,
+                    typeRawValue: $0.typeRawValue,
+                    amount: $0.amount,
+                    date: $0.date,
+                    note: $0.note,
+                    accountID: $0.account?.id,
+                    transferAccountID: $0.transferAccount?.id,
+                    categoryID: $0.category?.id,
+                    createdAt: $0.createdAt,
+                    updatedAt: $0.updatedAt
+                )
+            },
+            snapshots: snapshots.map {
+                BackupSnapshot(
+                    id: $0.id,
+                    accountID: $0.account?.id,
+                    date: $0.date,
+                    balance: $0.balance
+                )
+            }
+        )
+
+        return try encodePayload(payload)
+    }
+
+    static func encryptPayloadData(_ payloadData: Data, password: String) throws -> Data {
+        guard password.count >= minimumBackupPasswordLength else {
+            throw BackupError.passwordTooShort
+        }
+
+        let salt = try secureRandomData(count: saltByteCount)
+        let key = try deriveKey(
+            password: password,
+            salt: salt,
+            iterations: pbkdf2Iterations,
+            keyByteCount: keyByteCount
+        )
+
+        let authenticatedMetadata = makeAuthenticatedMetadata(iterations: pbkdf2Iterations)
+        let sealedBox = try AES.GCM.seal(
+            payloadData,
+            using: key,
+            authenticating: authenticatedMetadata
+        )
+
+        guard let combined = sealedBox.combined else {
+            throw BackupError.encryptionFailed
+        }
+
+        let envelope = EncryptedBackupEnvelope(
+            format: envelopeFormat,
+            version: envelopeVersion,
+            cipher: cipherName,
+            kdf: kdfName,
+            iterations: pbkdf2Iterations,
+            salt: salt,
+            sealedPayload: combined
+        )
+
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys]
+        return try encoder.encode(envelope)
+    }
+
+    static func decryptPayloadData(_ encryptedData: Data, password: String) throws -> Data {
+        let envelope: EncryptedBackupEnvelope
+
+        do {
+            envelope = try JSONDecoder().decode(EncryptedBackupEnvelope.self, from: encryptedData)
+        } catch {
+            throw BackupError.invalidEncryptedBackup
+        }
+
+        guard envelope.format == envelopeFormat else {
+            throw BackupError.invalidEncryptedBackup
+        }
+        guard envelope.version == envelopeVersion else {
+            throw BackupError.unsupportedEncryptedBackupVersion
+        }
+        guard envelope.cipher == cipherName, envelope.kdf == kdfName else {
+            throw BackupError.unsupportedEncryptionScheme
+        }
+        guard (100_000...1_000_000).contains(envelope.iterations) else {
+            throw BackupError.invalidEncryptedBackup
+        }
+        guard envelope.salt.count == saltByteCount else {
+            throw BackupError.invalidEncryptedBackup
+        }
+        guard !password.isEmpty else {
+            throw BackupError.invalidPasswordOrCorruptedBackup
+        }
+
+        do {
+            let key = try deriveKey(
+                password: password,
+                salt: envelope.salt,
+                iterations: envelope.iterations,
+                keyByteCount: keyByteCount
+            )
+            let sealedBox = try AES.GCM.SealedBox(combined: envelope.sealedPayload)
+            return try AES.GCM.open(
+                sealedBox,
+                using: key,
+                authenticating: makeAuthenticatedMetadata(iterations: envelope.iterations)
+            )
+        } catch let error as BackupError {
+            throw error
+        } catch {
+            throw BackupError.invalidPasswordOrCorruptedBackup
+        }
+    }
+
+    static func decodePayloadData(_ payloadData: Data) throws -> BackupPayload {
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+
+        let payload: BackupPayload
+        do {
+            payload = try decoder.decode(BackupPayload.self, from: payloadData)
+        } catch {
+            throw BackupError.invalidDecryptedPayload
+        }
+
+        guard payload.version == payloadVersion else {
+            throw BackupError.unsupportedVersion
+        }
+        try validate(payload: payload)
+        return payload
+    }
+
+    static func validate(payload: BackupPayload) throws {
+        guard payload.version == payloadVersion else {
+            throw BackupError.unsupportedVersion
+        }
+
+        let accountIDs = Set(payload.accounts.map(\.id))
+        let categoryIDs = Set(payload.categories.map(\.id))
+        let transactionIDs = Set(payload.transactions.map(\.id))
+        let snapshotIDs = Set(payload.snapshots.map(\.id))
+
+        guard accountIDs.count == payload.accounts.count,
+              categoryIDs.count == payload.categories.count,
+              transactionIDs.count == payload.transactions.count,
+              snapshotIDs.count == payload.snapshots.count else {
+            throw BackupError.invalidPayload("Backup vsebuje podvojene identifikatorje.")
+        }
+
+        for account in payload.accounts {
+            guard AccountType(rawValue: account.typeRawValue) != nil else {
+                throw BackupError.invalidPayload("Backup vsebuje neznano vrsto računa.")
+            }
+            guard !account.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+                  !account.currencyCode.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+                throw BackupError.invalidPayload("Backup vsebuje račun brez veljavnega imena ali valute.")
+            }
+        }
+
+        for category in payload.categories {
+            guard CategoryType(rawValue: category.typeRawValue) != nil else {
+                throw BackupError.invalidPayload("Backup vsebuje neznano vrsto kategorije.")
+            }
+            guard !category.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+                throw BackupError.invalidPayload("Backup vsebuje kategorijo brez imena.")
+            }
+            if let colorKey = category.colorKey, CategoryColor(rawValue: colorKey) == nil {
+                throw BackupError.invalidPayload("Backup vsebuje neznano barvo kategorije.")
+            }
+        }
+
+        for transaction in payload.transactions {
+            guard let type = TransactionType(rawValue: transaction.typeRawValue) else {
+                throw BackupError.invalidPayload("Backup vsebuje neznano vrsto transakcije.")
+            }
+            guard transaction.amount > 0 else {
+                throw BackupError.invalidPayload("Backup vsebuje transakcijo z neveljavnim zneskom.")
+            }
+            guard let accountID = transaction.accountID, accountIDs.contains(accountID) else {
+                throw BackupError.invalidPayload("Backup vsebuje transakcijo brez veljavnega računa.")
+            }
+
+            switch type {
+            case .transfer:
+                guard transaction.categoryID == nil,
+                      let transferAccountID = transaction.transferAccountID,
+                      accountIDs.contains(transferAccountID),
+                      transferAccountID != accountID else {
+                    throw BackupError.invalidPayload("Backup vsebuje neveljaven prenos med računi.")
+                }
+            case .income, .expense:
+                guard transaction.transferAccountID == nil else {
+                    throw BackupError.invalidPayload("Backup vsebuje neveljavno povezavo med transakcijo in računom.")
+                }
+                if let categoryID = transaction.categoryID {
+                    guard categoryIDs.contains(categoryID) else {
+                        throw BackupError.invalidPayload("Backup vsebuje transakcijo z neveljavno kategorijo.")
+                    }
+                    if let category = payload.categories.first(where: { $0.id == categoryID }) {
+                        let expectedType = type == .income ? CategoryType.income.rawValue : CategoryType.expense.rawValue
+                        guard category.typeRawValue == expectedType else {
+                            throw BackupError.invalidPayload("Backup vsebuje transakcijo z napačno vrsto kategorije.")
+                        }
+                    }
+                }
+            }
+        }
+
+        for snapshot in payload.snapshots {
+            if let accountID = snapshot.accountID, !accountIDs.contains(accountID) {
+                throw BackupError.invalidPayload("Backup vsebuje posnetek stanja z neveljavnim računom.")
+            }
+        }
+    }
+
+    @MainActor
+    static func restore(payload: BackupPayload, context: ModelContext) throws {
+        try validate(payload: payload)
+
+        let wasAutosaveEnabled = context.autosaveEnabled
+        context.autosaveEnabled = false
+        defer { context.autosaveEnabled = wasAutosaveEnabled }
+
+        // Commit any existing pending changes first, so rollback below always
+        // returns to a fully persisted pre-restore state.
+        if context.hasChanges {
+            try context.save()
+        }
+
+        let oldTransactions = try context.fetch(FetchDescriptor<FinanceTransaction>())
+        let oldSnapshots = try context.fetch(FetchDescriptor<BalanceSnapshot>())
+        let oldCategories = try context.fetch(FetchDescriptor<Category>())
+        let oldAccounts = try context.fetch(FetchDescriptor<Account>())
+
+        let oldTransactionMap = Dictionary(uniqueKeysWithValues: oldTransactions.map { ($0.id, $0) })
+        let oldSnapshotMap = Dictionary(uniqueKeysWithValues: oldSnapshots.map { ($0.id, $0) })
+        let oldCategoryMap = Dictionary(uniqueKeysWithValues: oldCategories.map { ($0.id, $0) })
+        let oldAccountMap = Dictionary(uniqueKeysWithValues: oldAccounts.map { ($0.id, $0) })
+
+        do {
+            var accountMap: [UUID: Account] = [:]
+            for item in payload.accounts {
+                guard let accountType = AccountType(rawValue: item.typeRawValue) else {
+                    throw BackupError.invalidPayload("Backup vsebuje neznano vrsto računa.")
+                }
+
+                let account: Account
+                if let existing = oldAccountMap[item.id] {
+                    existing.name = item.name
+                    existing.type = accountType
+                    existing.currencyCode = item.currencyCode
+                    existing.openingBalance = item.openingBalance
+                    existing.createdAt = item.createdAt
+                    existing.sortOrder = item.sortOrder
+                    existing.isArchived = item.isArchived
+                    account = existing
+                } else {
+                    account = Account(
+                        id: item.id,
+                        name: item.name,
+                        type: accountType,
+                        currencyCode: item.currencyCode,
+                        openingBalance: item.openingBalance,
+                        createdAt: item.createdAt,
+                        sortOrder: item.sortOrder,
+                        isArchived: item.isArchived
+                    )
+                    context.insert(account)
+                }
+                accountMap[item.id] = account
+            }
+
+            var categoryMap: [UUID: Category] = [:]
+            for item in payload.categories {
+                guard let categoryType = CategoryType(rawValue: item.typeRawValue) else {
+                    throw BackupError.invalidPayload("Backup vsebuje neznano vrsto kategorije.")
+                }
+
+                let category: Category
+                if let existing = oldCategoryMap[item.id] {
+                    existing.name = item.name
+                    existing.icon = item.icon
+                    existing.type = categoryType
+                    existing.sortOrder = item.sortOrder
+                    existing.isArchived = item.isArchived
+                    existing.colorKey = item.colorKey
+                    category = existing
+                } else {
+                    category = Category(
+                        id: item.id,
+                        name: item.name,
+                        icon: item.icon,
+                        type: categoryType,
+                        sortOrder: item.sortOrder,
+                        isArchived: item.isArchived,
+                        colorKey: item.colorKey
+                    )
+                    context.insert(category)
+                }
+                categoryMap[item.id] = category
+            }
+
+            for item in payload.transactions {
+                guard let transactionType = TransactionType(rawValue: item.typeRawValue),
+                      let accountID = item.accountID,
+                      let account = accountMap[accountID] else {
+                    throw BackupError.invalidPayload("Backup vsebuje neveljavno transakcijo.")
+                }
+
+                let transferAccount = item.transferAccountID.flatMap { accountMap[$0] }
+                let category = item.categoryID.flatMap { categoryMap[$0] }
+
+                if let existing = oldTransactionMap[item.id] {
+                    existing.type = transactionType
+                    existing.amount = item.amount.magnitude
+                    existing.date = item.date
+                    existing.note = item.note
+                    existing.account = account
+                    existing.transferAccount = transferAccount
+                    existing.category = category
+                    existing.createdAt = item.createdAt
+                    existing.updatedAt = item.updatedAt
+                } else {
+                    context.insert(
+                        FinanceTransaction(
+                            id: item.id,
+                            type: transactionType,
+                            amount: item.amount,
+                            date: item.date,
+                            note: item.note,
+                            account: account,
+                            transferAccount: transferAccount,
+                            category: category,
+                            createdAt: item.createdAt,
+                            updatedAt: item.updatedAt
+                        )
+                    )
+                }
+            }
+
+            for item in payload.snapshots {
+                let account = item.accountID.flatMap { accountMap[$0] }
+                if let existing = oldSnapshotMap[item.id] {
+                    existing.account = account
+                    existing.date = item.date
+                    existing.balance = item.balance
+                } else {
+                    context.insert(
+                        BalanceSnapshot(
+                            id: item.id,
+                            account: account,
+                            date: item.date,
+                            balance: item.balance
+                        )
+                    )
+                }
+            }
+
+            let transactionIDs = Set(payload.transactions.map(\.id))
+            let snapshotIDs = Set(payload.snapshots.map(\.id))
+            let categoryIDs = Set(payload.categories.map(\.id))
+            let accountIDs = Set(payload.accounts.map(\.id))
+
+            for item in oldTransactions where !transactionIDs.contains(item.id) {
+                context.delete(item)
+            }
+            for item in oldSnapshots where !snapshotIDs.contains(item.id) {
+                context.delete(item)
+            }
+            for item in oldCategories where !categoryIDs.contains(item.id) {
+                context.delete(item)
+            }
+            for item in oldAccounts where !accountIDs.contains(item.id) {
+                context.delete(item)
+            }
+
+            // One persistence boundary: a failed save can be rolled back to the
+            // exact committed state that existed before restore started.
+            try context.save()
+        } catch {
+            context.rollback()
+            throw error
+        }
+    }
+
+    private static func encodePayload(_ payload: BackupPayload) throws -> Data {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+        encoder.dateEncodingStrategy = .iso8601
+        return try encoder.encode(payload)
+    }
+
+    private static func makeAuthenticatedMetadata(iterations: Int) -> Data {
+        Data(
+            "\(envelopeFormat)|\(envelopeVersion)|\(cipherName)|\(kdfName)|\(iterations)".utf8
+        )
+    }
+
+    private static func secureRandomData(count: Int) throws -> Data {
+        var bytes = [UInt8](repeating: 0, count: count)
+        let status = bytes.withUnsafeMutableBytes { buffer in
+            guard let baseAddress = buffer.baseAddress else { return errSecParam }
+            return SecRandomCopyBytes(kSecRandomDefault, count, baseAddress)
+        }
+
+        guard status == errSecSuccess else {
+            throw BackupError.randomGenerationFailed
+        }
+        return Data(bytes)
+    }
+
+    /// PBKDF2-HMAC-SHA256 (RFC 8018) implemented with CryptoKit HMAC primitives.
+    /// The envelope stores the iteration count so future versions can raise it
+    /// while remaining able to restore existing backups.
+    private static func deriveKey(
+        password: String,
+        salt: Data,
+        iterations: Int,
+        keyByteCount: Int
+    ) throws -> SymmetricKey {
+        guard iterations > 0, keyByteCount > 0 else {
+            throw BackupError.invalidEncryptedBackup
+        }
+
+        let passwordKey = SymmetricKey(data: Data(password.utf8))
+        let hashByteCount = SHA256.byteCount
+        let blockCount = Int(ceil(Double(keyByteCount) / Double(hashByteCount)))
+        var derivedBytes = [UInt8]()
+        derivedBytes.reserveCapacity(blockCount * hashByteCount)
+
+        for blockIndex in 1...blockCount {
+            var blockData = salt
+            var index = UInt32(blockIndex).bigEndian
+            withUnsafeBytes(of: &index) { rawBuffer in
+                blockData.append(contentsOf: rawBuffer)
+            }
+
+            var u = Array(HMAC<SHA256>.authenticationCode(for: blockData, using: passwordKey))
+            var blockResult = u
+
+            if iterations > 1 {
+                for _ in 1..<iterations {
+                    u = Array(
+                        HMAC<SHA256>.authenticationCode(
+                            for: Data(u),
+                            using: passwordKey
+                        )
+                    )
+                    for byteIndex in blockResult.indices {
+                        blockResult[byteIndex] ^= u[byteIndex]
+                    }
+                }
+            }
+
+            derivedBytes.append(contentsOf: blockResult)
+        }
+
+        return SymmetricKey(data: Data(derivedBytes.prefix(keyByteCount)))
+    }
+}
+
+enum BackupError: LocalizedError {
+    case passwordTooShort
+    case unsupportedVersion
+    case unsupportedEncryptedBackupVersion
+    case unsupportedEncryptionScheme
+    case invalidEncryptedBackup
+    case invalidDecryptedPayload
+    case invalidPasswordOrCorruptedBackup
+    case randomGenerationFailed
+    case encryptionFailed
+    case invalidPayload(String)
+
+    var errorDescription: String? {
+        switch self {
+        case .passwordTooShort:
+            "Geslo za backup mora imeti vsaj \(BackupService.minimumBackupPasswordLength) znakov."
+        case .unsupportedVersion:
+            "Ta različica podatkov v backupu ni podprta."
+        case .unsupportedEncryptedBackupVersion:
+            "Ta različica šifrirane backup datoteke ni podprta."
+        case .unsupportedEncryptionScheme:
+            "Način šifriranja te backup datoteke ni podprt."
+        case .invalidEncryptedBackup:
+            "Izbrana datoteka ni veljaven šifriran My Finance backup."
+        case .invalidDecryptedPayload:
+            "Backup je bil dešifriran, vendar njegova vsebina ni veljavna."
+        case .invalidPasswordOrCorruptedBackup:
+            "Geslo ni pravilno ali pa je backup datoteka poškodovana."
+        case .randomGenerationFailed:
+            "Ni bilo mogoče varno ustvariti naključnih podatkov za šifriranje."
+        case .encryptionFailed:
+            "Backupa ni bilo mogoče šifrirati."
+        case .invalidPayload(let reason):
+            reason
+        }
+    }
+}
