@@ -5,6 +5,7 @@ struct AccountListView: View {
     @Environment(\.modelContext) private var modelContext
     @AppStorage(AppStorageKeys.defaultTransactionAccountID) private var defaultTransactionAccountID = ""
     @AppStorage(AppStorageKeys.baseCurrency) private var baseCurrency = "EUR"
+    @AppStorage(AppStorageKeys.amountsHidden) private var amountsHidden = false
 
     @Query(sort: [SortDescriptor(\Account.sortOrder), SortDescriptor(\Account.createdAt)])
     private var accounts: [Account]
@@ -42,7 +43,7 @@ struct AccountListView: View {
                             .font(.subheadline.weight(.semibold))
                             .foregroundStyle(.secondary)
 
-                        Text(MoneyFormatter.string(activeAccountsTotal, currencyCode: baseCurrency))
+                        Text(amountsHidden ? "******" : MoneyFormatter.string(activeAccountsTotal, currencyCode: baseCurrency))
                             .font(.title2.weight(.bold))
                             .monospacedDigit()
                     }
@@ -217,6 +218,7 @@ struct AccountListView: View {
 struct AccountRow: View {
     let account: Account
     let transactions: [FinanceTransaction]
+    @AppStorage(AppStorageKeys.amountsHidden) private var amountsHidden = false
 
     var body: some View {
         HStack(spacing: 12) {
@@ -237,7 +239,7 @@ struct AccountRow: View {
 
             Spacer()
 
-            Text(MoneyFormatter.string(
+            Text(amountsHidden ? "******" : MoneyFormatter.string(
                 FinanceCalculator.balance(for: account, transactions: transactions),
                 currencyCode: account.currencyCode
             ))

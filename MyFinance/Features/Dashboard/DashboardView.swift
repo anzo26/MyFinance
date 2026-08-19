@@ -9,6 +9,7 @@ struct DashboardView: View {
     }
 
     @AppStorage(AppStorageKeys.baseCurrency) private var baseCurrency = "EUR"
+    @AppStorage(AppStorageKeys.amountsHidden) private var amountsHidden = false
     @Query(sort: [SortDescriptor(\Account.sortOrder), SortDescriptor(\Account.createdAt)])
     private var accounts: [Account]
     @Query(sort: \FinanceTransaction.date, order: .reverse)
@@ -42,6 +43,10 @@ struct DashboardView: View {
         return currentNetWorth - previous
     }
 
+    private func protectedAmount(_ value: String) -> String {
+        amountsHidden ? "******" : value
+    }
+
     private var savingsRateText: String {
         guard let rate = FinanceCalculator.savingsRate(
             income: monthValues.income,
@@ -71,8 +76,10 @@ struct DashboardView: View {
                     } else {
                         SummaryCard(
                             title: "Neto premoženje",
-                            value: MoneyFormatter.string(currentNetWorth, currencyCode: baseCurrency),
-                            subtitle: "Ta mesec: \(MoneyFormatter.signedString(monthChange, currencyCode: baseCurrency))",
+                            value: protectedAmount(MoneyFormatter.string(currentNetWorth, currencyCode: baseCurrency)),
+                            subtitle: amountsHidden
+                                ? "Ta mesec: ******"
+                                : "Ta mesec: \(MoneyFormatter.signedString(monthChange, currencyCode: baseCurrency))",
                             systemImage: "chart.line.uptrend.xyaxis",
                             accent: .teal
                         )
@@ -80,14 +87,14 @@ struct DashboardView: View {
                         HStack(spacing: 12) {
                             SummaryCard(
                                 title: "Prihodki",
-                                value: MoneyFormatter.string(monthValues.income, currencyCode: baseCurrency),
+                                value: protectedAmount(MoneyFormatter.string(monthValues.income, currencyCode: baseCurrency)),
                                 subtitle: "Ta mesec",
                                 systemImage: "arrow.down.left",
                                 accent: .green
                             )
                             SummaryCard(
                                 title: "Odhodki",
-                                value: MoneyFormatter.string(monthValues.expenses, currencyCode: baseCurrency),
+                                value: protectedAmount(MoneyFormatter.string(monthValues.expenses, currencyCode: baseCurrency)),
                                 subtitle: "Ta mesec",
                                 systemImage: "arrow.up.right",
                                 accent: .red
@@ -96,7 +103,7 @@ struct DashboardView: View {
 
                         SummaryCard(
                             title: "Stopnja prihranka",
-                            value: savingsRateText,
+                            value: protectedAmount(savingsRateText),
                             subtitle: "(prihodki − odhodki) / prihodki",
                             systemImage: "percent",
                             accent: .blue
@@ -159,6 +166,16 @@ struct DashboardView: View {
                 .padding(.bottom, 80)
             }
             .navigationTitle("Pregled")
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button {
+                        amountsHidden.toggle()
+                    } label: {
+                        Image(systemName: amountsHidden ? "eye.slash" : "eye")
+                    }
+                    .accessibilityLabel(amountsHidden ? "Prikaži zneske" : "Skrij zneske")
+                }
+            }
         }
     }
 

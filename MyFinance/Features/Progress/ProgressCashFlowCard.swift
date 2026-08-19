@@ -4,6 +4,7 @@ import SwiftUI
 struct ProgressCashFlowCard: View {
     let analytics: ProgressAnalytics
     let currencyCode: String
+    @AppStorage(AppStorageKeys.amountsHidden) private var amountsHidden = false
 
     private var savingsRateText: String {
         guard let rate = analytics.savingsRate else { return "-" }
@@ -49,9 +50,9 @@ struct ProgressCashFlowCard: View {
                             .font(.caption)
                             .foregroundStyle(.secondary)
 
-                        Text(MoneyFormatter.signedString(analytics.savings, currencyCode: currencyCode))
+                        Text(amountsHidden ? "******" : MoneyFormatter.signedString(analytics.savings, currencyCode: currencyCode))
                             .font(.title3.weight(.bold))
-                            .foregroundStyle(analytics.savings >= 0 ? Color.green : Color.red)
+                            .foregroundStyle(amountsHidden ? Color.secondary : (analytics.savings >= 0 ? Color.green : Color.red))
                             .monospacedDigit()
                             .lineLimit(1)
                             .minimumScaleFactor(0.75)
@@ -64,9 +65,9 @@ struct ProgressCashFlowCard: View {
                             .font(.caption)
                             .foregroundStyle(.secondary)
 
-                        Text(savingsRateText)
+                        Text(amountsHidden ? "******" : savingsRateText)
                             .font(.headline.weight(.bold))
-                            .foregroundStyle(savingsRateTint)
+                            .foregroundStyle(amountsHidden ? Color.secondary : savingsRateTint)
                             .monospacedDigit()
                     }
                 }
@@ -116,7 +117,13 @@ struct ProgressCashFlowCard: View {
                     AxisMarks(values: .automatic(desiredCount: 7))
                 }
                 .chartYAxis {
-                    AxisMarks(position: .leading)
+                    AxisMarks(position: .leading) { _ in
+                        AxisGridLine()
+                        AxisTick()
+                        if !amountsHidden {
+                            AxisValueLabel()
+                        }
+                    }
                 }
                 .frame(height: 240)
             }
@@ -130,9 +137,9 @@ struct ProgressCashFlowCard: View {
                 .font(.caption)
                 .foregroundStyle(.secondary)
 
-            Text(MoneyFormatter.string(value, currencyCode: currencyCode))
+            Text(amountsHidden ? "******" : MoneyFormatter.string(value, currencyCode: currencyCode))
                 .font(.headline.weight(.bold))
-                .foregroundStyle(color)
+                .foregroundStyle(amountsHidden ? Color.secondary : color)
                 .monospacedDigit()
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)

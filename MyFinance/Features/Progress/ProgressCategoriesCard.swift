@@ -4,6 +4,7 @@ import SwiftUI
 struct ProgressCategoriesCard: View {
     let analytics: ProgressAnalytics
     let currencyCode: String
+    @AppStorage(AppStorageKeys.amountsHidden) private var amountsHidden = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
@@ -38,7 +39,7 @@ struct ProgressCategoriesCard: View {
                         Text("Odhodki")
                             .font(.caption)
                             .foregroundStyle(.secondary)
-                        Text(MoneyFormatter.string(analytics.totalSpending, currencyCode: currencyCode))
+                        Text(amountsHidden ? "******" : MoneyFormatter.string(analytics.totalSpending, currencyCode: currencyCode))
                             .font(.subheadline.weight(.semibold))
                             .monospacedDigit()
                     }
@@ -80,7 +81,7 @@ struct ProgressCategoriesCard: View {
 
                 Spacer()
 
-                Text(MoneyFormatter.string(item.amount, currencyCode: currencyCode))
+                Text(amountsHidden ? "******" : MoneyFormatter.string(item.amount, currencyCode: currencyCode))
                     .font(.subheadline.weight(.semibold))
                     .monospacedDigit()
             }
