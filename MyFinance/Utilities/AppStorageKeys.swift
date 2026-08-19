@@ -6,4 +6,6 @@ enum AppStorageKeys {
     static let baseCurrency = "baseCurrency"
     static let defaultTransactionAccountID = "defaultTransactionAccountID"
     static let appearanceMode = "appearanceMode"
+    static let hasSeededDefaultCategories = "hasSeededDefaultCategories"
+    static let amountsHidden = "amountsHidden"
 }

@@ -3,17 +3,36 @@ import SwiftData
 
 struct CategoryListView: View {
     @Environment(\.modelContext) private var modelContext
+
     @Query(sort: [SortDescriptor(\Category.typeRawValue), SortDescriptor(\Category.sortOrder)])
     private var categories: [Category]
 
+    @Query private var transactions: [FinanceTransaction]
+
     @State private var showEditor = false
     @State private var editingCategory: Category?
+    @State private var categoryPendingDeletion: Category?
     @State private var persistenceErrorMessage: String?
+
+    private var archivedCategories: [Category] {
+        categories
+            .filter(\.isArchived)
+            .sorted { lhs, rhs in
+                if lhs.typeRawValue == rhs.typeRawValue {
+                    return lhs.sortOrder < rhs.sortOrder
+                }
+                return lhs.typeRawValue < rhs.typeRawValue
+            }
+    }
 
     var body: some View {
         List {
             categorySection(type: .expense)
             categorySection(type: .income)
+
+            if !archivedCategories.isEmpty {
+                archivedSection
+            }
         }
         .navigationTitle("Kategorije")
         .toolbar {
@@ -32,25 +51,79 @@ struct CategoryListView: View {
             CategoryEditorView(category: category)
         }
         .alert(
-            "Kategorije ni mogoče arhivirati",
+            "Izbriši kategorijo?",
+            isPresented: Binding(
+                get: { categoryPendingDeletion != nil },
+                set: { if !$0 { categoryPendingDeletion = nil } }
+            )
+        ) {
+            Button("Prekliči", role: .cancel) {
+                categoryPendingDeletion = nil
+            }
+
+            Button("Izbriši", role: .destructive) {
+                guard let category = categoryPendingDeletion else { return }
+                delete(category)
+                categoryPendingDeletion = nil
+            }
+        } message: {
+            if let category = categoryPendingDeletion {
+                Text("Kategorija \"\(category.name)\" bo trajno izbrisana. Tega dejanja ni mogoče razveljaviti.")
+            }
+        }
+        .alert(
+            "Kategorije ni mogoče spremeniti",
             isPresented: Binding(
                 get: { persistenceErrorMessage != nil },
                 set: { if !$0 { persistenceErrorMessage = nil } }
             )
         ) {
-            Button("V redu", role: .cancel) { persistenceErrorMessage = nil }
+            Button("V redu", role: .cancel) {
+                persistenceErrorMessage = nil
+            }
         } message: {
             Text(persistenceErrorMessage ?? "")
         }
     }
 
+    private func usageCount(for category: Category) -> Int {
+        transactions.reduce(into: 0) { count, transaction in
+            if transaction.category?.id == category.id {
+                count += 1
+            }
+        }
+    }
+
+    private func isUsed(_ category: Category) -> Bool {
+        usageCount(for: category) > 0
+    }
+
     private func archive(_ category: Category) {
         category.isArchived = true
+        saveChanges(errorPrefix: "Arhiviranje ni uspelo")
+    }
+
+    private func restore(_ category: Category) {
+        category.isArchived = false
+        saveChanges(errorPrefix: "Obnovitev ni uspela")
+    }
+
+    private func delete(_ category: Category) {
+        guard !isUsed(category) else {
+            persistenceErrorMessage = "Kategorija \"\(category.name)\" je uporabljena v transakcijah. Namesto brisanja jo arhiviraj, da ostane zgodovina pravilna."
+            return
+        }
+
+        modelContext.delete(category)
+        saveChanges(errorPrefix: "Brisanje ni uspelo")
+    }
+
+    private func saveChanges(errorPrefix: String) {
         do {
             try modelContext.save()
         } catch {
             modelContext.rollback()
-            persistenceErrorMessage = "Arhiviranje ni uspelo: \(error.localizedDescription)"
+            persistenceErrorMessage = "\(errorPrefix): \(error.localizedDescription)"
         }
     }
 
@@ -58,26 +131,84 @@ struct CategoryListView: View {
     private func categorySection(type: CategoryType) -> some View {
         Section(type.title == "Odhodek" ? "Odhodki" : "Prihodki") {
             ForEach(categories.filter { $0.type == type && !$0.isArchived }) { category in
+                activeCategoryRow(category)
+            }
+        }
+    }
+
+    private func activeCategoryRow(_ category: Category) -> some View {
+        HStack(spacing: 12) {
+            CategoryIconBadge(
+                systemImage: category.icon,
+                color: category.displayColor
+            )
+
+            Text(category.name)
+            Spacer()
+        }
+        .contentShape(Rectangle())
+        .onTapGesture {
+            editingCategory = category
+        }
+        .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+            if !isUsed(category) {
+                Button("Izbriši", role: .destructive) {
+                    categoryPendingDeletion = category
+                }
+            }
+
+            Button("Arhiviraj") {
+                archive(category)
+            }
+            .tint(.orange)
+        }
+    }
+
+    private var archivedSection: some View {
+        Section {
+            ForEach(archivedCategories) { category in
+                let count = usageCount(for: category)
+
                 HStack(spacing: 12) {
                     CategoryIconBadge(
                         systemImage: category.icon,
                         color: category.displayColor
                     )
+                    .opacity(0.65)
 
-                    Text(category.name)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(category.name)
+                            .foregroundStyle(.primary)
+
+                        Text(count > 0 ? "\(category.type.title) · v uporabi" : category.type.title)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+
                     Spacer()
                 }
                 .contentShape(Rectangle())
                 .onTapGesture {
                     editingCategory = category
                 }
-                .swipeActions(edge: .trailing) {
-                    Button("Arhiviraj") {
-                        archive(category)
+                .swipeActions(edge: .leading, allowsFullSwipe: true) {
+                    Button("Obnovi") {
+                        restore(category)
                     }
-                    .tint(.orange)
+                    .tint(.green)
+                }
+                .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                    if count == 0 {
+                        Button("Izbriši", role: .destructive) {
+                            categoryPendingDeletion = category
+                        }
+                    }
                 }
             }
+        } header: {
+            Text("Arhivirane")
+        } footer: {
+            Text("Arhivirane kategorije se ne prikazujejo pri novih transakcijah. Kategorije, ki so že uporabljene v zgodovini, lahko obnoviš, ne pa trajno izbrišeš.")
         }
     }
 }
@@ -206,6 +337,7 @@ private struct CategoryEditorView: View {
                 colorKey: selectedColor.rawValue
             ))
         }
+
         do {
             try modelContext.save()
             dismiss()

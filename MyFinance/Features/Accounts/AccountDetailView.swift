@@ -3,6 +3,7 @@ import SwiftData
 
 struct AccountDetailView: View {
     let account: Account
+    @AppStorage(AppStorageKeys.amountsHidden) private var amountsHidden = false
     @Query(sort: \FinanceTransaction.date, order: .reverse) private var allTransactions: [FinanceTransaction]
 
     private var accountTransactions: [FinanceTransaction] {
@@ -20,8 +21,10 @@ struct AccountDetailView: View {
             Section {
                 SummaryCard(
                     title: "Trenutno stanje",
-                    value: MoneyFormatter.string(balance, currencyCode: account.currencyCode),
-                    subtitle: "Začetno stanje: \(MoneyFormatter.string(account.openingBalance, currencyCode: account.currencyCode))",
+                    value: amountsHidden ? "******" : MoneyFormatter.string(balance, currencyCode: account.currencyCode),
+                    subtitle: amountsHidden
+                        ? "Začetno stanje: ******"
+                        : "Začetno stanje: \(MoneyFormatter.string(account.openingBalance, currencyCode: account.currencyCode))",
                     systemImage: account.type.systemImage,
                     accent: account.displayColor
                 )

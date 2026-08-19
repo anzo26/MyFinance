@@ -3,6 +3,7 @@ import SwiftUI
 
 struct ProgressInsightCard: View {
     let insight: ProgressInsight
+    @AppStorage(AppStorageKeys.amountsHidden) private var amountsHidden = false
 
     var body: some View {
         HStack(alignment: .top, spacing: 14) {
@@ -19,7 +20,10 @@ struct ProgressInsightCard: View {
                 Text(insight.title)
                     .font(.headline)
 
-                Text(insight.message)
+                Text(amountsHidden
+                    ? "Zneski so skriti. Prikažes jih lahko z ikono očesa na Pregledu."
+                    : insight.message
+                )
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -40,6 +44,7 @@ struct ProgressInsightCard: View {
 struct ProgressNetWorthCard: View {
     let analytics: ProgressAnalytics
     let currencyCode: String
+    @AppStorage(AppStorageKeys.amountsHidden) private var amountsHidden = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
@@ -49,13 +54,13 @@ struct ProgressNetWorthCard: View {
             )
 
             HStack(alignment: .firstTextBaseline, spacing: 10) {
-                Text(MoneyFormatter.string(analytics.netWorth, currencyCode: currencyCode))
+                Text(amountsHidden ? "******" : MoneyFormatter.string(analytics.netWorth, currencyCode: currencyCode))
                     .font(.title2.weight(.bold))
                     .monospacedDigit()
 
-                Text(MoneyFormatter.signedString(analytics.netWorthChange, currencyCode: currencyCode))
+                Text(amountsHidden ? "******" : MoneyFormatter.signedString(analytics.netWorthChange, currencyCode: currencyCode))
                     .font(.caption.weight(.semibold))
-                    .foregroundStyle(analytics.netWorthChange >= 0 ? Color.green : Color.red)
+                    .foregroundStyle(amountsHidden ? Color.secondary : (analytics.netWorthChange >= 0 ? Color.green : Color.red))
             }
 
             if analytics.netWorthHistory.count <= 1 {
@@ -88,7 +93,13 @@ struct ProgressNetWorthCard: View {
                     AxisMarks(values: .automatic(desiredCount: 6))
                 }
                 .chartYAxis {
-                    AxisMarks(position: .leading)
+                    AxisMarks(position: .leading) { _ in
+                        AxisGridLine()
+                        AxisTick()
+                        if !amountsHidden {
+                            AxisValueLabel()
+                        }
+                    }
                 }
                 .frame(height: 210)
             }
