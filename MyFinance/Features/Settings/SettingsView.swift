@@ -14,6 +14,7 @@ struct SettingsView: View {
     @Query private var categories: [Category]
     @Query private var transactions: [FinanceTransaction]
     @Query private var snapshots: [BalanceSnapshot]
+    @Query private var recurringTransactions: [RecurringTransaction]
 
     @State private var backupDocument: BackupDocument?
     @State private var isExporting = false
@@ -328,7 +329,8 @@ struct SettingsView: View {
                 accounts: accounts,
                 categories: categories,
                 transactions: transactions,
-                snapshots: snapshots
+                snapshots: snapshots,
+                recurringTransactions: recurringTransactions
             )
             isBackupWorking = true
 

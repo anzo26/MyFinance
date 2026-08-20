@@ -1,3 +1,4 @@
+import SwiftData
 import SwiftUI
 
 private enum AppTab: Hashable {
@@ -9,9 +10,15 @@ private enum AppTab: Hashable {
 }
 
 struct MainTabView: View {
+    @Query(sort: \RecurringTransaction.nextDueDate)
+    private var recurringTransactions: [RecurringTransaction]
+    
     @State private var selectedTab: AppTab = .dashboard
     @State private var previousTab: AppTab = .dashboard
     @State private var showTransactionComposer = false
+    private var pendingRecurringCount: Int {
+        RecurringTransactionService.dueRules(recurringTransactions).count
+    }
 
     var body: some View {
         ZStack(alignment: .bottom) {
@@ -25,6 +32,7 @@ struct MainTabView: View {
                 .tag(AppTab.dashboard)
 
                 TransactionsView()
+                    .badge(pendingRecurringCount)
                     .tabItem {
                         Label(
                             "Transakcije",
