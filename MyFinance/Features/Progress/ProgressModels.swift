@@ -41,13 +41,6 @@ enum ProgressSection: String, CaseIterable, Identifiable {
     }
 }
 
-struct ProgressInsight {
-    let icon: String
-    let title: String
-    let message: String
-    let tint: Color
-}
-
 struct ProgressNetWorthPoint: Identifiable {
     let label: String
     let value: Decimal
@@ -68,6 +61,12 @@ struct ProgressCashFlowSummary {
     let expenses: Decimal
 }
 
+struct ProgressComparisonSnapshot {
+    let range: DateInterval
+    let cashFlow: ProgressCashFlowSummary
+    let savingsRate: Double?
+    let spending: [CategorySpending]
+}
 
 extension View {
     func progressCardStyle() -> some View {
