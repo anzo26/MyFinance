@@ -8,6 +8,7 @@ struct CategoryListView: View {
     private var categories: [Category]
 
     @Query private var transactions: [FinanceTransaction]
+    @Query private var recurringTransactions: [RecurringTransaction]
 
     @State private var showEditor = false
     @State private var editingCategory: Category?
@@ -86,16 +87,21 @@ struct CategoryListView: View {
         }
     }
 
+    private func dependencySummary(for category: Category) -> CategoryDependencySummary {
+        DataIntegrityService.dependencies(
+            for: category,
+            transactions: transactions,
+            recurringTransactions: recurringTransactions
+        )
+    }
+
     private func usageCount(for category: Category) -> Int {
-        transactions.reduce(into: 0) { count, transaction in
-            if transaction.category?.id == category.id {
-                count += 1
-            }
-        }
+        let dependencies = dependencySummary(for: category)
+        return dependencies.transactionCount + dependencies.recurringTransactionCount
     }
 
     private func isUsed(_ category: Category) -> Bool {
-        usageCount(for: category) > 0
+        dependencySummary(for: category).hasDependencies
     }
 
     private func archive(_ category: Category) {
@@ -110,7 +116,7 @@ struct CategoryListView: View {
 
     private func delete(_ category: Category) {
         guard !isUsed(category) else {
-            persistenceErrorMessage = "Kategorija \"\(category.name)\" je uporabljena v transakcijah. Namesto brisanja jo arhiviraj, da ostane zgodovina pravilna."
+            persistenceErrorMessage = "Kategorija \"\(category.name)\" je uporabljena v transakcijah ali ponavljajočih pravilih. Namesto brisanja jo arhiviraj, da ostanejo podatki pravilno povezani."
             return
         }
 
@@ -208,7 +214,7 @@ struct CategoryListView: View {
         } header: {
             Text("Arhivirane")
         } footer: {
-            Text("Arhivirane kategorije se ne prikazujejo pri novih transakcijah. Kategorije, ki so že uporabljene v zgodovini, lahko obnoviš, ne pa trajno izbrišeš.")
+            Text("Arhivirane kategorije se ne prikazujejo pri novih transakcijah. Kategorije, uporabljene v transakcijah ali ponavljajočih pravilih, lahko obnoviš, ne pa trajno izbrišeš.")
         }
     }
 }
@@ -217,6 +223,11 @@ private struct CategoryEditorView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.modelContext) private var modelContext
 
+    @Query(sort: [SortDescriptor(\Category.typeRawValue), SortDescriptor(\Category.sortOrder)])
+    private var allCategories: [Category]
+    @Query private var transactions: [FinanceTransaction]
+    @Query private var recurringTransactions: [RecurringTransaction]
+
     let category: Category?
 
     @State private var name: String
@@ -224,6 +235,15 @@ private struct CategoryEditorView: View {
     @State private var type: CategoryType
     @State private var selectedColor: CategoryColor
     @State private var saveErrorMessage: String?
+
+    private var existingCategoryIsUsed: Bool {
+        guard let category else { return false }
+        return DataIntegrityService.dependencies(
+            for: category,
+            transactions: transactions,
+            recurringTransactions: recurringTransactions
+        ).hasDependencies
+    }
 
     private let colorColumns = Array(
         repeating: GridItem(.flexible(), spacing: 10),
@@ -241,12 +261,19 @@ private struct CategoryEditorView: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section("Kategorija") {
+                Section {
                     TextField("Ime", text: $name)
                     Picker("Vrsta", selection: $type) {
                         ForEach(CategoryType.allCases) { type in
                             Text(type.title).tag(type)
                         }
+                    }
+                    .disabled(existingCategoryIsUsed)
+                } header: {
+                    Text("Kategorija")
+                } footer: {
+                    if existingCategoryIsUsed {
+                        Text("Vrste uporabljene kategorije ni mogoče spremeniti, ker bi obstoječe transakcije ali ponavljajoča pravila postala neveljavna.")
                     }
                 }
 
@@ -324,16 +351,32 @@ private struct CategoryEditorView: View {
         let cleanedName = name.trimmingCharacters(in: .whitespacesAndNewlines)
         let cleanedIcon = icon.trimmingCharacters(in: .whitespacesAndNewlines)
 
+        guard !cleanedName.isEmpty else {
+            saveErrorMessage = "Vnesi ime kategorije."
+            return
+        }
+
+        if let category, existingCategoryIsUsed, category.type != type {
+            saveErrorMessage = "Vrste uporabljene kategorije ni mogoče spremeniti. Kategorijo lahko arhiviraš in ustvariš novo z drugo vrsto."
+            return
+        }
+
         if let category {
+            let typeChanged = category.type != type
             category.name = cleanedName
             category.icon = cleanedIcon.isEmpty ? "tag" : cleanedIcon
             category.type = type
             category.colorKey = selectedColor.rawValue
+
+            if typeChanged {
+                category.sortOrder = nextSortOrder(for: type, excluding: category.id)
+            }
         } else {
             modelContext.insert(Category(
                 name: cleanedName,
                 icon: cleanedIcon.isEmpty ? "tag" : cleanedIcon,
                 type: type,
+                sortOrder: nextSortOrder(for: type),
                 colorKey: selectedColor.rawValue
             ))
         }
@@ -345,5 +388,16 @@ private struct CategoryEditorView: View {
             modelContext.rollback()
             saveErrorMessage = "Shranjevanje ni uspelo: \(error.localizedDescription)"
         }
+    }
+
+    private func nextSortOrder(
+        for type: CategoryType,
+        excluding excludedID: UUID? = nil
+    ) -> Int {
+        let highest = allCategories
+            .filter { $0.type == type && $0.id != excludedID }
+            .map(\.sortOrder)
+            .max() ?? -1
+        return highest + 1
     }
 }

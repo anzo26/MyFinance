@@ -1,51 +1,49 @@
-# Implementation status — V1
+# Implementation status — V1.5.3
 
 ## Trenutno stanje
 
-Projekt vsebuje delujočo V1 source strukturo, Xcode projekt, shared scheme, test target, build verification skript, app icon in projektno dokumentacijo.
+Projekt ima zaključeno V1.5 funkcionalnost:
 
-### Tehnični podatki
+- stabilno finančno jedro,
+- ponavljajoče transakcije,
+- finančne cilje in milestones,
+- lokalne vpoglede,
+- šifriran backup,
+- data-integrity in privacy polish.
 
-- 37 Swift source datotek skupaj z unit testi,
-- 15 unit test metod,
+## Tehnični podatki
+
 - iOS deployment target 17.0,
 - SwiftUI + SwiftData,
-- brez third-party Swift Package odvisnosti,
+- brez third-party paketov,
 - shared scheme `MyFinance`,
-- `MyFinanceTests` je vključen v TestAction,
-- `AppIcon` asset je konfiguriran v targetu.
+- test target `MyFinanceTests`,
+- 46 unit test metod po V1.5.3,
+- payload backup version 4 z restore podporo za verzije 1–3.
 
-## Implementirane V1 izboljšave
+## Zaključni release gate
 
-- centralizirana finančna pravila v `FinanceCalculator`,
-- zaščita pred vplivom prihodnjih/prezgodnjih transakcij,
-- arhivirani računi ostanejo del finančne zgodovine,
-- varno brisanje samo praznih računov,
-- `ProgressAnalytics` loči analitiko od view kode,
-- stabilni identifikatorji za grafe/agregate,
-- centralizirani `AppStorageKeys`,
-- barve kategorij so persistentne in migracijsko združljive,
-- persistence napake uporabljajo `rollback`,
-- šifriran backup z validacijo pred restore-om,
-- light/dark/system appearance,
-- app icon.
-
-## Preverjanje
-
-Na macOS/Xcode okolju je priporočeni gate pred merge/release:
-
-```bash
-./Scripts/verify.sh
-```
-
-Nato:
+Na macOS/Xcode okolju:
 
 ```text
-Product → Test (Cmd-U)
+Product → Clean Build Folder
+Product → Build
+Product → Test
 ```
 
-in ročni scenariji iz `TEST_CHECKLIST.md`.
+Nato izvedi celoten `TEST_CHECKLIST.md` na simulatorju in vsaj enem fizičnem iPhonu v light/dark načinu.
+
+## Projektne nastavitve pred tagom
+
+- Marketing Version: `1.5.3`
+- Build: povečaj iz `1` na naslednjo zaporedno številko
+- Bundle identifier aplikacije: `com.anzo.MyFinance`
+- Targeted Device Family: priporočeno samo iPhone, dokler iPad ni posebej preverjen
 
 ## Znane omejitve
 
-Tehnični scope ostaja V1: brez backenda, bank synca, iCloud synca, FX konverzije, recurring transactions, ciljev in naprednega investment modela.
+- ni backenda, bank synca ali iCloud synca,
+- ni večvalutnega izračuna in menjalnih tečajev,
+- ni holdings/liabilities modela,
+- SwiftData schema še nima eksplicitnega migration plana,
+- obseg podatkov se trenutno analizira in filtrira v pomnilniku.

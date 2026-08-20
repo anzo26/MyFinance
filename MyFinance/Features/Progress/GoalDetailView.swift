@@ -2,6 +2,7 @@ import SwiftData
 import SwiftUI
 
 struct GoalDetailView: View {
+    @AppStorage(AppStorageKeys.amountsHidden) private var amountsHidden = false
     @Environment(\.modelContext) private var modelContext
     @Query private var transactions: [FinanceTransaction]
 
@@ -119,8 +120,9 @@ struct GoalDetailView: View {
                     Text("Prihranjeno")
                         .font(.caption)
                         .foregroundStyle(.secondary)
-                    Text(MoneyFormatter.string(snapshot.currentAmount, currencyCode: goal.currencyCode))
+                    Text(maskedAmount(snapshot.currentAmount))
                         .font(.headline)
+                        .foregroundStyle(amountsHidden ? Color.secondary : Color.primary)
                 }
 
                 Spacer()
@@ -130,12 +132,12 @@ struct GoalDetailView: View {
                         .font(.caption)
                         .foregroundStyle(.secondary)
                     Text(
-                        MoneyFormatter.string(
-                            snapshot.isCompleted ? goal.targetAmount : snapshot.remainingAmount,
-                            currencyCode: goal.currencyCode
+                        maskedAmount(
+                            snapshot.isCompleted ? goal.targetAmount : snapshot.remainingAmount
                         )
                     )
                     .font(.headline)
+                    .foregroundStyle(amountsHidden ? Color.secondary : Color.primary)
                 }
             }
         }
@@ -197,7 +199,8 @@ struct GoalDetailView: View {
                 detailRow(
                     icon: "calendar.badge.plus",
                     title: "Potrebno na mesec",
-                    value: MoneyFormatter.string(monthlyContribution, currencyCode: goal.currencyCode)
+                    value: maskedAmount(monthlyContribution),
+                    valueColor: amountsHidden ? .secondary : .primary
                 )
             }
 
@@ -213,6 +216,12 @@ struct GoalDetailView: View {
             }
         }
         .progressCardStyle()
+    }
+
+    private func maskedAmount(_ amount: Decimal) -> String {
+        amountsHidden
+            ? "••••••"
+            : MoneyFormatter.string(amount, currencyCode: goal.currencyCode)
     }
 
     private var trackingValue: String {

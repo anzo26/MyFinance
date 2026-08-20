@@ -1,143 +1,117 @@
-# V1 test checklist
+# V1.5.3 test checklist
 
-## 1. Obvezni smoke test
+## 1. Build gate
 
-- [ ] Zaženi čisto aplikacijo.
-- [ ] Zaključi onboarding.
-- [ ] Dodaj `TRR` z začetnim stanjem `8500 EUR`.
-- [ ] Preveri neto premoženje `8500 EUR`.
-- [ ] Dodaj odhodek `50 EUR`, kategorija `Hrana`, račun `TRR`.
-- [ ] Preveri stanje `8450 EUR`.
-- [ ] Popolnoma zapri aplikacijo.
-- [ ] Ponovno jo odpri.
-- [ ] Preveri, da transakcija obstaja in stanje ostane `8450 EUR`.
+- [ ] `Product → Clean Build Folder`.
+- [ ] `Product → Build` brez opozoril, ki jih je povzročila nova koda.
+- [ ] `Product → Test` — vseh 46 testov zelenih.
+- [ ] Preveri target membership novih app in testnih datotek.
 
-## 2. Prenosi
+## 2. Core smoke test
 
-- [ ] Ustvari TRR 1000 EUR in Varčevanje 0 EUR.
-- [ ] Prenesi 200 EUR iz TRR na Varčevanje.
-- [ ] TRR = 800 EUR.
-- [ ] Varčevanje = 200 EUR.
-- [ ] Neto premoženje = 1000 EUR.
-- [ ] Prenos ne poveča prihodkov ali odhodkov.
-- [ ] Izvorni in ciljni račun ne moreta biti ista.
+- [ ] Ustvari `TRR` z začetnim stanjem `8.500 EUR`.
+- [ ] Dodaj odhodek `50 EUR` v kategorijo `Hrana`.
+- [ ] Stanje je `8.450 EUR`.
+- [ ] Zapri in ponovno odpri aplikacijo.
+- [ ] Stanje in transakcija ostaneta shranjena.
 
-## 3. Prihodki in odhodki
+## 3. Prenosi
 
-- [ ] Dodaj prihodek 1500 EUR in preveri stanje ter dashboard prihodke.
-- [ ] Dodaj odhodek in preveri stanje ter dashboard odhodke.
-- [ ] Preveri, da je shranjeni znesek vedno pozitivna magnituda.
+- [ ] Prenos 200 EUR iz TRR na Varčevanje zmanjša/poveča pravilna računa.
+- [ ] Neto premoženje se ne spremeni.
+- [ ] Prenos ni v income/expense.
+- [ ] Izvor in cilj ne moreta biti isti račun.
+- [ ] Datum velja za oba računa.
 
-## 4. Datumske omejitve
+## 4. Ponavljajoče transakcije
 
-- [ ] Nova transakcija ne dovoli prihodnjega datuma.
-- [ ] Transakcija pred datumom odprtja računa je zavrnjena.
-- [ ] Prenos je časovno veljaven za oba računa.
-- [ ] Prihodnji zapis ne vpliva na trenutno stanje.
+- [ ] Ustvari mesečno pravilo z današnjim datumom.
+- [ ] Badge na zavihku in toolbar gumbu pokaže čakajočo ponovitev.
+- [ ] `Potrdi` ustvari točno eno pravo transakcijo in premakne datum.
+- [ ] `Preskoči` ne ustvari transakcije in premakne datum.
+- [ ] Pause/activate delujeta.
+- [ ] Kategorijska ikona uporablja barvo kategorije.
+- [ ] 31. januar nadaljuje na konec februarja in nato 31. marca.
+- [ ] Pravila z računom ali kategorijo blokirajo trajno brisanje povezane entitete.
 
-## 5. Urejanje in brisanje transakcij
+## 5. Finančni cilji
 
-- [ ] Uredi znesek obstoječe transakcije.
-- [ ] Uredi datum/opombo/kategorijo.
-- [ ] Stanje se po urejanju pravilno preračuna.
-- [ ] Izbriši transakcijo s swipe akcijo.
-- [ ] Stanje se pravilno povrne.
+- [ ] Ustvari ročni cilj in posodobi napredek.
+- [ ] Ustvari cilj vezan na varčevalni račun.
+- [ ] Transfer na račun pravilno spremeni goal progress.
+- [ ] 25/50/75/100 % milestones so pravilni.
+- [ ] Rok in potreben mesečni prispevek sta pravilna.
+- [ ] Povezanega računa ni mogoče trajno izbrisati.
+- [ ] Sprememba valute posodobi tudi cilj.
 
-## 6. Iskanje, filtri in grupiranje
+## 6. Lokalni vpogledi
 
-- [ ] Filter Odhodek prikaže samo odhodke.
-- [ ] Filter Prihodek prikaže samo prihodke.
-- [ ] Filter Prenos prikaže samo prenose.
-- [ ] Filter po računu vključuje prenos, kjer je račun izvor ali cilj.
-- [ ] Iskanje najde opombo, kategorijo in ime računa.
-- [ ] Grupiranje Dan deluje pravilno.
-- [ ] Grupiranje Mesec deluje pravilno.
-- [ ] Grupiranje Leto deluje pravilno.
+- [ ] Mesec brez podatkov prikaže empty insight.
+- [ ] Delni trenutni mesec se primerja z enakim delom prejšnjega meseca.
+- [ ] Negativen cashflow dobi najvišjo prioriteto.
+- [ ] Največji porast kategorije je pravilen.
+- [ ] `Vsi` razdeli vpoglede na Pozornost, Dobro ti gre in Pregled.
+- [ ] Zgodovinsko obdobje ne prikazuje današnjega stanja ročnega cilja.
 
-## 7. Računi
+## 7. Data integrity
 
-- [ ] Ustvari in uredi račun.
-- [ ] Arhiviraj račun z zgodovino.
-- [ ] Neto premoženje se zaradi arhiviranja ne spremeni.
-- [ ] Arhivirani račun ni na voljo za nove transakcije.
-- [ ] Ponovno aktiviraj račun.
-- [ ] Prazen račun je mogoče trajno izbrisati po potrditvi.
-- [ ] Računa s transakcijami/snapshoti ni mogoče trajno izbrisati.
-- [ ] Arhiviranje/brisanje privzetega računa počisti nastavitev hitrega vnosa.
+- [ ] Računa s transakcijo ali transferjem ni mogoče izbrisati.
+- [ ] Računa s snapshotom ni mogoče izbrisati.
+- [ ] Računa z recurring pravilom ni mogoče izbrisati.
+- [ ] Računa s povezanim ciljem ni mogoče izbrisati.
+- [ ] Uporabljene kategorije ni mogoče izbrisati.
+- [ ] Vrste uporabljene kategorije ni mogoče spremeniti.
+- [ ] Novo ustvarjene kategorije imajo stabilen vrstni red.
+- [ ] Arhiviranje ali brisanje privzetega računa počisti nastavitev hitrega vnosa.
 
-## 8. Kategorije
+## 8. Iskanje in filtri
 
-- [ ] Privzete kategorije obstajajo po prvem zagonu.
-- [ ] Ustvari lastno kategorijo.
-- [ ] Spremeni ime, SF Symbol in barvo.
-- [ ] Arhiviraj kategorijo.
-- [ ] Arhivirana kategorija ni ponujena za nov vnos.
+- [ ] Search ostane viden po poti Transakcije → Ponavljajoče → Nazaj.
+- [ ] Iskanje najde opombo, kategorijo in račun.
+- [ ] Tip filtri delujejo.
+- [ ] Account filter vključuje transfer, kjer je račun izvor ali cilj.
+- [ ] Arhivirani račun je na voljo v filtru zgodovinskih transakcij in je označen kot arhiviran.
 
-## 9. Hiter vnos
+## 9. Zasebnost in zaklep
 
-- [ ] `Samodejno (TRR)` predizbere TRR, če obstaja.
-- [ ] Če TRR ne obstaja, se uporabi prvi aktivni račun.
-- [ ] Uporabniško izbrani privzeti račun se predizbere.
-- [ ] Pri prenosu se privzeti račun uporabi samo kot izvor.
-- [ ] Urejanje obstoječe transakcije ohrani njen račun.
+- [ ] Skrij zneske na Pregledu.
+- [ ] Zneski so skriti tudi v seznamu transakcij in računov.
+- [ ] Zneski so skriti v recurring zaslonu.
+- [ ] Zneski so skriti na goal kartici in detailu.
+- [ ] Občutljivi local insights ne razkrijejo zneskov.
+- [ ] VoiceOver pri vrstici transakcije ne prebere skritega zneska.
+- [ ] Vklopi Face ID, daj aplikacijo v background in se vrni.
+- [ ] Pojavi se samo en biometric prompt.
+- [ ] App switcher ne prikazuje finančnih podatkov.
 
-## 10. Dashboard
+## 10. Backup V4
 
-- [ ] Neto premoženje je pravilno.
-- [ ] Sprememba tekočega meseca je pravilna.
-- [ ] Prihodki in odhodki tekočega meseca so pravilni.
-- [ ] Savings rate je pravilen.
-- [ ] Prikaže največ štiri aktivne račune.
-- [ ] Prikaže največ pet zadnjih transakcij.
+- [ ] Izvoz z geslom pod 12 znaki ni dovoljen.
+- [ ] Izvoz veljavnih podatkov uspe.
+- [ ] Restore z napačnim geslom ne spremeni podatkov.
+- [ ] Restore poškodovane datoteke ne spremeni podatkov.
+- [ ] V4 obnovi recurring pravila in cilje.
+- [ ] V4 obnovi osnovno valuto.
+- [ ] V4 obnovi veljaven privzeti račun.
+- [ ] Face ID, appearance in hidden-amount nastavitev po restore-u ostanejo lokalne.
+- [ ] Stari V1/V2/V3 backup se še vedno obnovi.
+- [ ] Neveljavni podatki so zavrnjeni že pri pripravi izvoza.
 
-## 11. Napredek
+## 11. UI matrika
 
-- [ ] Obdobje Mesec deluje in omogoča premik nazaj/naprej do trenutnega meseca.
-- [ ] Obdobje Leto deluje.
-- [ ] Obdobje Vse deluje.
-- [ ] Pregled net worth je pravilen.
-- [ ] Cashflow ne vključuje prenosov.
-- [ ] Poraba po kategorijah vključuje samo odhodke iz obdobja.
-- [ ] Lokalni insight se spremeni glede na podatke obdobja.
+- [ ] iPhone SE / manjši zaslon.
+- [ ] sodoben 6,1-palčni iPhone.
+- [ ] light mode.
+- [ ] dark mode.
+- [ ] Dynamic Type vsaj do Accessibility 1.
+- [ ] prazni, dolgi in zelo veliki zneski.
+- [ ] najmanj 100+ transakcij za osnovni performance smoke test.
 
-## 12. Videz
+## 12. Release
 
-- [ ] Sistemski appearance sledi napravi.
-- [ ] Svetli način se prisilno uporabi.
-- [ ] Temni način se prisilno uporabi.
-- [ ] Semantične barve so berljive v light/dark načinu.
-- [ ] App icon je pravilno prikazan na Home Screenu.
-
-## 13. Valuta
-
-- [ ] Izberi EUR/USD/GBP/CHF.
-- [ ] Potrditveno opozorilo jasno pove, da ni FX konverzije.
-- [ ] Vsi računi dobijo novo oznako valute.
-- [ ] Številčne vrednosti ostanejo nespremenjene.
-
-## 14. Zaklep
-
-- [ ] Vklopi Face ID / zaklep naprave.
-- [ ] Daj aplikacijo v background.
-- [ ] Ponovno jo odpri.
-- [ ] Aplikacija zahteva lokalno avtentikacijo.
-
-## 15. Šifriran backup
-
-- [ ] Geslo krajše od 12 znakov ne omogoči izvoza.
-- [ ] Geslo in potrditev se morata ujemati.
-- [ ] Izvozi `.myfinancebackup`.
-- [ ] Preveri, da finančni podatki niso berljivi v plaintextu.
-- [ ] Po izvozu dodaj testno transakcijo.
-- [ ] Restore z napačnim geslom ne spremeni trenutnih podatkov.
-- [ ] Restore poškodovane datoteke ne spremeni trenutnih podatkov.
-- [ ] Restore s pravilnim geslom najprej pokaže potrditev.
-- [ ] Preklic potrditve ne spremeni podatkov.
-- [ ] Potrjen restore zamenja trenutne podatke z backupom.
-
-## 16. Avtomatski testi in build gate
-
-- [ ] `./Scripts/verify.sh` konča z `App + test build OK`.
-- [ ] `Product → Test` (`Cmd-U`) je zelen.
-
-Trenutni test target vsebuje **15 unit testov** za stanje/net worth, prenose, arhiviranje, datumske meje, mesečni cashflow, prestopni dan, porabo po kategorijah, savings rate, pozitivno magnitudo zneska ter dva backup/restore scenarija.
+- [ ] Marketing Version `1.5.3`.
+- [ ] Build številka povečana.
+- [ ] Targeted Device Family je iPhone, razen če je iPad posebej testiran.
+- [ ] Commit vključuje `project.pbxproj`, ker sta dodana service in test file.
+- [ ] PR `develop → main`, merge, nato `main → develop` sync.
+- [ ] Ustvari tag `v1.5.3` po uspešnem release gate-u.

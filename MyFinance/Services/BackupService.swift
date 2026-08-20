@@ -80,6 +80,11 @@ struct BackupFinancialGoal: Codable {
     let updatedAt: Date
 }
 
+struct BackupSettings: Codable, Equatable {
+    let baseCurrency: String
+    let defaultTransactionAccountID: UUID?
+}
+
 struct BackupPayload: Codable {
     let version: Int
     let exportedAt: Date
@@ -90,6 +95,7 @@ struct BackupPayload: Codable {
     // Optional collections keep older backup payloads restorable as new V1.5 models are added.
     let recurringTransactions: [BackupRecurringTransaction]?
     let goals: [BackupFinancialGoal]?
+    let settings: BackupSettings?
 
     init(
         version: Int,
@@ -99,7 +105,8 @@ struct BackupPayload: Codable {
         transactions: [BackupTransaction],
         snapshots: [BackupSnapshot],
         recurringTransactions: [BackupRecurringTransaction]? = nil,
-        goals: [BackupFinancialGoal]? = nil
+        goals: [BackupFinancialGoal]? = nil,
+        settings: BackupSettings? = nil
     ) {
         self.version = version
         self.exportedAt = exportedAt
@@ -109,6 +116,7 @@ struct BackupPayload: Codable {
         self.snapshots = snapshots
         self.recurringTransactions = recurringTransactions
         self.goals = goals
+        self.settings = settings
     }
 
     private enum CodingKeys: String, CodingKey {
@@ -120,6 +128,7 @@ struct BackupPayload: Codable {
         case snapshots
         case recurringTransactions
         case goals
+        case settings
     }
 
     init(from decoder: Decoder) throws {
@@ -137,6 +146,10 @@ struct BackupPayload: Codable {
         goals = try container.decodeIfPresent(
             [BackupFinancialGoal].self,
             forKey: .goals
+        )
+        settings = try container.decodeIfPresent(
+            BackupSettings.self,
+            forKey: .settings
         )
     }
 }
@@ -171,7 +184,7 @@ struct BackupDocument: FileDocument {
 enum BackupService {
     static let minimumBackupPasswordLength = 12
 
-    private static let payloadVersion = 3
+    private static let payloadVersion = 4
     private static let minimumSupportedPayloadVersion = 1
     private static let envelopeFormat = "com.myfinance.encrypted-backup"
     private static let envelopeVersion = 1
@@ -188,8 +201,17 @@ enum BackupService {
         transactions: [FinanceTransaction],
         snapshots: [BalanceSnapshot],
         recurringTransactions: [RecurringTransaction] = [],
-        goals: [FinancialGoal] = []
+        goals: [FinancialGoal] = [],
+        baseCurrency: String? = nil,
+        defaultTransactionAccountID: UUID? = nil
     ) throws -> Data {
+        let normalizedBaseCurrency = normalizedCurrencyCode(
+            baseCurrency
+                ?? accounts.first?.currencyCode
+                ?? goals.first?.currencyCode
+                ?? "EUR"
+        )
+
         let payload = BackupPayload(
             version: payloadVersion,
             exportedAt: .now,
@@ -198,7 +220,7 @@ enum BackupService {
                     id: $0.id,
                     name: $0.name,
                     typeRawValue: $0.typeRawValue,
-                    currencyCode: $0.currencyCode,
+                    currencyCode: normalizedCurrencyCode($0.currencyCode),
                     openingBalance: $0.openingBalance,
                     createdAt: $0.createdAt,
                     sortOrder: $0.sortOrder,
@@ -264,7 +286,7 @@ enum BackupService {
                     colorRawValue: $0.colorRawValue,
                     targetAmount: $0.targetAmount,
                     manualCurrentAmount: $0.manualCurrentAmount,
-                    currencyCode: $0.currencyCode,
+                    currencyCode: normalizedCurrencyCode($0.currencyCode),
                     trackingModeRawValue: $0.trackingModeRawValue,
                     targetDate: $0.targetDate,
                     sortOrder: $0.sortOrder,
@@ -273,9 +295,15 @@ enum BackupService {
                     createdAt: $0.createdAt,
                     updatedAt: $0.updatedAt
                 )
-            }
+            },
+            settings: BackupSettings(
+                baseCurrency: normalizedBaseCurrency,
+                defaultTransactionAccountID: defaultTransactionAccountID
+            )
         )
 
+        // Never create an encrypted backup that this app cannot restore.
+        try validate(payload: payload)
         return try encodePayload(payload)
     }
 
@@ -389,13 +417,14 @@ enum BackupService {
             throw BackupError.unsupportedVersion
         }
 
+        let recurringTransactions = payload.recurringTransactions ?? []
+        let goals = payload.goals ?? []
+
         let accountIDs = Set(payload.accounts.map(\.id))
         let categoryIDs = Set(payload.categories.map(\.id))
         let transactionIDs = Set(payload.transactions.map(\.id))
         let snapshotIDs = Set(payload.snapshots.map(\.id))
-        let recurringTransactions = payload.recurringTransactions ?? []
         let recurringTransactionIDs = Set(recurringTransactions.map(\.id))
-        let goals = payload.goals ?? []
         let goalIDs = Set(goals.map(\.id))
 
         guard accountIDs.count == payload.accounts.count,
@@ -407,6 +436,23 @@ enum BackupService {
             throw BackupError.invalidPayload("Backup vsebuje podvojene identifikatorje.")
         }
 
+        let accountByID = Dictionary(uniqueKeysWithValues: payload.accounts.map { ($0.id, $0) })
+        let categoryByID = Dictionary(uniqueKeysWithValues: payload.categories.map { ($0.id, $0) })
+
+        if payload.version >= 4, payload.settings == nil {
+            throw BackupError.invalidPayload("Backup ne vsebuje nastavitev, zahtevanih za to različico.")
+        }
+
+        guard let baseCurrency = preferredBaseCurrency(from: payload) else {
+            throw BackupError.invalidPayload("Backup ne vsebuje veljavne osnovne valute.")
+        }
+
+        if let defaultAccountID = payload.settings?.defaultTransactionAccountID {
+            guard let defaultAccount = accountByID[defaultAccountID], !defaultAccount.isArchived else {
+                throw BackupError.invalidPayload("Backup vsebuje neveljaven privzeti račun za hiter vnos.")
+            }
+        }
+
         for account in payload.accounts {
             guard AccountType(rawValue: account.typeRawValue) != nil else {
                 throw BackupError.invalidPayload("Backup vsebuje neznano vrsto računa.")
@@ -414,6 +460,9 @@ enum BackupService {
             guard !account.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
                   !account.currencyCode.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
                 throw BackupError.invalidPayload("Backup vsebuje račun brez veljavnega imena ali valute.")
+            }
+            guard normalizedCurrencyCode(account.currencyCode) == baseCurrency else {
+                throw BackupError.invalidPayload("Backup vsebuje račune v različnih valutah. Ta različica aplikacije menjalnih tečajev ne podpira.")
             }
         }
 
@@ -436,39 +485,51 @@ enum BackupService {
             guard transaction.amount > 0 else {
                 throw BackupError.invalidPayload("Backup vsebuje transakcijo z neveljavnim zneskom.")
             }
-            guard let accountID = transaction.accountID, accountIDs.contains(accountID) else {
+            guard let accountID = transaction.accountID,
+                  let account = accountByID[accountID] else {
                 throw BackupError.invalidPayload("Backup vsebuje transakcijo brez veljavnega računa.")
+            }
+            guard isOnOrAfterAccountStart(transaction.date, account: account) else {
+                throw BackupError.invalidPayload("Backup vsebuje transakcijo pred začetnim datumom računa.")
             }
 
             switch type {
             case .transfer:
                 guard transaction.categoryID == nil,
                       let transferAccountID = transaction.transferAccountID,
-                      accountIDs.contains(transferAccountID),
+                      let transferAccount = accountByID[transferAccountID],
                       transferAccountID != accountID else {
                     throw BackupError.invalidPayload("Backup vsebuje neveljaven prenos med računi.")
                 }
+                guard isOnOrAfterAccountStart(transaction.date, account: transferAccount) else {
+                    throw BackupError.invalidPayload("Backup vsebuje prenos pred začetnim datumom ciljnega računa.")
+                }
+
             case .income, .expense:
                 guard transaction.transferAccountID == nil else {
                     throw BackupError.invalidPayload("Backup vsebuje neveljavno povezavo med transakcijo in računom.")
                 }
                 if let categoryID = transaction.categoryID {
-                    guard categoryIDs.contains(categoryID) else {
+                    guard let category = categoryByID[categoryID] else {
                         throw BackupError.invalidPayload("Backup vsebuje transakcijo z neveljavno kategorijo.")
                     }
-                    if let category = payload.categories.first(where: { $0.id == categoryID }) {
-                        let expectedType = type == .income ? CategoryType.income.rawValue : CategoryType.expense.rawValue
-                        guard category.typeRawValue == expectedType else {
-                            throw BackupError.invalidPayload("Backup vsebuje transakcijo z napačno vrsto kategorije.")
-                        }
+                    let expectedType = type == .income
+                        ? CategoryType.income.rawValue
+                        : CategoryType.expense.rawValue
+                    guard category.typeRawValue == expectedType else {
+                        throw BackupError.invalidPayload("Backup vsebuje transakcijo z napačno vrsto kategorije.")
                     }
                 }
             }
         }
 
         for snapshot in payload.snapshots {
-            if let accountID = snapshot.accountID, !accountIDs.contains(accountID) {
-                throw BackupError.invalidPayload("Backup vsebuje posnetek stanja z neveljavnim računom.")
+            guard let accountID = snapshot.accountID,
+                  let account = accountByID[accountID] else {
+                throw BackupError.invalidPayload("Backup vsebuje posnetek stanja brez veljavnega računa.")
+            }
+            guard isOnOrAfterAccountStart(snapshot.date, account: account) else {
+                throw BackupError.invalidPayload("Backup vsebuje posnetek stanja pred začetnim datumom računa.")
             }
         }
 
@@ -482,32 +543,49 @@ enum BackupService {
             guard recurring.amount > 0 else {
                 throw BackupError.invalidPayload("Backup vsebuje ponavljajočo transakcijo z neveljavnim zneskom.")
             }
-            guard let accountID = recurring.accountID, accountIDs.contains(accountID) else {
+            guard let accountID = recurring.accountID,
+                  let account = accountByID[accountID] else {
                 throw BackupError.invalidPayload("Backup vsebuje ponavljajočo transakcijo brez veljavnega računa.")
+            }
+            guard isOnOrAfterAccountStart(recurring.anchorDate, account: account),
+                  isOnOrAfterAccountStart(recurring.nextDueDate, account: account),
+                  startOfDay(recurring.nextDueDate) >= startOfDay(recurring.anchorDate) else {
+                throw BackupError.invalidPayload("Backup vsebuje ponavljajočo transakcijo z neveljavnim razporedom.")
+            }
+
+            if let lastGeneratedDate = recurring.lastGeneratedDate {
+                guard isOnOrAfterAccountStart(lastGeneratedDate, account: account),
+                      startOfDay(lastGeneratedDate) < startOfDay(recurring.nextDueDate) else {
+                    throw BackupError.invalidPayload("Backup vsebuje ponavljajočo transakcijo z neveljavnim zadnjim datumom.")
+                }
             }
 
             switch type {
             case .transfer:
                 guard recurring.categoryID == nil,
                       let transferAccountID = recurring.transferAccountID,
-                      accountIDs.contains(transferAccountID),
+                      let transferAccount = accountByID[transferAccountID],
                       transferAccountID != accountID else {
                     throw BackupError.invalidPayload("Backup vsebuje neveljaven ponavljajoč prenos.")
+                }
+                guard isOnOrAfterAccountStart(recurring.anchorDate, account: transferAccount),
+                      isOnOrAfterAccountStart(recurring.nextDueDate, account: transferAccount) else {
+                    throw BackupError.invalidPayload("Backup vsebuje ponavljajoč prenos pred začetnim datumom ciljnega računa.")
                 }
 
             case .income, .expense:
                 guard recurring.transferAccountID == nil else {
                     throw BackupError.invalidPayload("Backup vsebuje neveljavno povezavo ponavljajoče transakcije z računom.")
                 }
-                guard let categoryID = recurring.categoryID, categoryIDs.contains(categoryID) else {
+                guard let categoryID = recurring.categoryID,
+                      let category = categoryByID[categoryID] else {
                     throw BackupError.invalidPayload("Backup vsebuje ponavljajočo transakcijo brez veljavne kategorije.")
                 }
-
-                if let category = payload.categories.first(where: { $0.id == categoryID }) {
-                    let expectedType = type == .income ? CategoryType.income.rawValue : CategoryType.expense.rawValue
-                    guard category.typeRawValue == expectedType else {
-                        throw BackupError.invalidPayload("Backup vsebuje ponavljajočo transakcijo z napačno vrsto kategorije.")
-                    }
+                let expectedType = type == .income
+                    ? CategoryType.income.rawValue
+                    : CategoryType.expense.rawValue
+                guard category.typeRawValue == expectedType else {
+                    throw BackupError.invalidPayload("Backup vsebuje ponavljajočo transakcijo z napačno vrsto kategorije.")
                 }
             }
         }
@@ -525,8 +603,8 @@ enum BackupService {
             guard goal.targetAmount > 0, goal.manualCurrentAmount >= 0 else {
                 throw BackupError.invalidPayload("Backup vsebuje cilj z neveljavnim zneskom.")
             }
-            guard !goal.currencyCode.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
-                throw BackupError.invalidPayload("Backup vsebuje cilj brez veljavne valute.")
+            guard normalizedCurrencyCode(goal.currencyCode) == baseCurrency else {
+                throw BackupError.invalidPayload("Backup vsebuje finančne cilje v valuti, ki se ne ujema z osnovno valuto.")
             }
             guard let trackingMode = GoalTrackingMode(rawValue: goal.trackingModeRawValue) else {
                 throw BackupError.invalidPayload("Backup vsebuje neznan način sledenja cilju.")
@@ -538,11 +616,26 @@ enum BackupService {
                     throw BackupError.invalidPayload("Ročni cilj v backupu vsebuje neveljavno povezavo z računom.")
                 }
             case .accountBalance:
-                guard let accountID = goal.linkedAccountID, accountIDs.contains(accountID) else {
+                guard let accountID = goal.linkedAccountID,
+                      accountByID[accountID] != nil else {
                     throw BackupError.invalidPayload("Backup vsebuje cilj brez veljavnega povezanega računa.")
                 }
             }
         }
+    }
+
+    static func preferredBaseCurrency(from payload: BackupPayload) -> String? {
+        let candidate = payload.settings?.baseCurrency
+            ?? payload.accounts.first?.currencyCode
+            ?? payload.goals?.first?.currencyCode
+
+        guard let candidate else { return payload.version >= 4 ? nil : "EUR" }
+        let normalized = normalizedCurrencyCode(candidate)
+        return normalized.isEmpty ? nil : normalized
+    }
+
+    static func preferredDefaultAccountID(from payload: BackupPayload) -> UUID? {
+        payload.settings?.defaultTransactionAccountID
     }
 
     @MainActor
@@ -584,7 +677,7 @@ enum BackupService {
                 if let existing = oldAccountMap[item.id] {
                     existing.name = item.name
                     existing.type = accountType
-                    existing.currencyCode = item.currencyCode
+                    existing.currencyCode = normalizedCurrencyCode(item.currencyCode)
                     existing.openingBalance = item.openingBalance
                     existing.createdAt = item.createdAt
                     existing.sortOrder = item.sortOrder
@@ -595,7 +688,7 @@ enum BackupService {
                         id: item.id,
                         name: item.name,
                         type: accountType,
-                        currencyCode: item.currencyCode,
+                        currencyCode: normalizedCurrencyCode(item.currencyCode),
                         openingBalance: item.openingBalance,
                         createdAt: item.createdAt,
                         sortOrder: item.sortOrder,
@@ -650,7 +743,7 @@ enum BackupService {
                     existing.color = color
                     existing.targetAmount = item.targetAmount.magnitude
                     existing.manualCurrentAmount = item.manualCurrentAmount.magnitude
-                    existing.currencyCode = item.currencyCode
+                    existing.currencyCode = normalizedCurrencyCode(item.currencyCode)
                     existing.trackingMode = trackingMode
                     existing.linkedAccount = trackingMode == .accountBalance ? linkedAccount : nil
                     existing.targetDate = item.targetDate
@@ -667,7 +760,7 @@ enum BackupService {
                             color: color,
                             targetAmount: item.targetAmount,
                             manualCurrentAmount: item.manualCurrentAmount,
-                            currencyCode: item.currencyCode,
+                            currencyCode: normalizedCurrencyCode(item.currencyCode),
                             trackingMode: trackingMode,
                             targetDate: item.targetDate,
                             sortOrder: item.sortOrder,
@@ -816,6 +909,23 @@ enum BackupService {
             context.rollback()
             throw error
         }
+    }
+
+    private static func normalizedCurrencyCode(_ value: String) -> String {
+        value
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+            .uppercased()
+    }
+
+    private static func startOfDay(_ date: Date) -> Date {
+        Calendar.current.startOfDay(for: date)
+    }
+
+    private static func isOnOrAfterAccountStart(
+        _ date: Date,
+        account: BackupAccount
+    ) -> Bool {
+        startOfDay(date) >= startOfDay(account.createdAt)
     }
 
     private static func encodePayload(_ payload: BackupPayload) throws -> Data {

@@ -263,7 +263,7 @@ struct SettingsView: View {
                 } header: {
                     Text("Backup in podatki")
                 } footer: {
-                    Text("Backup je zaščiten z geslom. Geslo se ne shrani v aplikacijo; brez njega backupa ni mogoče obnoviti. Obnova zamenja trenutne račune, kategorije, transakcije, ponavljajoče transakcije in cilje.")
+                    Text("Backup je zaščiten z geslom. Geslo se ne shrani v aplikacijo; brez njega backupa ni mogoče obnoviti. Vključuje finančne podatke, osnovno valuto in privzeti račun za hiter vnos. Face ID, videz in nastavitev skritih zneskov ostanejo vezani na napravo.")
                 }
 
                 Section("O aplikaciji") {
@@ -315,7 +315,7 @@ struct SettingsView: View {
                     performRestore()
                 }
             } message: {
-                Text("Vsi trenutni lokalni računi, kategorije, transakcije, ponavljajoče transakcije, cilji in posnetki stanja bodo zamenjani s podatki iz backupa. Tega koraka ni mogoče razveljaviti.")
+                Text("Vsi trenutni lokalni računi, kategorije, transakcije, ponavljajoče transakcije, cilji in posnetki stanja bodo zamenjani. Obnovita se tudi osnovna valuta in privzeti račun za hiter vnos. Tega koraka ni mogoče razveljaviti.")
             }
             .alert("My Finance", isPresented: $showStatus) {
                 Button("V redu", role: .cancel) { }
@@ -339,7 +339,9 @@ struct SettingsView: View {
                 transactions: transactions,
                 snapshots: snapshots,
                 recurringTransactions: recurringTransactions,
-                goals: goals
+                goals: goals,
+                baseCurrency: baseCurrency,
+                defaultTransactionAccountID: selectedDefaultAccount?.id
             )
             isBackupWorking = true
 
@@ -414,6 +416,16 @@ struct SettingsView: View {
 
         do {
             try BackupService.restore(payload: payload, context: modelContext)
+
+            if let restoredCurrency = BackupService.preferredBaseCurrency(from: payload) {
+                baseCurrency = restoredCurrency
+            }
+            if let restoredDefaultAccountID = BackupService.preferredDefaultAccountID(from: payload) {
+                defaultTransactionAccountID = restoredDefaultAccountID.uuidString
+            } else {
+                defaultTransactionAccountID = ""
+            }
+
             pendingRestorePayload = nil
             statusMessage = "Šifriran backup je bil uspešno obnovljen."
         } catch {

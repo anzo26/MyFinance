@@ -2,6 +2,7 @@ import SwiftData
 import SwiftUI
 
 struct RecurringTransactionsView: View {
+  @AppStorage(AppStorageKeys.amountsHidden) private var amountsHidden = false
   @Environment(\.modelContext) private var modelContext
   @Query(sort: \RecurringTransaction.nextDueDate) private var recurringTransactions:
     [RecurringTransaction]
@@ -376,6 +377,8 @@ struct RecurringTransactionsView: View {
     return rule.account?.displayColor ?? Color.gray
   }
   private func amountColor(for type: TransactionType) -> Color {
+    guard !amountsHidden else { return .secondary }
+
     switch type {
     case .expense:
       return .red
@@ -392,6 +395,8 @@ struct RecurringTransactionsView: View {
     return dueDay < today ? .orange : .secondary
   }
   private func amountText(for rule: RecurringTransaction) -> String {
+    guard !amountsHidden else { return "••••••" }
+
     let currencyCode = rule.account?.currencyCode ?? "EUR"
     let amount = MoneyFormatter.string(rule.amount, currencyCode: currencyCode)
     switch rule.type {

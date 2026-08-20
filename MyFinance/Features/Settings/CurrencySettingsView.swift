@@ -5,6 +5,7 @@ struct CurrencySettingsView: View {
     @Environment(\.modelContext) private var modelContext
     @AppStorage(AppStorageKeys.baseCurrency) private var baseCurrency = "EUR"
     @Query private var accounts: [Account]
+    @Query private var goals: [FinancialGoal]
 
     @State private var pendingCurrency: String?
     @State private var showConfirmation = false
@@ -35,7 +36,7 @@ struct CurrencySettingsView: View {
             } header: {
                 Text("Privzeta valuta")
             } footer: {
-                Text("V1 ne uporablja menjalnih tečajev. Sprememba valute samo spremeni valuto vseh obstoječih zneskov; številčnih vrednosti ne pretvarja.")
+                Text("Aplikacija ne uporablja menjalnih tečajev. Sprememba posodobi oznako valute vseh računov in finančnih ciljev; številčnih vrednosti ne pretvarja.")
             }
         }
         .navigationTitle("Valuta")
@@ -64,8 +65,13 @@ struct CurrencySettingsView: View {
 
     private func applyCurrencyChange() {
         guard let pendingCurrency else { return }
+        let updatedAt = Date.now
         for account in accounts {
             account.currencyCode = pendingCurrency
+        }
+        for goal in goals {
+            goal.currencyCode = pendingCurrency
+            goal.updatedAt = updatedAt
         }
 
         do {

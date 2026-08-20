@@ -11,11 +11,13 @@ struct AccountListView: View {
     private var accounts: [Account]
     @Query private var transactions: [FinanceTransaction]
     @Query private var snapshots: [BalanceSnapshot]
+    @Query private var recurringTransactions: [RecurringTransaction]
+    @Query private var goals: [FinancialGoal]
 
     @State private var showEditor = false
     @State private var editingAccount: Account?
     @State private var accountPendingDeletion: Account?
-    @State private var blockedAccountName = ""
+    @State private var blockedDeletionMessage = ""
     @State private var showDeleteConfirmation = false
     @State private var showDeleteBlockedAlert = false
     @State private var persistenceErrorMessage: String?
@@ -140,7 +142,7 @@ struct AccountListView: View {
         .alert("Računa ni mogoče izbrisati", isPresented: $showDeleteBlockedAlert) {
             Button("V redu", role: .cancel) { }
         } message: {
-            Text("Račun \"\(blockedAccountName)\" vsebuje transakcije ali druge povezane podatke. Lahko ga arhiviraš, da ohraniš pravilno finančno zgodovino.")
+            Text(blockedDeletionMessage)
         }
         .alert(
             "Spremembe ni mogoče shraniti",
@@ -177,19 +179,48 @@ struct AccountListView: View {
     }
 
     private func requestDeletion(of account: Account) {
-        let hasTransactions = transactions.contains {
-            $0.account?.id == account.id || $0.transferAccount?.id == account.id
-        }
-        let hasSnapshots = snapshots.contains { $0.account?.id == account.id }
+        let dependencies = DataIntegrityService.dependencies(
+            for: account,
+            transactions: transactions,
+            snapshots: snapshots,
+            recurringTransactions: recurringTransactions,
+            goals: goals
+        )
 
-        guard !hasTransactions, !hasSnapshots else {
-            blockedAccountName = account.name
+        guard !dependencies.hasDependencies else {
+            blockedDeletionMessage = deletionBlockedMessage(
+                accountName: account.name,
+                dependencies: dependencies
+            )
             showDeleteBlockedAlert = true
             return
         }
 
         accountPendingDeletion = account
         showDeleteConfirmation = true
+    }
+
+    private func deletionBlockedMessage(
+        accountName: String,
+        dependencies: AccountDependencySummary
+    ) -> String {
+        var reasons: [String] = []
+
+        if dependencies.transactionCount > 0 {
+            reasons.append("transakcije")
+        }
+        if dependencies.snapshotCount > 0 {
+            reasons.append("posnetke stanja")
+        }
+        if dependencies.recurringTransactionCount > 0 {
+            reasons.append("ponavljajoče transakcije")
+        }
+        if dependencies.goalCount > 0 {
+            reasons.append("finančne cilje")
+        }
+
+        let reasonText = reasons.joined(separator: ", ")
+        return "Račun \"\(accountName)\" vsebuje povezane podatke (\(reasonText)). Arhiviraj ga, da ohraniš pravilno finančno zgodovino in povezave."
     }
 
     private func deletePendingAccount() {

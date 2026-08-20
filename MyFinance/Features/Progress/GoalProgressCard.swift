@@ -1,6 +1,8 @@
 import SwiftUI
 
 struct GoalProgressCard: View {
+    @AppStorage(AppStorageKeys.amountsHidden) private var amountsHidden = false
+
     let goal: FinancialGoal
     let transactions: [FinanceTransaction]
     var showsDetails = true
@@ -43,15 +45,26 @@ struct GoalProgressCard: View {
 
             if showsDetails {
                 HStack {
-                    Text(MoneyFormatter.string(snapshot.currentAmount, currencyCode: goal.currencyCode))
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(.primary)
+                    Text(
+                        amountsHidden
+                            ? "••••••"
+                            : MoneyFormatter.string(
+                                snapshot.currentAmount,
+                                currencyCode: goal.currencyCode
+                            )
+                    )
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(amountsHidden ? Color.secondary : Color.primary)
 
                     Spacer()
 
-                    Text("od \(MoneyFormatter.string(goal.targetAmount, currencyCode: goal.currencyCode))")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                    Text(
+                        amountsHidden
+                            ? "od ••••••"
+                            : "od \(MoneyFormatter.string(goal.targetAmount, currencyCode: goal.currencyCode))"
+                    )
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
                 }
             }
         }
@@ -87,6 +100,10 @@ struct GoalProgressCard: View {
     }
 
     private var accessibilityText: String {
-        "\(goal.name), \(snapshot.progressPercent) odstotkov, \(MoneyFormatter.string(snapshot.currentAmount, currencyCode: goal.currencyCode)) od \(MoneyFormatter.string(goal.targetAmount, currencyCode: goal.currencyCode))"
+        if amountsHidden {
+            return "\(goal.name), \(snapshot.progressPercent) odstotkov, zneski skriti"
+        }
+
+        return "\(goal.name), \(snapshot.progressPercent) odstotkov, \(MoneyFormatter.string(snapshot.currentAmount, currencyCode: goal.currencyCode)) od \(MoneyFormatter.string(goal.targetAmount, currencyCode: goal.currencyCode))"
     }
 }

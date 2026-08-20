@@ -1,118 +1,114 @@
-# Varnost — My Finance V1
+# Varnost — My Finance V1.5.3
 
-## 1. Varnostni model
+## 1. Model zaščite
 
-V1 je local-first aplikacija brez strežnika in bančnih povezav. Varnost je razdeljena na:
+My Finance je local-first aplikacija. Finančni podatki se shranjujejo v lokalni SwiftData store in se ne pošiljajo na strežnik.
 
-1. zaščito dostopa do UI aplikacije,
-2. zaščito izvoženega backupa,
-3. varno validacijo/obnovo podatkov.
+Zaščita temelji na:
 
-## 2. Lokalni zaklep aplikacije
+- iOS data-protection mehanizmih,
+- opcijskem LocalAuthentication zaklepu,
+- skrivanju zneskov v uporabniškem vmesniku,
+- šifriranem prenosljivem backupu.
 
-`BiometricAuthService` uporablja Apple `LocalAuthentication`.
+## 2. Zaklep aplikacije
 
 Ko je zaklep vklopljen:
 
-- aplikacija se ob prehodu v background ponovno zaklene,
-- ob vrnitvi v active stanje zahteva lokalno preverjanje identitete,
-- odklep lahko glede na napravo uporablja Face ID, Touch ID ali geslo naprave.
+- aplikacija ob vrnitvi iz backgrounda zahteva preverjanje identitete,
+- guard prepreči več hkratnih biometric pozivov,
+- ko aplikacija ni aktivna, privacy cover prekrije finančno vsebino v app switcherju.
 
-To je **app-level UI lock**. Ne predstavlja dodatnega field-level šifriranja SwiftData store-a.
+LocalAuthentication lahko glede na napravo uporabi Face ID, Touch ID ali geslo naprave.
 
-## 3. Lokalni podatki
+## 3. Skrivanje zneskov
 
-SwiftData store ostaja v aplikacijskem sandboxu. V1 ne dodaja lastnega šifriranja posameznih polj v lokalni bazi.
+Nastavitev `amountsHidden` prikrije zneske na:
 
-Varnost lokalnih podatkov zato temelji na:
+- dashboardu in seznamu računov,
+- vrsticah transakcij,
+- recurring pravilih,
+- karticah in detailu finančnih ciljev,
+- občutljivih lokalnih vpogledih.
 
-- iOS sandboxu,
-- zaščiti naprave in njenem passcode-u,
-- platformskih data-protection mehanizmih,
-- opcijskem zaklepu aplikacije.
+Odstotki ciljev in nesenzitivni statusi ostanejo vidni.
 
 ## 4. Šifriran backup
-
-Finančni modeli se najprej serializirajo v `BackupPayload(version: 1)`. Plain payload se ne izvozi neposredno.
 
 Uporabljeni parametri:
 
 - geslo: najmanj 12 znakov,
 - KDF: PBKDF2-HMAC-SHA256,
-- iteracije: 210.000,
-- salt: 16 naključnih bajtov iz `SecRandomCopyBytes`,
-- ključ: 32 bajtov / 256 bitov,
-- cipher: AES-256-GCM,
-- envelope format: `com.myfinance.encrypted-backup`,
-- končnica: `.myfinancebackup`.
+- 210.000 iteracij,
+- 16-bajtni salt iz `SecRandomCopyBytes`,
+- 256-bitni ključ,
+- AES-256-GCM authenticated encryption,
+- envelope format `com.myfinance.encrypted-backup`,
+- končnica `.myfinancebackup`.
 
-AES-GCM poleg šifriranja preverja tudi avtentičnost podatkov.
+Geslo ni shranjeno. Pozabljenega gesla aplikacija ne more obnoviti.
 
-## 5. Geslo backupa
+## 5. Payload version 4
 
-- geslo se ne shrani v aplikaciji,
-- geslo ni zapisano v backup datoteki,
-- pozabljenega gesla aplikacija ne more obnoviti,
-- backup je prenosljiv na drugo napravo, če uporabnik pozna geslo.
+V4 vsebuje:
 
-## 6. Validacija backupa
+- račune, kategorije, transakcije in snapshots,
+- recurring pravila,
+- finančne cilje,
+- osnovno valuto,
+- opcijski veljaven aktivni privzeti račun.
 
-Pred restore-om se preveri:
+Face ID, appearance in skrivanje zneskov ostanejo napravi specifične nastavitve in niso del backupa.
 
-- envelope format in verzija,
-- podprt cipher in KDF,
-- razumen interval KDF iteracij,
-- dolžina salta,
-- AES-GCM avtentičnost,
-- payload verzija,
-- unikatnost ID-jev,
-- veljavnost account/category/transaction tipov,
-- povezave med transakcijami, računi in kategorijami,
-- pozitivnost zneskov,
-- pravilna struktura prenosov.
+Restore podpira payload verzije 1–4. Pri starih backupih se osnovna valuta varno inferira iz računov/ciljev, privzeti račun pa se ponastavi na samodejno izbiro.
 
-## 7. Restore flow
+## 6. Validacija
+
+Payload se validira dvakrat:
+
+1. pred izvozom, da aplikacija ne ustvari neobnovljivega backupa,
+2. po dešifriranju in pred restore-om.
+
+Preveri se:
+
+- verzija in unikatnost ID-jev,
+- veljavnost enum vrednosti,
+- pozitivni zneski,
+- povezave računov, kategorij, transferjev, recurring pravil in ciljev,
+- ujemanje vrste kategorije s transakcijo,
+- enotna osnovna valuta,
+- veljavnost privzetega računa,
+- datumi glede na začetek računov,
+- struktura recurring razporeda.
+
+## 7. Restore safety
+
+Restore je replace, ne merge:
 
 ```text
-izberi backup
+izberi datoteko
     ↓
 vnesi geslo
     ↓
-dešifriraj + preveri AES-GCM
+AES-GCM preverjanje
     ↓
-decode + validate payload
+decode + validate
     ↓
-opozorilo uporabniku
+uporabniška potrditev
     ↓
-Obnovi in zamenjaj
-    ↓
-en kontroliran SwiftData save
+en SwiftData save
 ```
 
-Napačno geslo, poškodovana datoteka ali neveljaven payload ne smejo sprožiti brisanja trenutnih podatkov.
+Autosave je med restore-om začasno izključen. Napaka sproži rollback na zadnje shranjeno stanje.
 
-Restore je **replace**, ne merge.
+## 8. Omejitve
 
-## 8. Persistence safety
+V1.5.3 ne zagotavlja:
 
-Med restore-om je autosave začasno izključen. Če operacija ne uspe, se izvede rollback na zadnje shranjeno stanje.
+- dodatnega field-level šifriranja SwiftData store-a,
+- zaščite pred kompromitiranim/jailbroken OS-om,
+- password recovery,
+- oddaljenega brisanja,
+- cloud key managementa.
 
-Tudi običajne create/update/delete operacije uporabljajo eksplicitno `save()` in `rollback()` ob napaki.
-
-## 9. Kaj V1 ne rešuje
-
-- dodatno šifriranje posameznih polj v SwiftData store-u,
-- zaščita pred kompromitiranim/jailbroken OS-om,
-- password recovery za backup,
-- cloud key management,
-- oddaljeno brisanje podatkov.
-
-## 10. Pred App Store izdajo
-
-Pred javno distribucijo preveri aktualne Apple zahteve glede:
-
-- encryption export compliance,
-- privacy disclosure,
-- data collection deklaracij,
-- LocalAuthentication opisov,
-- backup dokumentacije za uporabnike.
+Pred App Store objavo preveri aktualne Apple zahteve za encryption export compliance, privacy disclosure in LocalAuthentication.
