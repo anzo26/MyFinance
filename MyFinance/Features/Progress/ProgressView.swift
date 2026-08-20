@@ -3,6 +3,7 @@ import SwiftUI
 
 struct ProgressView: View {
     @AppStorage(AppStorageKeys.baseCurrency) private var baseCurrency = "EUR"
+
     @Query private var accounts: [Account]
     @Query private var transactions: [FinanceTransaction]
     @Query(sort: \FinancialGoal.sortOrder) private var goals: [FinancialGoal]
@@ -22,6 +23,10 @@ struct ProgressView: View {
             baseCurrency: baseCurrency,
             calendar: calendar
         )
+        let insights = LocalInsightService.makeInsights(
+            analytics: analytics,
+            goals: goals
+        )
 
         NavigationStack {
             ScrollView {
@@ -30,7 +35,8 @@ struct ProgressView: View {
                         EmptyStateView(
                             systemImage: "chart.xyaxis.line",
                             title: "Napredek potrebuje podatke",
-                            message: "Dodaj račun in nekaj transakcij, da se prikažejo finančni trendi. Cilje lahko začneš uporabljati že zdaj."
+                            message:
+                                "Dodaj račun in nekaj transakcij, da se prikažejo finančni trendi. Cilje lahko začneš uporabljati že zdaj."
                         )
 
                         GoalsSummaryCard(
@@ -43,18 +49,30 @@ struct ProgressView: View {
 
                         switch section {
                         case .overview:
-                            ProgressInsightCard(insight: analytics.insight)
+                            LocalInsightsSummaryCard(
+                                insights: insights,
+                                periodTitle: analytics.periodTitle
+                            )
                             GoalsSummaryCard(
                                 goals: goals,
                                 transactions: transactions
                             )
-                            ProgressNetWorthCard(analytics: analytics, currencyCode: baseCurrency)
+                            ProgressNetWorthCard(
+                                analytics: analytics,
+                                currencyCode: baseCurrency
+                            )
 
                         case .cashFlow:
-                            ProgressCashFlowCard(analytics: analytics, currencyCode: baseCurrency)
+                            ProgressCashFlowCard(
+                                analytics: analytics,
+                                currencyCode: baseCurrency
+                            )
 
                         case .categories:
-                            ProgressCategoriesCard(analytics: analytics, currencyCode: baseCurrency)
+                            ProgressCategoriesCard(
+                                analytics: analytics,
+                                currencyCode: baseCurrency
+                            )
                         }
                     }
                 }
@@ -158,13 +176,23 @@ struct ProgressView: View {
     private func movePeriod(by value: Int) {
         switch period {
         case .month:
-            if let date = calendar.date(byAdding: .month, value: value, to: selectedDate) {
+            if let date = calendar.date(
+                byAdding: .month,
+                value: value,
+                to: selectedDate
+            ) {
                 selectedDate = min(date, Date.now)
             }
+
         case .year:
-            if let date = calendar.date(byAdding: .year, value: value, to: selectedDate) {
+            if let date = calendar.date(
+                byAdding: .year,
+                value: value,
+                to: selectedDate
+            ) {
                 selectedDate = min(date, Date.now)
             }
+
         case .all:
             break
         }

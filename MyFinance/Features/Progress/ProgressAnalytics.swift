@@ -1,5 +1,4 @@
 import Foundation
-import SwiftUI
 
 final class ProgressAnalytics {
     let accounts: [Account]
@@ -71,14 +70,23 @@ final class ProgressAnalytics {
         return netWorth - startNetWorth
     }()
 
-    lazy var insight: ProgressInsight = makeInsight()
+    lazy var previousComparison: ProgressComparisonSnapshot? = makePreviousComparison()
     lazy var periodTitle: String = makePeriodTitle()
     lazy var netWorthSubtitle: String = makeNetWorthSubtitle()
     lazy var canMoveForward: Bool = makeCanMoveForward()
     lazy var netWorthHistory: [ProgressNetWorthPoint] = makeNetWorthHistory(range: periodRange)
     lazy var cashFlowHistory: [ProgressCashFlowPoint] = makeCashFlowHistory(range: periodRange)
 
-    private lazy var previousPeriodRange: DateInterval? = makePreviousPeriodRange()
+    var isCurrentPeriod: Bool {
+        switch period {
+        case .month:
+            return calendar.isDate(selectedDate, equalTo: now, toGranularity: .month)
+        case .year:
+            return calendar.isDate(selectedDate, equalTo: now, toGranularity: .year)
+        case .all:
+            return true
+        }
+    }
 
     private func makePeriodRange() -> DateInterval {
         switch period {
@@ -86,21 +94,58 @@ final class ProgressAnalytics {
             let start = calendar.startOfMonth(for: selectedDate)
             let naturalEnd = calendar.endOfMonth(for: selectedDate)
             return DateInterval(start: start, end: min(naturalEnd, now))
+
         case .year:
             let start = startOfYear(for: selectedDate)
             let naturalEnd = endOfYear(for: selectedDate)
             return DateInterval(start: start, end: min(naturalEnd, now))
+
         case .all:
             return DateInterval(start: min(earliestDataDate, now), end: now)
         }
     }
 
+    private func makePreviousComparison() -> ProgressComparisonSnapshot? {
+        guard let range = makePreviousPeriodRange() else { return nil }
+
+        let values = FinanceCalculator.incomeAndExpenses(
+            transactions: transactions,
+            from: range.start,
+            to: range.end
+        )
+        let cashFlow = ProgressCashFlowSummary(
+            income: values.income,
+            expenses: values.expenses
+        )
+
+        return ProgressComparisonSnapshot(
+            range: range,
+            cashFlow: cashFlow,
+            savingsRate: FinanceCalculator.savingsRate(
+                income: cashFlow.income,
+                expenses: cashFlow.expenses
+            ),
+            spending: FinanceCalculator.categorySpending(
+                transactions: transactions,
+                from: range.start,
+                to: range.end
+            )
+        )
+    }
+
     private func makePreviousPeriodRange() -> DateInterval? {
         switch period {
         case .month:
-            guard let previousStart = calendar.date(byAdding: .month, value: -1, to: periodRange.start) else {
+            guard
+                let previousStart = calendar.date(
+                    byAdding: .month,
+                    value: -1,
+                    to: periodRange.start
+                )
+            else {
                 return nil
             }
+
             let previousEnd: Date
             if isCurrentPeriod {
                 previousEnd = min(
@@ -111,12 +156,20 @@ final class ProgressAnalytics {
             } else {
                 previousEnd = calendar.endOfMonth(for: previousStart)
             }
+
             return DateInterval(start: previousStart, end: previousEnd)
 
         case .year:
-            guard let previousStart = calendar.date(byAdding: .year, value: -1, to: periodRange.start) else {
+            guard
+                let previousStart = calendar.date(
+                    byAdding: .year,
+                    value: -1,
+                    to: periodRange.start
+                )
+            else {
                 return nil
             }
+
             let previousEnd: Date
             if isCurrentPeriod {
                 previousEnd = min(
@@ -127,6 +180,7 @@ final class ProgressAnalytics {
             } else {
                 previousEnd = endOfYear(for: previousStart)
             }
+
             return DateInterval(start: previousStart, end: previousEnd)
 
         case .all:
@@ -141,11 +195,13 @@ final class ProgressAnalytics {
             formatter.locale = Locale(identifier: "sl_SI")
             formatter.dateFormat = "LLLL yyyy"
             return formatter.string(from: selectedDate).capitalized
+
         case .year:
             let formatter = DateFormatter()
             formatter.locale = Locale(identifier: "sl_SI")
             formatter.dateFormat = "yyyy"
             return formatter.string(from: selectedDate)
+
         case .all:
             return "Celotno obdobje"
         }
@@ -156,17 +212,6 @@ final class ProgressAnalytics {
         case .month: return "Gibanje skozi izbrani mesec"
         case .year: return "Gibanje skozi izbrano leto"
         case .all: return "Dolgoročni razvoj premoženja"
-        }
-    }
-
-    private var isCurrentPeriod: Bool {
-        switch period {
-        case .month:
-            return calendar.isDate(selectedDate, equalTo: now, toGranularity: .month)
-        case .year:
-            return calendar.isDate(selectedDate, equalTo: now, toGranularity: .year)
-        case .all:
-            return true
         }
     }
 
@@ -185,87 +230,6 @@ final class ProgressAnalytics {
         let accountDates = accounts.map(\.createdAt)
         let transactionDates = transactions.map(\.date)
         return (accountDates + transactionDates).min() ?? now
-    }
-
-    private func makeInsight() -> ProgressInsight {
-        if period == .all {
-            if cashFlow.income == 0 && cashFlow.expenses == 0 {
-                return ProgressInsight(
-                    icon: "lightbulb.fill",
-                    title: "Vpogled",
-                    message: "Dodaj nekaj transakcij, da se bodo tukaj prikazali tvoji dolgoročni finančni trendi.",
-                    tint: Color.teal
-                )
-            }
-
-            let resultText = MoneyFormatter.signedString(savings, currencyCode: baseCurrency)
-            return ProgressInsight(
-                icon: savings >= 0 ? "chart.line.uptrend.xyaxis" : "chart.line.downtrend.xyaxis",
-                title: savings >= 0 ? "Pozitiven skupni rezultat" : "Negativen skupni rezultat",
-                message: "V celotnem obdobju je razlika med prihodki in odhodki \(resultText).",
-                tint: savings >= 0 ? Color.green : Color.red
-            )
-        }
-
-        guard let previousRange = previousPeriodRange else {
-            return ProgressInsight(
-                icon: "lightbulb.fill",
-                title: "Vpogled",
-                message: "Dodaj nekaj transakcij, da se bodo tukaj prikazale primerjave med obdobji.",
-                tint: Color.teal
-            )
-        }
-
-        let previous = FinanceCalculator.incomeAndExpenses(
-            transactions: transactions,
-            from: previousRange.start,
-            to: previousRange.end
-        )
-        let currentHasData = cashFlow.income > 0 || cashFlow.expenses > 0
-        let previousHasData = previous.income > 0 || previous.expenses > 0
-
-        guard currentHasData || previousHasData else {
-            return ProgressInsight(
-                icon: "lightbulb.fill",
-                title: "Vpogled",
-                message: "Ko boš dodal prihodke in odhodke, bo aplikacija tukaj primerjala tvoj napredek med obdobji.",
-                tint: Color.teal
-            )
-        }
-
-        guard previousHasData else {
-            return ProgressInsight(
-                icon: "chart.line.uptrend.xyaxis",
-                title: "Prvi podatki za primerjavo",
-                message: "Za izbrano obdobje imaš \(MoneyFormatter.string(cashFlow.income, currencyCode: baseCurrency)) prihodkov in \(MoneyFormatter.string(cashFlow.expenses, currencyCode: baseCurrency)) odhodkov.",
-                tint: savings >= 0 ? Color.green : Color.red
-            )
-        }
-
-        let difference = cashFlow.expenses - previous.expenses
-        if difference > 0 {
-            return ProgressInsight(
-                icon: "arrow.up.right",
-                title: "Poraba je višja",
-                message: "V izbranem obdobju si porabil \(MoneyFormatter.string(difference, currencyCode: baseCurrency)) več kot v prejšnjem primerljivem obdobju.",
-                tint: Color.red
-            )
-        }
-        if difference < 0 {
-            return ProgressInsight(
-                icon: "arrow.down.right",
-                title: "Poraba je nižja",
-                message: "V izbranem obdobju si porabil \(MoneyFormatter.string(difference.magnitude, currencyCode: baseCurrency)) manj kot v prejšnjem primerljivem obdobju.",
-                tint: Color.green
-            )
-        }
-
-        return ProgressInsight(
-            icon: "equal.circle.fill",
-            title: "Poraba je stabilna",
-            message: "Poraba je enaka kot v prejšnjem primerljivem obdobju.",
-            tint: Color.teal
-        )
     }
 
     private func makeNetWorthHistory(range: DateInterval) -> [ProgressNetWorthPoint] {
@@ -289,10 +253,11 @@ final class ProgressAnalytics {
         var pointDate = range.start
 
         while pointDate <= range.end {
-            let naturalEnd = calendar.date(
-                byAdding: DateComponents(day: 1, second: -1),
-                to: calendar.startOfDay(for: pointDate)
-            ) ?? pointDate
+            let naturalEnd =
+                calendar.date(
+                    byAdding: DateComponents(day: 1, second: -1),
+                    to: calendar.startOfDay(for: pointDate)
+                ) ?? pointDate
             let valueDate = min(naturalEnd, range.end)
             result.append(netWorthPoint(date: valueDate, label: dayLabel(valueDate)))
 
@@ -314,7 +279,12 @@ final class ProgressAnalytics {
 
         while month <= range.end {
             let valueDate = min(calendar.endOfMonth(for: month), range.end)
-            result.append(netWorthPoint(date: valueDate, label: monthLabel(valueDate, includeYear: false)))
+            result.append(
+                netWorthPoint(
+                    date: valueDate,
+                    label: monthLabel(valueDate, includeYear: false)
+                )
+            )
             guard let next = calendar.date(byAdding: .month, value: 1, to: month) else { break }
             month = next
         }
@@ -329,9 +299,15 @@ final class ProgressAnalytics {
         if months <= 18 {
             var result: [ProgressNetWorthPoint] = []
             var month = startMonth
+
             while month <= range.end {
                 let valueDate = min(calendar.endOfMonth(for: month), range.end)
-                result.append(netWorthPoint(date: valueDate, label: monthLabel(valueDate, includeYear: true)))
+                result.append(
+                    netWorthPoint(
+                        date: valueDate,
+                        label: monthLabel(valueDate, includeYear: true)
+                    )
+                )
                 guard let next = calendar.date(byAdding: .month, value: 1, to: month) else { break }
                 month = next
             }
@@ -340,6 +316,7 @@ final class ProgressAnalytics {
 
         var result: [ProgressNetWorthPoint] = []
         var year = startOfYear(for: range.start)
+
         while year <= range.end {
             let valueDate = min(endOfYear(for: year), range.end)
             result.append(netWorthPoint(date: valueDate, label: yearLabel(valueDate)))
@@ -389,6 +366,7 @@ final class ProgressAnalytics {
                     expenses: values.expenses
                 )
             )
+
             guard nextStart > start, nextStart <= range.end else { break }
             start = nextStart
         }
@@ -427,6 +405,7 @@ final class ProgressAnalytics {
         if months <= 18 {
             var result: [ProgressCashFlowPoint] = []
             var month = startMonth
+
             while month <= range.end {
                 let end = min(calendar.endOfMonth(for: month), range.end)
                 let values = FinanceCalculator.incomeAndExpenses(
@@ -449,6 +428,7 @@ final class ProgressAnalytics {
 
         var result: [ProgressCashFlowPoint] = []
         var year = startOfYear(for: range.start)
+
         while year <= range.end {
             let end = min(endOfYear(for: year), range.end)
             let values = FinanceCalculator.incomeAndExpenses(
@@ -476,7 +456,10 @@ final class ProgressAnalytics {
 
     private func endOfYear(for date: Date) -> Date {
         let start = startOfYear(for: date)
-        return calendar.date(byAdding: DateComponents(year: 1, second: -1), to: start) ?? date
+        return calendar.date(
+            byAdding: DateComponents(year: 1, second: -1),
+            to: start
+        ) ?? date
     }
 
     private func dayLabel(_ date: Date) -> String {
