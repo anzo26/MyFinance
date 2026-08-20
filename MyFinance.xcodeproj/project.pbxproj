@@ -61,6 +61,9 @@
 		C77ECAFB303700EC00F730A2 /* LocalInsightsSummaryCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = C77ECAFA303700EC00F730A2 /* LocalInsightsSummaryCard.swift */; };
 		C77ECAFD303700F100F730A2 /* LocalInsightsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C77ECAFC303700F100F730A2 /* LocalInsightsView.swift */; };
 		C77ECAFF303701A000F730A2 /* LocalInsightServiceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C77ECAFE303701A000F730A2 /* LocalInsightServiceTests.swift */; };
+		C77ECB013037145300F730A2 /* DataIntegrityService.swift in Sources */ = {isa = PBXBuildFile; fileRef = C77ECB003037145300F730A2 /* DataIntegrityService.swift */; };
+		C77ECB033037161100F730A2 /* DataIntegrityServiceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C77ECB023037161100F730A2 /* DataIntegrityServiceTests.swift */; };
+		C77ECB053037161800F730A2 /* BackupSettingsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C77ECB043037161800F730A2 /* BackupSettingsTests.swift */; };
 		CABF8F4659CD3EAA1139E064 /* TransactionsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = EC9BD7D569E2A406EC1B9977 /* TransactionsView.swift */; };
 		CAEB198D8F7605E0A9F26353 /* LockView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C633456FF2CA2D5AC6FD3506 /* LockView.swift */; };
 		E459A8CFC618115C1DE0393F /* BackupService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4F836F847CA32BE42706BB93 /* BackupService.swift */; };
@@ -133,6 +136,9 @@
 		C77ECAFA303700EC00F730A2 /* LocalInsightsSummaryCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocalInsightsSummaryCard.swift; sourceTree = "<group>"; };
 		C77ECAFC303700F100F730A2 /* LocalInsightsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocalInsightsView.swift; sourceTree = "<group>"; };
 		C77ECAFE303701A000F730A2 /* LocalInsightServiceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocalInsightServiceTests.swift; sourceTree = "<group>"; };
+		C77ECB003037145300F730A2 /* DataIntegrityService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DataIntegrityService.swift; sourceTree = "<group>"; };
+		C77ECB023037161100F730A2 /* DataIntegrityServiceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DataIntegrityServiceTests.swift; sourceTree = "<group>"; };
+		C77ECB043037161800F730A2 /* BackupSettingsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BackupSettingsTests.swift; sourceTree = "<group>"; };
 		CA4D9898D34F3ADC3F031206 /* AccountListView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccountListView.swift; sourceTree = "<group>"; };
 		CB54431706197DC28B7DB8AF /* TransactionEditorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TransactionEditorView.swift; sourceTree = "<group>"; };
 		CD24F0669E5B09E3D7A2BC06 /* OnboardingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnboardingView.swift; sourceTree = "<group>"; };
@@ -324,6 +330,7 @@
 				C77ECAD03035CDF700F730A2 /* RecurringTransactionService.swift */,
 				C77ECADE3036F29A00F730A2 /* GoalService.swift */,
 				C77ECAF4303700C100F730A2 /* LocalInsightService.swift */,
+				C77ECB003037145300F730A2 /* DataIntegrityService.swift */,
 			);
 			path = Services;
 			sourceTree = "<group>";
@@ -349,6 +356,8 @@
 				C77ECAEE3036F38500F730A2 /* GoalServiceTests.swift */,
 				C77ECAF03036F39300F730A2 /* FinancialGoalBackupTests.swift */,
 				C77ECAFE303701A000F730A2 /* LocalInsightServiceTests.swift */,
+				C77ECB023037161100F730A2 /* DataIntegrityServiceTests.swift */,
+				C77ECB043037161800F730A2 /* BackupSettingsTests.swift */,
 			);
 			path = MyFinanceTests;
 			sourceTree = "<group>";
@@ -457,6 +466,8 @@
 				C77ECAF13036F39300F730A2 /* FinancialGoalBackupTests.swift in Sources */,
 				C77ECAEF3036F38500F730A2 /* GoalServiceTests.swift in Sources */,
 				C77ECAFF303701A000F730A2 /* LocalInsightServiceTests.swift in Sources */,
+				C77ECB033037161100F730A2 /* DataIntegrityServiceTests.swift in Sources */,
+				C77ECB053037161800F730A2 /* BackupSettingsTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -511,6 +522,7 @@
 				9DD90B43E0751CD3E19DC865 /* Category.swift in Sources */,
 				418900D90859587D24DB22EE /* FinanceTransaction.swift in Sources */,
 				C77ECAE93036F2EF00F730A2 /* GoalEditorView.swift in Sources */,
+				C77ECB013037145300F730A2 /* DataIntegrityService.swift in Sources */,
 				C77ECAE53036F2D700F730A2 /* GoalsSummaryCard.swift in Sources */,
 				E459A8CFC618115C1DE0393F /* BackupService.swift in Sources */,
 				829FC9DB13A8FD5C33D64C1E /* BiometricAuthService.swift in Sources */,
@@ -539,7 +551,7 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS = YES;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 1;
+				CURRENT_PROJECT_VERSION = 2;
 				DEVELOPMENT_TEAM = 4XDU6J4ZTV;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
@@ -554,14 +566,16 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.0;
+				MARKETING_VERSION = 1.5.3;
 				PRODUCT_BUNDLE_IDENTIFIER = com.anzo.MyFinance;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
 				SUPPORTS_MACCATALYST = NO;
+				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD = NO;
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_VERSION = 5.0;
-				TARGETED_DEVICE_FAMILY = "1,2";
+				TARGETED_DEVICE_FAMILY = 1;
 			};
 			name = Debug;
 		};
@@ -571,7 +585,7 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS = YES;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 1;
+				CURRENT_PROJECT_VERSION = 2;
 				DEVELOPMENT_TEAM = 4XDU6J4ZTV;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = "My Finance";
@@ -585,14 +599,16 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.0;
+				MARKETING_VERSION = 1.5.3;
 				PRODUCT_BUNDLE_IDENTIFIER = com.anzo.MyFinance;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
 				SUPPORTS_MACCATALYST = NO;
+				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD = NO;
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_VERSION = 5.0;
-				TARGETED_DEVICE_FAMILY = "1,2";
+				TARGETED_DEVICE_FAMILY = 1;
 			};
 			name = Release;
 		};
@@ -699,9 +715,12 @@
 				PRODUCT_BUNDLE_IDENTIFIER = com.example.MyFinanceTests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD = NO;
 				SWIFT_EMIT_LOC_STRINGS = NO;
 				SWIFT_VERSION = 5.0;
-				TARGETED_DEVICE_FAMILY = "1,2";
+				TARGETED_DEVICE_FAMILY = 2;
 				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/MyFinance.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/MyFinance";
 			};
 			name = Debug;
@@ -721,9 +740,12 @@
 				PRODUCT_BUNDLE_IDENTIFIER = com.example.MyFinanceTests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD = NO;
 				SWIFT_EMIT_LOC_STRINGS = NO;
 				SWIFT_VERSION = 5.0;
-				TARGETED_DEVICE_FAMILY = "1,2";
+				TARGETED_DEVICE_FAMILY = 2;
 				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/MyFinance.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/MyFinance";
 			};
 			name = Release;

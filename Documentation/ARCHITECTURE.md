@@ -1,8 +1,8 @@
-# Arhitektura — My Finance V1
+# Arhitektura — My Finance V1.5.3
 
-## 1. Cilj arhitekture
+## 1. Arhitekturni cilj
 
-V1 je namenoma preprosta **local-first** iOS aplikacija. Arhitektura daje prednost razumljivosti, pravilnim finančnim izračunom, lokalni persistenci in možnosti postopne nadgradnje brez zgodnje uvedbe backenda ali kompleksnega arhitekturnega frameworka.
+My Finance je local-first iOS aplikacija. Arhitektura daje prednost pravilnim finančnim pravilom, razumljivemu toku podatkov, lokalni persistenci in varni postopni razširitvi.
 
 ```text
 App lifecycle / navigation
@@ -10,37 +10,41 @@ App lifecycle / navigation
           ▼
      SwiftUI Views
           │
-    ┌─────┴───────────────┐
-    ▼                     ▼
-SwiftData Models     Feature analytics
-    │                     │
-    └──────────┬──────────┘
-               ▼
-            Services
-               │
-               ▼
-      Local SwiftData Store
+    ┌─────┴────────────────────┐
+    ▼                          ▼
+SwiftData Models        Feature analytics
+    │                          │
+    └───────────┬──────────────┘
+                ▼
+             Services
+                │
+                ▼
+       Local SwiftData Store
 ```
 
-Aplikacija nima strežnika, bančnih povezav ali third-party paketov.
+Ni backenda, bančnih povezav ali third-party paketov.
 
-## 2. Organizacija source kode
+## 2. Organizacija kode
 
 ### `App/`
 
-- `MyFinanceApp.swift` — `@main`, SwiftData `ModelContainer`, globalni appearance.
-- `AppRootView.swift` — onboarding, app lock in odziv na `scenePhase`.
-- `MainTabView.swift` — glavna navigacija: Pregled, Transakcije, centralni `+`, Napredek, Nastavitve.
-- `LockView.swift` — zaklenjeno stanje aplikacije.
+- `MyFinanceApp.swift` — `@main`, SwiftData schema in globalni appearance.
+- `AppRootView.swift` — onboarding, lokalni zaklep, zaščita app-switcher posnetka in odziv na `scenePhase`.
+- `MainTabView.swift` — Pregled, Transakcije, centralni `+`, Napredek in Nastavitve.
+- `LockView.swift` — zaklenjeno stanje.
 
 ### `Models/`
 
-- `Account.swift`
-- `Category.swift`
-- `FinanceTransaction.swift`
-- `BalanceSnapshot.swift`
+Persistentni SwiftData modeli:
 
-Modeli vsebujejo persistentna domenska polja. Predstavitvena SwiftUI logika je iz modelov odstranjena in živi v `Utilities/`.
+- `Account`
+- `Category`
+- `FinanceTransaction`
+- `BalanceSnapshot`
+- `RecurringTransaction`
+- `FinancialGoal`
+
+`LocalInsight` je začasen presentation model in se ne shranjuje.
 
 ### `Features/`
 
@@ -56,216 +60,83 @@ Features/
 └── Transactions/
 ```
 
-`Progress` ima dodatno ločeno analitično plast (`ProgressAnalytics`) in presentation modele, da se izračuni ne podvajajo po posameznih karticah.
-
 ### `Services/`
 
-- `FinanceCalculator` — centralna finančna pravila in agregacije.
-- `BackupService` — serializacija, validacija, šifriranje, dešifriranje in restore.
-- `BiometricAuthService` — LocalAuthentication wrapper.
-- `SeedService` — inicializacija privzetih kategorij in migracija manjkajočih barv.
+- `FinanceCalculator` — stanje, net worth, prihodki, odhodki, prenosi in savings rate.
+- `RecurringTransactionService` — datumski razpored, due rules, potrditev in preskok.
+- `GoalService` — napredek, milestones, roki in potreben mesečni prispevek.
+- `LocalInsightService` — lokalni, deterministični vpogledi.
+- `DataIntegrityService` — preverjanje povezav pred brisanjem računov in kategorij.
+- `BackupService` — serializacija, validacija, šifriranje in replace restore.
+- `BiometricAuthService` — LocalAuthentication.
+- `SeedService` — privzete kategorije.
 
-### `Components/`
+## 3. Finančni invarianti
 
-Ponovno uporabne UI komponente, npr. `SummaryCard`, `TransactionRow`, `CategoryIconBadge`, `AccountIconBadge`, `EmptyStateView`.
+- Znesek transakcije je pozitiven; `TransactionType` določi predznak učinka.
+- Transfer ima izvorni in ciljni račun, nima kategorije ter ne vpliva na income/expense.
+- Začetno stanje ni prihodek.
+- Prihodnji dogodki ne vplivajo na trenutno stanje.
+- Datum transakcije ali recurring razporeda ne sme biti pred začetkom nobenega povezanega računa.
+- Uporabljene kategorije ne smejo spremeniti vrste `income/expense`.
+- Računa ali kategorije s povezavami ni dovoljeno trajno izbrisati; uporabnik jih arhivira.
+- Aplikacija trenutno uporablja eno osnovno valuto in ne izvaja FX pretvorb.
 
-### `Utilities/`
+## 4. Ponavljajoče transakcije
 
-- centralizirani `AppStorageKeys`,
-- datumskie helper funkcije,
-- formatiranje denarja,
-- SwiftUI presentation razširitve za modele/enume.
+`RecurringTransaction` je razpored oziroma template, ne finančni dogodek. Stanje se spremeni šele, ko uporabnik potrdi zapadlo ponovitev in servis ustvari `FinanceTransaction`.
 
-## 3. SwiftData schema
+Razpored ohranja izvorni dan, na primer 31. januar → 28./29. februar → 31. marec.
 
-`MyFinanceApp` registrira štiri modele:
+## 5. Finančni cilji
 
-```swift
-Schema([
-    Account.self,
-    Category.self,
-    FinanceTransaction.self,
-    BalanceSnapshot.self
-])
-```
+Cilj podpira:
 
-Store je persistenten (`isStoredInMemoryOnly: false`).
+- ročno stanje,
+- sledenje stanju povezanega računa,
+- 25/50/75/100 % milestones,
+- opcijski rok,
+- izračun potrebnega mesečnega prispevka.
 
-### Account
+Napredek cilja se izračuna sproti. Brisanje povezanega računa je blokirano.
 
-Glavna polja:
+## 6. Napredek in lokalni vpogledi
 
-- `id: UUID`
-- `name: String`
-- `typeRawValue: String`
-- `currencyCode: String`
-- `openingBalance: Decimal`
-- `createdAt: Date`
-- `sortOrder: Int`
-- `isArchived: Bool`
+`ProgressAnalytics` pripravi obdobja, cashflow, kategorije in trend premoženja. `LocalInsightService` iz teh podatkov sestavi prioritizirane vpoglede. Trenutni delni mesec se primerja z enakim delom prejšnjega meseca, ne s celotnim prejšnjim mesecem.
 
-Tipi računov: TRR, varčevanje, gotovina, investicije, drugo.
+Vpogledi se ne shranjujejo in ne spreminjajo finančnih podatkov.
 
-### Category
+## 7. Data integrity
 
-Glavna polja:
+`DataIntegrityService` centralizira preverjanje povezav:
 
-- `id: UUID`
-- `name: String`
-- `icon: String` (SF Symbol)
-- `typeRawValue: String`
-- `sortOrder: Int`
-- `isArchived: Bool`
-- `colorKey: String?`
+- račun → transakcije, transferji, snapshots, recurring pravila, cilji,
+- kategorija → transakcije in recurring pravila.
 
-`colorKey` je opcijski zaradi združljivosti z že obstoječimi SwiftData store-i, ki so nastali pred uvedbo barv kategorij.
+UI pred destruktivno operacijo uporabi summary in uporabnika usmeri v arhiviranje.
 
-### FinanceTransaction
+## 8. Backup
 
-Glavna polja:
+V4 payload vsebuje:
 
-- `id: UUID`
-- `typeRawValue: String`
-- `amount: Decimal`
-- `date: Date`
-- `note: String`
-- `createdAt: Date`
-- `updatedAt: Date`
-- `account: Account?`
-- `transferAccount: Account?`
-- `category: Category?`
+- vse persistentne finančne modele,
+- osnovno valuto,
+- opcijski veljaven privzeti račun.
 
-Relacije uporabljajo `.nullify`, zato aplikacijska logika dodatno preprečuje brisanje računov, ki imajo povezane transakcije ali posnetke.
+Pred izvozom in pred restore-om se preverijo ID-ji, vrste, zneski, povezave, valute, datumske meje in struktura transferjev. Restore je replace operacija z enim persistence boundaryjem in rollbackom ob napaki.
 
-### BalanceSnapshot
+Stare payload verzije 1–3 ostanejo obnovljive.
 
-Model vsebuje:
+## 9. Zasebnost
 
-- `id`
-- `account`
-- `date`
-- `balance`
+`amountsHidden` velja za dashboard, sezname transakcij, recurring pravila, račune, cilje in občutljive lokalne vpoglede. App lock uporablja guard pred podvojenim biometric pozivom in privacy cover, ko aplikacija ni aktivna.
 
-V V1 je pripravljen v shemi in backupu, trenutni graf zgodovine neto premoženja pa se izračuna iz začetnih stanj in transakcij.
+## 10. Tehnični dolg pred V2
 
-## 4. Finančna pravila
+Pred večjim širjenjem podatkovnega modela je priporočljivo:
 
-### Stanje računa
-
-```text
-opening balance
-+ income
-- expense
-- outgoing transfers
-+ incoming transfers
-```
-
-`FinanceCalculator.balance` upošteva samo transakcije do izbranega `upTo` datuma ter ignorira zapise pred dnevom odprtja računa.
-
-### Neto premoženje
-
-Neto premoženje je vsota stanj vseh računov. Arhivirani računi ostanejo vključeni, ker arhiviranje predstavlja samo stanje UI/upravljanja in ne finančnega dogodka.
-
-### Prenos
-
-Prenos:
-
-- zmanjša stanje izvornega računa,
-- poveča stanje ciljnega računa,
-- ne šteje med prihodke,
-- ne šteje med odhodke,
-- ne spremeni skupnega neto premoženja.
-
-### Začetno stanje
-
-Začetno stanje je izhodiščna vrednost računa in nikoli ne šteje kot prihodek.
-
-### Zneski
-
-`FinanceTransaction.amount` se vedno shrani kot pozitivna magnituda. `TransactionType` določa finančni predznak in pomen.
-
-### Datumske omejitve
-
-Pri novem ali urejenem vnosu:
-
-- datum ne sme biti v prihodnosti,
-- datum ne sme biti pred dnevom odprtja izbranega računa,
-- prenos mora biti časovno veljaven za izvorni in ciljni račun.
-
-## 5. Dashboard in analitika
-
-### Dashboard
-
-`DashboardView` prikazuje:
-
-- trenutno neto premoženje,
-- spremembo neto premoženja v tekočem mesecu,
-- prihodke tekočega meseca,
-- odhodke tekočega meseca,
-- stopnjo prihranka,
-- do štiri aktivne račune,
-- do pet zadnjih transakcij.
-
-### Progress
-
-`ProgressView` omogoča obdobja:
-
-- mesec,
-- leto,
-- vse.
-
-Sekcije:
-
-- Pregled,
-- Cashflow,
-- Kategorije.
-
-`ProgressAnalytics` iz osnovnih podatkov izračuna obdobje, prihodke, odhodke, prihranek, savings rate, net worth, spremembo net worth, porabo po kategorijah, zgodovino grafov in lokalni insight.
-
-## 6. Upravljanje računov
-
-Račun je mogoče:
-
-- ustvariti,
-- urediti,
-- arhivirati,
-- ponovno aktivirati,
-- trajno izbrisati samo, če nima transakcij ali `BalanceSnapshot` povezav.
-
-Če je izbris blokiran, aplikacija uporabnika usmeri v arhiviranje. Če je izbrisan ali arhiviran privzeti račun za hitri vnos, se nastavitev privzetega računa počisti.
-
-## 7. Persistenca in error handling
-
-Ročna shranjevanja uporabljajo `do/try/catch`. Ob napaki se izvede `modelContext.rollback()` in uporabniku se prikaže sporočilo.
-
-Pri restore-u backupa se payload najprej validira. Autosave je med zamenjavo začasno izklopljen, končni persistence boundary pa je en kontroliran `save()`.
-
-## 8. Nastavitve
-
-`@AppStorage` ključi so centralizirani v `AppStorageKeys`:
-
-- onboarding completed,
-- biometric lock enabled,
-- base currency,
-- default transaction account,
-- appearance mode.
-
-Podprti appearance načini so sistemski, svetli in temni.
-
-## 9. Seed podatki
-
-`SeedService` ob prvem zagonu doda privzete kategorije prihodkov in odhodkov. Če obstoječa kategorija iz starejšega store-a še nima veljavne barve, ji servis dodeli predlagano barvo brez brisanja uporabniških podatkov.
-
-## 10. Razširljivost
-
-Sedanja razdelitev omogoča kasnejšo uvedbo:
-
-- ciljev in milestones,
-- recurring transactions,
-- holdings in investicijske analitike,
-- liabilities,
-- iCloud synca,
-- widgetov,
-- dodatnih platformskih integracij.
-
-Pred večjo V2 širitvijo je smiselno ponovno oceniti, ali feature complexity že upraviči eksplicitne repository/use-case plasti ali ločene persistence DTO-je. Za trenutni V1 dodatna abstrakcija ni potrebna.
+1. uvesti eksplicitni `VersionedSchema` in `SchemaMigrationPlan`,
+2. razdeliti zelo velike view/service datoteke na manjše enote,
+3. določiti strategijo za več valut oziroma FX,
+4. omejiti polno nalaganje vseh transakcij, ko bo količina podatkov večja,
+5. zamenjati `fatalError` ob odpiranju store-a z uporabniku prijaznim recovery tokom.

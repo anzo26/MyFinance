@@ -5,7 +5,7 @@ import XCTest
 
 @MainActor
 final class FinancialGoalBackupTests: XCTestCase {
-    func testGoalIsIncludedInVersionThreeBackupPayload() throws {
+    func testGoalIsIncludedInVersionFourBackupPayload() throws {
         let account = Account(
             name: "Varčevanje",
             type: .savings,
@@ -29,15 +29,19 @@ final class FinancialGoalBackupTests: XCTestCase {
             transactions: [],
             snapshots: [],
             recurringTransactions: [],
-            goals: [goal]
+            goals: [goal],
+            baseCurrency: "EUR",
+            defaultTransactionAccountID: account.id
         )
         let payload = try BackupService.decodePayloadData(data)
 
-        XCTAssertEqual(payload.version, 3)
+        XCTAssertEqual(payload.version, 4)
         XCTAssertEqual(payload.goals?.count, 1)
         XCTAssertEqual(payload.goals?.first?.id, goal.id)
         XCTAssertEqual(payload.goals?.first?.linkedAccountID, account.id)
         XCTAssertEqual(payload.goals?.first?.trackingModeRawValue, GoalTrackingMode.accountBalance.rawValue)
+        XCTAssertEqual(payload.settings?.baseCurrency, "EUR")
+        XCTAssertEqual(payload.settings?.defaultTransactionAccountID, account.id)
     }
 
     func testRestoreRecreatesGoalAndLinkedAccount() throws {

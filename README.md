@@ -1,49 +1,35 @@
 # My Finance
 
-Local-first iOS aplikacija za osebne finance, pregled denarnega toka in spremljanje razvoja premoženja.
+Local-first iOS aplikacija za osebne finance, denarni tok, ponavljajoče transakcije, finančne cilje in razvoj premoženja.
 
-**Status:** V1  
-**Platforma:** iOS 17+  
+**Status:** V1.5.3 — stability, data integrity & privacy polish  
+**Platforma:** iPhone, iOS 17+  
 **UI:** SwiftUI  
 **Persistenca:** SwiftData  
 **Zunanje odvisnosti:** brez third-party paketov  
 **Backend / bančne povezave:** ne
 
-## Pregled
+## Kaj aplikacija omogoča
 
-My Finance je zasnovan kot preprosta osebna finančna aplikacija, ki uporabniku hitro pokaže:
+- račune: TRR, varčevanje, gotovina, investicije in drugo,
+- prihodke, odhodke in prenose med lastnimi računi,
+- kategorije z lastnimi SF Symbols ikonami in barvami,
+- iskanje, filtre in grupiranje transakcij,
+- ponavljajoče transakcije z ročno potrditvijo ali preskokom,
+- dashboard z neto premoženjem, mesečnim cashflowom in stopnjo prihranka,
+- Napredek po mesecu, letu ali celotnem obdobju,
+- finančne cilje z ročnim sledenjem ali sledenjem stanju računa,
+- milestones 25 %, 50 %, 75 % in 100 %,
+- lokalno izračunane finančne vpoglede brez AI-ja in brez strežnika,
+- Face ID / Touch ID / geslo naprave,
+- skrivanje finančnih zneskov,
+- šifriran, verzioniran backup in restore.
 
-- koliko denarja ima na svojih računih,
-- koliko je v izbranem obdobju prejel in porabil,
-- kako se spreminja njegovo neto premoženje,
-- kam gre največ denarja,
-- kako uspešno varčuje.
-
-V1 je namenoma **local-first**: vsi finančni podatki ostanejo v lokalnem SwiftData store-u na napravi. Aplikacija nima uporabniških računov, strežnika, bančnega synca ali iCloud sinhronizacije.
-
-## Glavne funkcije V1
-
-- računi: TRR, varčevanje, gotovina, investicije in drugo,
-- začetno stanje računa,
-- prihodki, odhodki in prenosi med lastnimi računi,
-- privzete in uporabniško ustvarjene kategorije z ikono in barvo,
-- iskanje ter filtriranje transakcij,
-- grupiranje transakcij po dnevu, mesecu ali letu,
-- urejanje in brisanje transakcij,
-- privzeti račun za hitri vnos (`Samodejno (TRR)` ali izbrani račun),
-- dashboard z neto premoženjem, spremembo v tekočem mesecu, prihodki, odhodki in stopnjo prihranka,
-- napredek po obdobjih: mesec, leto ali celotno obdobje,
-- cashflow, trend neto premoženja, poraba po kategorijah in lokalno izračunani vpogledi,
-- arhiviranje računov brez izgube finančne zgodovine,
-- trajno brisanje samo praznih računov brez povezanih podatkov,
-- prikaz aplikacije: sistemski, svetli ali temni način,
-- lokalni zaklep z Face ID / Touch ID / geslom naprave,
-- šifriran geselsko zaščiten backup in restore,
-- lastna ikona aplikacije.
+Vsi finančni podatki ostanejo v lokalnem SwiftData store-u. Aplikacija nima uporabniških računov, strežnika, bančnega synca ali iCloud sinhronizacije.
 
 ## Finančna pravila
 
-Poslovna logika je centralizirana v `FinanceCalculator`.
+Poslovna logika je centralizirana v servisih, predvsem v `FinanceCalculator`.
 
 ```text
 stanje računa = začetno stanje
@@ -55,16 +41,18 @@ stanje računa = začetno stanje
 
 Ključna pravila:
 
-- začetno stanje računa **ni prihodek**,
-- prenos med lastnimi računi **ni prihodek ali odhodek** in ne spremeni skupnega neto premoženja,
-- znesek transakcije se shrani kot pozitivna vrednost; vrsta transakcije določa njen finančni učinek,
-- prihodnje transakcije ne vplivajo na trenutno stanje,
-- transakcija ne more biti pred datumom ustvarjenega računa,
-- arhiviranje računa ne spreminja zgodovinskih izračunov ali neto premoženja.
+- začetno stanje računa ni prihodek,
+- prenos med lastnimi računi ni prihodek ali odhodek,
+- prenos ne spremeni skupnega neto premoženja,
+- znesek transakcije je shranjen kot pozitivna magnituda,
+- prihodnji zapisi ne vplivajo na trenutno stanje,
+- transakcija ali razpored ne more biti pred začetnim datumom povezanega računa,
+- ponavljajoče pravilo samo po sebi ne spremeni stanja; pravo transakcijo ustvari šele potrditev,
+- analitika in vpogledi se računajo iz osnovnih podatkov in se ne shranjujejo kot podvojeno stanje.
 
 ## Arhitektura
 
-Projekt uporablja preprosto feature-based strukturo brez dodatnega arhitekturnega frameworka:
+Projekt uporablja razumljivo feature-based strukturo:
 
 ```text
 SwiftUI Views
@@ -75,94 +63,61 @@ SwiftUI Views
 SwiftData Models
       │
       ├── FinanceCalculator
+      ├── RecurringTransactionService
+      ├── GoalService
       ├── ProgressAnalytics
+      ├── LocalInsightService
+      ├── DataIntegrityService
       ├── BackupService
-      ├── BiometricAuthService
-      └── SeedService
+      └── BiometricAuthService
       │
       ▼
 Local SwiftData Store
 ```
 
-Glavna odgovornost posameznih plasti:
-
-- **App/** — lifecycle aplikacije, onboarding, zaklep in glavna navigacija.
-- **Models/** — SwiftData domenski modeli.
-- **Features/** — posamezni zasloni in feature-specific logika.
-- **Services/** — finančni izračuni, backup, biometrija in začetni podatki.
-- **Components/** — ponovno uporabne SwiftUI komponente.
-- **Utilities/** — formatiranje, datumi, predstavitvene razširitve in `AppStorage` ključi.
-
-Podrobneje: [`Documentation/ARCHITECTURE.md`](Documentation/ARCHITECTURE.md).
+Podrobnosti: [`Documentation/ARCHITECTURE.md`](Documentation/ARCHITECTURE.md).
 
 ## Podatkovni model
 
-| Model | Namen | Ključna polja |
-|---|---|---|
-| `Account` | finančni račun | ime, tip, valuta, začetno stanje, datum nastanka, vrstni red, arhiviranost |
-| `Category` | kategorija prihodka/odhodka | ime, SF Symbol, tip, barva, vrstni red, arhiviranost |
-| `FinanceTransaction` | prihodek, odhodek ali prenos | tip, znesek, datum, opomba, račun, ciljni račun, kategorija |
-| `BalanceSnapshot` | model za zgodovinske posnetke | račun, datum, stanje |
+| Model | Namen |
+|---|---|
+| `Account` | račun, valuta, začetno stanje in arhiviranost |
+| `Category` | kategorija prihodka ali odhodka z ikono in barvo |
+| `FinanceTransaction` | prihodek, odhodek ali prenos |
+| `BalanceSnapshot` | zgodovinski posnetek stanja |
+| `RecurringTransaction` | razpored oziroma predloga ponavljajoče transakcije |
+| `FinancialGoal` | finančni cilj z ročnim ali account-based napredkom |
 
-`BalanceSnapshot` je v shemi in backupu, vendar trenutni V1 trend premoženja izračunava iz začetnih stanj in zgodovine transakcij.
+`LocalInsight` je presentation model in ni SwiftData entiteta. Vpogledi se vedno izračunajo sproti.
 
-## Zahteve
+## Zagon
 
-- macOS,
-- Xcode z iOS 17 SDK ali novejšim,
-- iOS 17+ simulator ali fizični iPhone,
-- za fizično napravo ustrezen Apple signing team.
-
-Projekt uporablja Apple frameworke `SwiftUI`, `SwiftData`, `CryptoKit`, `Security`, `LocalAuthentication` in `Charts`; zunanjih Swift Package odvisnosti ni.
-
-## Hiter zagon
-
-1. Odpri `MyFinance.xcodeproj` v Xcode.
+1. Odpri `MyFinance.xcodeproj`.
 2. Izberi scheme **MyFinance**.
 3. Izberi iPhone Simulator z iOS 17+.
-4. Zaženi aplikacijo z **Cmd-R**.
+4. Zaženi z **Cmd-R**.
 5. Zaključi onboarding.
-6. V **Nastavitve → Računi** dodaj prvi račun.
+6. Dodaj prvi račun v **Nastavitve → Računi**.
 
-Za fizični iPhone v targetu **MyFinance → Signing & Capabilities** izberi svoj Team in po potrebi spremeni privzeti bundle identifier `com.example.MyFinance`.
+Za fizični iPhone izberi svoj signing Team. Bundle identifier aplikacije je `com.anzo.MyFinance`.
 
-Podrobna navodila: [`Documentation/RUN.md`](Documentation/RUN.md).
+Podrobnosti: [`Documentation/RUN.md`](Documentation/RUN.md).
 
-## Preverjanje builda in testi
+## Build in testi
 
-Iz korenske mape projekta:
-
-```bash
-./Scripts/verify.sh
-```
-
-Skript izvede `xcodebuild ... build-for-testing` za generični iOS Simulator in preveri build aplikacije ter testnega targeta.
-
-Za dejanski zagon testov v Xcode:
+V Xcode zaženi:
 
 ```text
-Product → Test
-Cmd-U
+Product → Clean Build Folder
+Product → Build
+Product → Test (Cmd-U)
 ```
 
-Projekt trenutno vsebuje **15 unit testov** v `MyFinanceTests/FinanceCalculatorTests.swift`, ki pokrivajo ključna finančna pravila, datumske robne primere in osnovna backup/restore scenarija.
+Projekt po V1.5.3 vsebuje **46 unit testov**. Pokriti so finančni izračuni, prenosi, datumske meje, recurring schedule, cilji, lokalni vpogledi, data-integrity povezave ter backup/restore.
 
 Ročni regresijski scenariji: [`Documentation/TEST_CHECKLIST.md`](Documentation/TEST_CHECKLIST.md).
 
-## Prvi smoke test
-
-Minimalni V1 milestone:
-
-1. ustvari račun `TRR` z začetnim stanjem `8.500 EUR`,
-2. dodaj odhodek `50 EUR` v kategorijo `Hrana`,
-3. preveri stanje `8.450 EUR`,
-4. popolnoma zapri aplikacijo,
-5. ponovno jo odpri,
-6. preveri, da sta stanje in transakcija še vedno pravilno shranjena.
-
 ## Varnost in backup
-
-Zaklep aplikacije uporablja lokalno avtentikacijo naprave.
 
 Backup uporablja:
 
@@ -170,12 +125,26 @@ Backup uporablja:
 - PBKDF2-HMAC-SHA256 z 210.000 iteracijami,
 - 16-bajtni naključni salt,
 - 256-bitni ključ,
-- AES-256-GCM za šifriranje in preverjanje avtentičnosti,
-- format `.myfinancebackup`.
+- AES-256-GCM,
+- format `.myfinancebackup`,
+- payload version 4 z združljivostjo za stare payload verzije 1–3.
 
-Geslo se ne shrani. Restore najprej dešifrira in validira backup, šele nato uporabniku ponudi zamenjavo trenutnih lokalnih podatkov.
+V4 backup vsebuje finančne modele, osnovno valuto in veljaven privzeti račun za hiter vnos. Face ID, videz in nastavitev skritih zneskov ostanejo nastavitve posamezne naprave. Payload se validira že pred izvozom in ponovno pred restore-om.
 
 Podrobnosti: [`Documentation/SECURITY.md`](Documentation/SECURITY.md).
+
+## Trenutne omejitve
+
+- samo iOS/iPhone,
+- brez bančnega synca,
+- brez backenda in uporabniških računov,
+- brez iCloud synca,
+- brez menjalnih tečajev in večvalutnega net worth izračuna,
+- investicijski račun je še navaden račun; holdings in donosnost niso modelirani,
+- brez ločenega liability modela,
+- brez widgetov in Apple Watch podpore.
+
+Naslednji večji sklop po stabilizaciji V1.5 je V2: holdings, assets/liabilities in naprednejša analiza premoženja.
 
 ## Projektna struktura
 
@@ -184,15 +153,8 @@ MyFinance/
 ├── MyFinance.xcodeproj/
 ├── MyFinance/
 │   ├── App/
-│   ├── Assets.xcassets/
 │   ├── Components/
 │   ├── Features/
-│   │   ├── Accounts/
-│   │   ├── Dashboard/
-│   │   ├── Onboarding/
-│   │   ├── Progress/
-│   │   ├── Settings/
-│   │   └── Transactions/
 │   ├── Models/
 │   ├── Services/
 │   └── Utilities/
@@ -202,40 +164,12 @@ MyFinance/
 └── README.md
 ```
 
-## Trenutne omejitve V1
-
-- samo iOS,
-- brez bančnega synca,
-- brez backenda in uporabniških računov,
-- brez iCloud synca,
-- brez samodejnih menjalnih tečajev,
-- sprememba prikazne valute spremeni oznako valute, ne preračuna številčnih zneskov,
-- brez recurring transactions,
-- brez finančnih ciljev in milestones,
-- investicijski račun je navaden račun; holdings in donosnost niso modelirani,
-- brez ločenega liability modela,
-- brez widgetov in Apple Watch podpore.
-
-Celoten obseg: [`Documentation/V1_SCOPE.md`](Documentation/V1_SCOPE.md).
-
-## Dokumentacija
-
-- [`Documentation/README.md`](Documentation/README.md) — kazalo dokumentacije
-- [`Documentation/ARCHITECTURE.md`](Documentation/ARCHITECTURE.md) — arhitektura, podatkovni tok in finančna pravila
-- [`Documentation/RUN.md`](Documentation/RUN.md) — zagon na simulatorju in fizični napravi
-- [`Documentation/V1_SCOPE.md`](Documentation/V1_SCOPE.md) — implementiran obseg in meje V1
-- [`Documentation/SECURITY.md`](Documentation/SECURITY.md) — zaklep, šifriranje backupa in restore flow
-- [`Documentation/TEST_CHECKLIST.md`](Documentation/TEST_CHECKLIST.md) — ročni regresijski scenariji
-- [`Documentation/BRANCHING.md`](Documentation/BRANCHING.md) — Git workflow
-- [`Documentation/CHANGELOG.md`](Documentation/CHANGELOG.md) — zgodovina pomembnih sprememb
-- `Documentation/MyFinance_Product_Blueprint_V1.docx` — izvorni Product & UX Blueprint
-- `Documentation/MyFinance_Project_Documentation_V1.docx` — aktualna projektna dokumentacija
-
 ## Verzija
 
-- Marketing version: `1.0`
-- Build: `1`
-- Deployment target: `iOS 17.0`
-- Bundle identifier v projektu: `com.example.MyFinance`
+Pred zaključkom V1.5.3 v Xcode nastavi:
 
-Pred distribucijo v App Store je treba nastaviti lasten bundle identifier, signing in preveriti aktualne Apple zahteve glede uporabe kriptografije.
+- Marketing Version: `1.5.3`
+- Build: naslednja zaporedna številka, npr. `2`
+- Deployment Target: `iOS 17.0`
+- Bundle Identifier: `com.anzo.MyFinance`
+- Devices: `iPhone`, dokler iPad UI ni posebej preverjen in podprt

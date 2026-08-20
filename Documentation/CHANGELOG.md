@@ -1,34 +1,53 @@
 # Changelog
 
-Pomembne spremembe projekta so dokumentirane tukaj. Projekt je trenutno v V1 razvojnem ciklu in še nima javno izdanih semantično verzioniranih releaseov.
+## V1.5.3 — Stability, data integrity & privacy
 
-## Unreleased — V1 polish
+### Fixed
 
-### Added
+- brisanje računa zdaj upošteva recurring pravila in finančne cilje,
+- brisanje kategorije upošteva recurring pravila,
+- vrste uporabljene kategorije ni več mogoče spremeniti,
+- nove kategorije dobijo stabilen `sortOrder`,
+- sprememba osnovne valute posodobi tudi finančne cilje,
+- skrivanje zneskov velja tudi za vrstice transakcij, recurring zaslone in cilje,
+- filter transakcij omogoča pregled zgodovine arhiviranega računa,
+- biometric authentication je zaščiten pred podvojenimi pozivi,
+- vsebina je prekrita v app switcherju, kadar je zaklep vklopljen.
 
-- app icon (`AppIcon`),
-- sistemski, svetli in temni appearance način,
-- izbira barve kategorije,
-- grupiranje transakcij po dnevu/mesecu/letu,
-- obdobja Napredka: mesec, leto, vse,
-- varno trajno brisanje praznih računov.
+### Backup
 
-### Changed
-
-- UI uporablja semantične barve za prihodke, odhodke, prenose, račune in kategorije,
-- privzeti račun za hitri vnos lahko uporabnik izbere; fallback je TRR oziroma prvi aktivni račun,
-- arhiviranje računa ne vpliva na net worth ali zgodovino,
-- Progress logika je ločena v `ProgressAnalytics` in presentation modele,
-- `AppStorage` ključi so centralizirani,
-- persistence operacije imajo ekspliciten error handling in rollback.
-
-### Security
-
-- plaintext JSON export je zamenjan z geselsko zaščitenim `.myfinancebackup`,
-- PBKDF2-HMAC-SHA256, 210.000 iteracij, 16-byte salt, 256-bit key,
-- AES-256-GCM authenticated encryption,
-- restore validira payload pred zamenjavo trenutnih podatkov.
+- payload version 4,
+- backup vključuje osnovno valuto in veljaven privzeti račun,
+- payload se validira že pred izvozom,
+- dodana validacija enotne valute, datumov in povezanih računov,
+- restore ostaja združljiv z payload verzijami 1–3.
 
 ### Tests
 
-- test target pokriva 15 unit testov za stanje, net worth, prenose, datumske meje, cashflow, kategorije, savings rate, pozitivne zneske in backup/restore.
+- dodani testi za data-integrity povezave in backup nastavitve,
+- skupno 46 unit testov.
+
+## V1.5.2 — Local insights
+
+- primerjava porabe s prejšnjim primerljivim obdobjem,
+- cashflow in savings-rate vpogledi,
+- spremembe kategorij, top kategorija in povprečna poraba,
+- goal-based lokalni vpogledi,
+- brez podvajanja starega insight prikaza.
+
+## V1.5.1 — Financial goals
+
+- ročni in account-based cilji,
+- milestones 25/50/75/100 %, roki in projekcija mesečnega prispevka,
+- goals vključeni v šifriran backup.
+
+## V1.5.0 — Recurring transactions
+
+- tedenska, dvotedenska, mesečna, četrtletna in letna pravila,
+- ročna potrditev oziroma preskok,
+- due badge in barve kategorij,
+- pravilna obravnava 31. dneva ter prestopnega leta.
+
+## V1 — Core
+
+- računi, transakcije, transferji, dashboard, progress, Face ID in šifriran backup.

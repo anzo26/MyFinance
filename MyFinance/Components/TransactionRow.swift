@@ -1,6 +1,8 @@
 import SwiftUI
 
 struct TransactionRow: View {
+    @AppStorage(AppStorageKeys.amountsHidden) private var amountsHidden = false
+
     let transaction: FinanceTransaction
     var contextAccount: Account? = nil
 
@@ -50,6 +52,24 @@ struct TransactionRow: View {
         return transaction.account?.displayColor ?? Color.gray
     }
 
+    private var visibleAmountText: String {
+        guard !amountsHidden else { return "••••••" }
+
+        if let signedAmount {
+            return MoneyFormatter.signedString(signedAmount, currencyCode: currencyCode)
+        }
+        return MoneyFormatter.string(transaction.amount, currencyCode: currencyCode)
+    }
+
+    private var visibleAmountColor: Color {
+        guard !amountsHidden else { return .secondary }
+
+        if let signedAmount {
+            return signedAmount < 0 ? .red : .green
+        }
+        return .teal
+    }
+
     var body: some View {
         HStack(spacing: 12) {
             CategoryIconBadge(
@@ -73,15 +93,9 @@ struct TransactionRow: View {
             Spacer()
 
             VStack(alignment: .trailing, spacing: 3) {
-                if let signedAmount {
-                    Text(MoneyFormatter.signedString(signedAmount, currencyCode: currencyCode))
-                        .font(.body.weight(.semibold))
-                        .foregroundStyle(signedAmount < 0 ? Color.red : Color.green)
-                } else {
-                    Text(MoneyFormatter.string(transaction.amount, currencyCode: currencyCode))
-                        .font(.body.weight(.semibold))
-                        .foregroundStyle(.teal)
-                }
+                Text(visibleAmountText)
+                    .font(.body.weight(.semibold))
+                    .foregroundStyle(visibleAmountColor)
 
                 Text(transaction.date, format: .dateTime.day().month(.abbreviated))
                     .font(.caption2)
@@ -89,5 +103,13 @@ struct TransactionRow: View {
             }
         }
         .padding(.vertical, 4)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(accessibilityLabel)
+    }
+
+    private var accessibilityLabel: String {
+        let amountDescription = amountsHidden ? "znesek skrit" : visibleAmountText
+        let date = transaction.date.formatted(date: .abbreviated, time: .omitted)
+        return "\(title), \(subtitle), \(amountDescription), \(date)"
     }
 }

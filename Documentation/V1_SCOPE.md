@@ -1,126 +1,65 @@
-# V1 scope
+# V1.5 scope
 
-## Namen V1
+## Implementirano jedro
 
-V1 mora zagotoviti stabilno lokalno jedro osebnih financ: računi, transakcije, pravilni prenosi, pregled stanja, osnovna analitika, varnost in prenosljiv backup.
+### Računi in transakcije
 
-## Implementirano
+- računi, začetna stanja in arhiviranje,
+- prihodki, odhodki in prenosi,
+- urejanje, brisanje, iskanje, filtri in grupiranje,
+- pregled zgodovine aktivnih in arhiviranih računov,
+- zaščita pred brisanjem povezanih podatkov.
 
-### Pregled
+### Ponavljajoče transakcije
 
-- neto premoženje,
-- sprememba neto premoženja v tekočem mesecu,
-- prihodki tekočega meseca,
-- odhodki tekočega meseca,
-- stopnja prihranka,
-- do štiri aktivne račune,
-- do pet zadnjih transakcij.
+- tedensko, na 2 tedna, mesečno, četrtletno in letno,
+- aktivno/zaustavljeno stanje,
+- potrditev oziroma preskok,
+- zaradi pravila se stanje ne spremeni samodejno,
+- badge za čakajoče potrditve.
 
-### Računi
+### Finančni cilji
 
-- tipi: TRR, varčevanje, gotovina, investicije, drugo,
-- ustvarjanje in urejanje,
-- začetno stanje,
-- trenutno izračunano stanje,
-- pregled transakcij računa,
-- arhiviranje in ponovna aktivacija,
-- trajno brisanje samo praznega računa brez transakcij/snapshotov,
-- skupno stanje aktivnih računov v seznamu računov.
+- ročno sledenje,
+- sledenje stanju računa,
+- milestones,
+- rok in mesečna projekcija,
+- aktivni, doseženi in arhivirani cilji.
 
-### Transakcije
+### Napredek in vpogledi
 
-- odhodek,
-- prihodek,
-- prenos med lastnimi računi,
-- kategorija, datum in opomba,
-- urejanje,
-- brisanje,
-- iskanje po opombi, kategoriji in računih,
-- filter po vrsti,
-- filter po aktivnem računu,
-- grupiranje po dnevu, mesecu ali letu,
-- privzeti račun za hitri vnos,
-- datumska validacija proti prihodnosti in datumu odprtja računa.
+- mesec, leto in vse,
+- net worth, cashflow, savings rate in kategorije,
+- primerjava primerljivih obdobij,
+- lokalni vpogledi brez AI-ja ali strežnika.
 
-### Kategorije
+### Nastavitve, varnost in backup
 
-- privzete seed kategorije,
-- lastne kategorije,
-- tip prihodka ali odhodka,
-- SF Symbol ikona,
-- izbira barve,
-- urejanje,
-- arhiviranje.
+- EUR, USD, GBP in CHF brez FX pretvorbe,
+- sistemski/svetli/temni videz,
+- privzeti račun,
+- Face ID / Touch ID / device passcode,
+- skrivanje zneskov,
+- AES-GCM šifriran backup in replace restore,
+- backup osnovne valute in privzetega računa.
 
-### Napredek
-
-- obdobja: mesec, leto, celotno obdobje,
-- pregled neto premoženja,
-- sprememba neto premoženja,
-- prihodki in odhodki,
-- savings rate,
-- cashflow zgodovina,
-- poraba po kategorijah,
-- lokalno izračunan insight.
-
-### Nastavitve in UX
-
-- valuta: EUR, USD, GBP, CHF,
-- opozorilo, da sprememba valute ne izvaja FX pretvorbe,
-- sistemski / svetli / temni videz,
-- privzeti račun za hitri vnos,
-- lokalni zaklep,
-- šifriran backup in restore,
-- semantične barve prihodkov/odhodkov/prenosov,
-- barvne ikone računov in kategorij,
-- lastna app ikona.
-
-### Varnost
-
-- LocalAuthentication app lock,
-- password-based encrypted backup,
-- validacija pred destructive restore korakom,
-- rollback ob persistence napakah.
-
-### Testi
-
-- 15 unit testov za ključna finančna pravila in backup scenarije,
-- `Scripts/verify.sh` za `build-for-testing`,
-- ročni smoke/regresijski checklist.
-
-## Zavestno ni v V1
+## Zavestno zunaj V1.5
 
 - bančni sync,
-- backend,
-- uporabniški računi,
+- backend in uporabniški računi,
 - iCloud sync,
-- samodejni menjalni tečaji,
-- recurring transactions,
-- finančni cilji in milestones,
-- holdings in investicijske pozicije,
-- izračun investicijske donosnosti,
-- liabilities kot ločen model,
-- widgeti,
-- Apple Watch,
-- napredni AI insights.
+- menjalni tečaji in hkratna večvalutna analitika,
+- investment holdings in donosnost,
+- assets/liabilities kot ločena modela,
+- widgeti, Apple Watch in druge Apple integracije,
+- AI-generirani nasveti.
 
-## Predlagano nadaljevanje
+## Naslednji večji sklop
 
-### V1.5
+V2 naj se začne šele po stabilnem V1.5.3 release gate-u. Predlagani vrstni red:
 
-- finančni cilji,
-- milestones,
-- recurring transactions,
-- izboljšani lokalni insights.
-
-### V2
-
-- holdings,
-- assets/liabilities,
-- naprednejša investicijska analiza.
-
-### V3
-
-- opcijski iCloud sync,
-- widgeti,
-- dodatne Apple integracije.
+1. eksplicitna SwiftData migracijska strategija,
+2. assets/liabilities podatkovni model,
+3. holdings in transakcije pozicij,
+4. vrednotenje in donosnost,
+5. šele nato zunanji cenovni podatki.

@@ -1,23 +1,18 @@
-# Dokumentacija — My Finance V1
+# Dokumentacija — My Finance V1.5.3
 
-Ta mapa vsebuje podrobno dokumentacijo trenutne implementacije My Finance V1. `README.md` v korenu projekta je glavni vstopni dokument; tukaj so podrobnosti po področjih.
-
-## Dokumenti
+`README.md` v korenu je glavni vstopni dokument. Ta mapa vsebuje podrobnosti po področjih.
 
 | Dokument | Namen |
 |---|---|
-| `ARCHITECTURE.md` | arhitektura, modeli, podatkovni tok, poslovna pravila in odgovornosti servisov |
-| `RUN.md` | zahteve, zagon, signing, simulator, fizični iPhone in build preverjanje |
-| `V1_SCOPE.md` | kaj je implementirano in kaj je zavestno zunaj V1 |
-| `SECURITY.md` | lokalni zaklep, model zaščite podatkov, šifriran backup in restore |
-| `TEST_CHECKLIST.md` | ročni smoke/regresijski scenariji ter avtomatska testna pokritost |
-| `BRANCHING.md` | priporočeni Git workflow in commit konvencije |
-| `CHANGELOG.md` | pregled pomembnih sprememb V1 |
-| `BUILD_FIXES.md` | kratek zapis pomembnih build/compatibility popravkov |
-| `IMPLEMENTATION_STATUS.md` | trenutni tehnični status projekta |
-| `MyFinance_Product_Blueprint_V1.docx` | prvotni produktni in UX načrt |
-| `MyFinance_Project_Documentation_V1.docx` | konsolidirana aktualna projektna dokumentacija |
+| `ARCHITECTURE.md` | modeli, podatkovni tok, invarianti in odgovornosti servisov |
+| `RUN.md` | zagon, signing, build, testi in backup |
+| `V1_SCOPE.md` | implementiran V1.5 obseg in meje |
+| `SECURITY.md` | app lock, privacy in šifriran backup |
+| `TEST_CHECKLIST.md` | release/regresijski checklist |
+| `BRANCHING.md` | Git workflow |
+| `CHANGELOG.md` | zgodovina V1–V1.5.3 |
+| `IMPLEMENTATION_STATUS.md` | trenutni tehnični status in preostali dolg |
+| `MyFinance_Product_Blueprint_V1.docx` | zgodovinski produktni blueprint |
+| `MyFinance_Project_Documentation_V1.docx` | zgodovinska V1 projektna dokumentacija |
 
-## Pravilo vzdrževanja
-
-Ob spremembi funkcionalnosti naj se v istem commitu posodobijo tudi relevantni dokumenti. README naj ostane kratek pregled projekta; podrobna tehnična pojasnila sodijo v `Documentation/`.
+Ob spremembi funkcionalnosti posodobi relevantno dokumentacijo v istem commitu.

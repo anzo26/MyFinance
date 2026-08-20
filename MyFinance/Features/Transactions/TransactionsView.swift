@@ -51,13 +51,21 @@ struct TransactionsView: View {
       .sorted { $0.date > $1.date }
   }
 
-  private var activeAccounts: [Account] {
-    accounts.filter { !$0.isArchived }
+  private var filterAccounts: [Account] {
+    accounts.sorted { lhs, rhs in
+      if lhs.isArchived != rhs.isArchived {
+        return !lhs.isArchived
+      }
+      if lhs.sortOrder == rhs.sortOrder {
+        return lhs.createdAt < rhs.createdAt
+      }
+      return lhs.sortOrder < rhs.sortOrder
+    }
   }
 
   private var selectedAccountFilter: Account? {
     guard let accountFilterID else { return nil }
-    return activeAccounts.first { $0.id == accountFilterID }
+    return accounts.first { $0.id == accountFilterID }
   }
 
   private var pendingRecurringCount: Int {
@@ -247,15 +255,12 @@ struct TransactionsView: View {
           }
           .buttonStyle(.plain)
 
-          ForEach(activeAccounts) { account in
+          ForEach(filterAccounts) { account in
             Button {
               accountFilterID = account.id
               showAccountFilter = false
             } label: {
-              AccountSelectionRow(
-                account: account,
-                isSelected: accountFilterID == account.id
-              )
+              accountFilterRow(account)
             }
             .buttonStyle(.plain)
           }
@@ -265,6 +270,48 @@ struct TransactionsView: View {
     }
     .frame(width: 320)
     .frame(maxHeight: 420)
+  }
+
+  private func accountFilterRow(_ account: Account) -> some View {
+    HStack(spacing: 12) {
+      AccountIconBadge(
+        account: account,
+        size: 38,
+        cornerRadius: 11
+      )
+
+      VStack(alignment: .leading, spacing: 2) {
+        Text(account.name)
+          .font(.subheadline.weight(.medium))
+          .foregroundStyle(.primary)
+          .lineLimit(1)
+
+        HStack(spacing: 5) {
+          Text(account.type.title)
+          if account.isArchived {
+            Text("•")
+            Text("Arhiviran")
+          }
+        }
+        .font(.caption)
+        .foregroundStyle(.secondary)
+      }
+
+      Spacer(minLength: 12)
+
+      if accountFilterID == account.id {
+        Image(systemName: "checkmark.circle.fill")
+          .font(.title3)
+          .foregroundStyle(account.displayColor)
+      }
+    }
+    .padding(.horizontal, 12)
+    .padding(.vertical, 8)
+    .opacity(account.isArchived ? 0.72 : 1)
+    .background(
+      account.displayColor.opacity(accountFilterID == account.id ? 0.10 : 0.001),
+      in: RoundedRectangle(cornerRadius: 12, style: .continuous)
+    )
   }
 
   private func delete(_ transaction: FinanceTransaction) {
