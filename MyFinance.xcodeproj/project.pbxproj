@@ -43,6 +43,17 @@
 		C77ECAD33035CE1F00F730A2 /* RecurringTransactionEditorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C77ECAD23035CE1F00F730A2 /* RecurringTransactionEditorView.swift */; };
 		C77ECAD53035CE2600F730A2 /* RecurringTransactionsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C77ECAD43035CE2600F730A2 /* RecurringTransactionsView.swift */; };
 		C77ECAD73035CE2F00F730A2 /* RecurringTransactionServiceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C77ECAD63035CE2F00F730A2 /* RecurringTransactionServiceTests.swift */; };
+		C77ECADD3036F28500F730A2 /* FinancialGoal.swift in Sources */ = {isa = PBXBuildFile; fileRef = C77ECADC3036F28500F730A2 /* FinancialGoal.swift */; };
+		C77ECADF3036F29A00F730A2 /* GoalService.swift in Sources */ = {isa = PBXBuildFile; fileRef = C77ECADE3036F29A00F730A2 /* GoalService.swift */; };
+		C77ECAE13036F2AB00F730A2 /* FinancialGoal+Presentation.swift in Sources */ = {isa = PBXBuildFile; fileRef = C77ECAE03036F2AB00F730A2 /* FinancialGoal+Presentation.swift */; };
+		C77ECAE33036F2CB00F730A2 /* GoalProgressCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = C77ECAE23036F2CB00F730A2 /* GoalProgressCard.swift */; };
+		C77ECAE53036F2D700F730A2 /* GoalsSummaryCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = C77ECAE43036F2D700F730A2 /* GoalsSummaryCard.swift */; };
+		C77ECAE73036F2E200F730A2 /* GoalsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C77ECAE63036F2E200F730A2 /* GoalsView.swift */; };
+		C77ECAE93036F2EF00F730A2 /* GoalEditorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C77ECAE83036F2EF00F730A2 /* GoalEditorView.swift */; };
+		C77ECAEB3036F30000F730A2 /* GoalProgressUpdateView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C77ECAEA3036F30000F730A2 /* GoalProgressUpdateView.swift */; };
+		C77ECAED3036F30A00F730A2 /* GoalDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C77ECAEC3036F30A00F730A2 /* GoalDetailView.swift */; };
+		C77ECAEF3036F38500F730A2 /* GoalServiceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C77ECAEE3036F38500F730A2 /* GoalServiceTests.swift */; };
+		C77ECAF13036F39300F730A2 /* FinancialGoalBackupTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C77ECAF03036F39300F730A2 /* FinancialGoalBackupTests.swift */; };
 		CABF8F4659CD3EAA1139E064 /* TransactionsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = EC9BD7D569E2A406EC1B9977 /* TransactionsView.swift */; };
 		CAEB198D8F7605E0A9F26353 /* LockView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C633456FF2CA2D5AC6FD3506 /* LockView.swift */; };
 		E459A8CFC618115C1DE0393F /* BackupService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4F836F847CA32BE42706BB93 /* BackupService.swift */; };
@@ -97,6 +108,17 @@
 		C77ECAD23035CE1F00F730A2 /* RecurringTransactionEditorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecurringTransactionEditorView.swift; sourceTree = "<group>"; };
 		C77ECAD43035CE2600F730A2 /* RecurringTransactionsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecurringTransactionsView.swift; sourceTree = "<group>"; };
 		C77ECAD63035CE2F00F730A2 /* RecurringTransactionServiceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecurringTransactionServiceTests.swift; sourceTree = "<group>"; };
+		C77ECADC3036F28500F730A2 /* FinancialGoal.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FinancialGoal.swift; sourceTree = "<group>"; };
+		C77ECADE3036F29A00F730A2 /* GoalService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GoalService.swift; sourceTree = "<group>"; };
+		C77ECAE03036F2AB00F730A2 /* FinancialGoal+Presentation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "FinancialGoal+Presentation.swift"; sourceTree = "<group>"; };
+		C77ECAE23036F2CB00F730A2 /* GoalProgressCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GoalProgressCard.swift; sourceTree = "<group>"; };
+		C77ECAE43036F2D700F730A2 /* GoalsSummaryCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GoalsSummaryCard.swift; sourceTree = "<group>"; };
+		C77ECAE63036F2E200F730A2 /* GoalsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GoalsView.swift; sourceTree = "<group>"; };
+		C77ECAE83036F2EF00F730A2 /* GoalEditorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GoalEditorView.swift; sourceTree = "<group>"; };
+		C77ECAEA3036F30000F730A2 /* GoalProgressUpdateView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GoalProgressUpdateView.swift; sourceTree = "<group>"; };
+		C77ECAEC3036F30A00F730A2 /* GoalDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GoalDetailView.swift; sourceTree = "<group>"; };
+		C77ECAEE3036F38500F730A2 /* GoalServiceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GoalServiceTests.swift; sourceTree = "<group>"; };
+		C77ECAF03036F39300F730A2 /* FinancialGoalBackupTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FinancialGoalBackupTests.swift; sourceTree = "<group>"; };
 		CA4D9898D34F3ADC3F031206 /* AccountListView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccountListView.swift; sourceTree = "<group>"; };
 		CB54431706197DC28B7DB8AF /* TransactionEditorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TransactionEditorView.swift; sourceTree = "<group>"; };
 		CD24F0669E5B09E3D7A2BC06 /* OnboardingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnboardingView.swift; sourceTree = "<group>"; };
@@ -230,6 +252,12 @@
 				A20000000000000000000006 /* ProgressOverviewCard.swift */,
 				A20000000000000000000007 /* ProgressCashFlowCard.swift */,
 				A20000000000000000000008 /* ProgressCategoriesCard.swift */,
+				C77ECAE23036F2CB00F730A2 /* GoalProgressCard.swift */,
+				C77ECAE43036F2D700F730A2 /* GoalsSummaryCard.swift */,
+				C77ECAE63036F2E200F730A2 /* GoalsView.swift */,
+				C77ECAE83036F2EF00F730A2 /* GoalEditorView.swift */,
+				C77ECAEA3036F30000F730A2 /* GoalProgressUpdateView.swift */,
+				C77ECAEC3036F30A00F730A2 /* GoalDetailView.swift */,
 			);
 			path = Progress;
 			sourceTree = "<group>";
@@ -263,6 +291,7 @@
 				34D63A969C04CE844C832B87 /* Category.swift */,
 				BC92BE173CDD13DE5BAC9AB9 /* FinanceTransaction.swift */,
 				C77ECACE3035CDE600F730A2 /* RecurringTransaction.swift */,
+				C77ECADC3036F28500F730A2 /* FinancialGoal.swift */,
 			);
 			path = Models;
 			sourceTree = "<group>";
@@ -275,6 +304,7 @@
 				C35DF0B8620B6F93D364AC08 /* FinanceCalculator.swift */,
 				C29EC3F602FF7F7617B8196C /* SeedService.swift */,
 				C77ECAD03035CDF700F730A2 /* RecurringTransactionService.swift */,
+				C77ECADE3036F29A00F730A2 /* GoalService.swift */,
 			);
 			path = Services;
 			sourceTree = "<group>";
@@ -286,6 +316,7 @@
 				A20000000000000000000002 /* Category+Presentation.swift */,
 				CD75C2CDA0922F07DAFE01EF /* Date+Finance.swift */,
 				CD9FE9CE849B3880542CA359 /* Money.swift */,
+				C77ECAE03036F2AB00F730A2 /* FinancialGoal+Presentation.swift */,
 			);
 			path = Utilities;
 			sourceTree = "<group>";
@@ -295,6 +326,8 @@
 			children = (
 				A30000000000000000000001 /* FinanceCalculatorTests.swift */,
 				C77ECAD63035CE2F00F730A2 /* RecurringTransactionServiceTests.swift */,
+				C77ECAEE3036F38500F730A2 /* GoalServiceTests.swift */,
+				C77ECAF03036F39300F730A2 /* FinancialGoalBackupTests.swift */,
 			);
 			path = MyFinanceTests;
 			sourceTree = "<group>";
@@ -400,6 +433,8 @@
 			files = (
 				C77ECAD73035CE2F00F730A2 /* RecurringTransactionServiceTests.swift in Sources */,
 				B30000000000000000000001 /* FinanceCalculatorTests.swift in Sources */,
+				C77ECAF13036F39300F730A2 /* FinancialGoalBackupTests.swift in Sources */,
+				C77ECAEF3036F38500F730A2 /* GoalServiceTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -409,16 +444,21 @@
 			files = (
 				B20000000000000000000001 /* AppStorageKeys.swift in Sources */,
 				B20000000000000000000002 /* Category+Presentation.swift in Sources */,
+				C77ECAED3036F30A00F730A2 /* GoalDetailView.swift in Sources */,
 				B20000000000000000000003 /* CategoryIconBadge.swift in Sources */,
+				C77ECAE13036F2AB00F730A2 /* FinancialGoal+Presentation.swift in Sources */,
 				B20000000000000000000004 /* ProgressAnalytics.swift in Sources */,
 				B20000000000000000000005 /* ProgressModels.swift in Sources */,
 				B20000000000000000000006 /* ProgressOverviewCard.swift in Sources */,
+				C77ECADF3036F29A00F730A2 /* GoalService.swift in Sources */,
+				C77ECADD3036F28500F730A2 /* FinancialGoal.swift in Sources */,
 				C77ECAD13035CDF700F730A2 /* RecurringTransactionService.swift in Sources */,
 				C77ECAD33035CE1F00F730A2 /* RecurringTransactionEditorView.swift in Sources */,
 				B20000000000000000000007 /* ProgressCashFlowCard.swift in Sources */,
 				B20000000000000000000008 /* ProgressCategoriesCard.swift in Sources */,
 				F0E02D39527072DB6C47DC5D /* AppRootView.swift in Sources */,
 				CAEB198D8F7605E0A9F26353 /* LockView.swift in Sources */,
+				C77ECAE33036F2CB00F730A2 /* GoalProgressCard.swift in Sources */,
 				C0FD6F7D9EFE10CDB50B7B04 /* MainTabView.swift in Sources */,
 				2FF987FEAD62F0CA908EC0FE /* MyFinanceApp.swift in Sources */,
 				3B43B8B5424E5499E28DA472 /* EmptyStateView.swift in Sources */,
@@ -432,6 +472,7 @@
 				702135E968A25E58088E4088 /* OnboardingView.swift in Sources */,
 				2125C0D1B8E8B89FE92271AE /* ProgressView.swift in Sources */,
 				6D467D75C920D6302B1E43E4 /* CategoryListView.swift in Sources */,
+				C77ECAE73036F2E200F730A2 /* GoalsView.swift in Sources */,
 				C77ECACF3035CDE600F730A2 /* RecurringTransaction.swift in Sources */,
 				BEA702ADFC4EFB14072AFDC1 /* CurrencySettingsView.swift in Sources */,
 				8B351D44D355A59D14AB74A3 /* SettingsView.swift in Sources */,
@@ -441,10 +482,13 @@
 				9025A7FA94B9D721323C368F /* BalanceSnapshot.swift in Sources */,
 				9DD90B43E0751CD3E19DC865 /* Category.swift in Sources */,
 				418900D90859587D24DB22EE /* FinanceTransaction.swift in Sources */,
+				C77ECAE93036F2EF00F730A2 /* GoalEditorView.swift in Sources */,
+				C77ECAE53036F2D700F730A2 /* GoalsSummaryCard.swift in Sources */,
 				E459A8CFC618115C1DE0393F /* BackupService.swift in Sources */,
 				829FC9DB13A8FD5C33D64C1E /* BiometricAuthService.swift in Sources */,
 				7A9F89D03F84A6ABE3C54924 /* FinanceCalculator.swift in Sources */,
 				81C656678EE926BA1C5382B1 /* SeedService.swift in Sources */,
+				C77ECAEB3036F30000F730A2 /* GoalProgressUpdateView.swift in Sources */,
 				F8C1505ECCE90B679F3F3A5D /* Date+Finance.swift in Sources */,
 				8729FD5CAD149D286A8D5EF1 /* Money.swift in Sources */,
 			);

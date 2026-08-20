@@ -184,7 +184,7 @@ final class RecurringTransactionServiceTests: XCTestCase {
         XCTAssertTrue(try context.fetch(FetchDescriptor<FinanceTransaction>()).isEmpty)
     }
 
-    func testBackupPayloadIncludesRecurringTransactionsAndUsesVersionTwo() throws {
+    func testBackupPayloadIncludesRecurringTransactionsInCurrentPayloadVersion() throws {
         let account = Account(name: "TRR", type: .checking, createdAt: date(2026, 1, 1))
         let category = Category(name: "Plača", icon: "briefcase", type: .income)
         let rule = RecurringTransaction(
@@ -207,7 +207,7 @@ final class RecurringTransactionServiceTests: XCTestCase {
         )
         let payload = try BackupService.decodePayloadData(data)
 
-        XCTAssertEqual(payload.version, 2)
+        XCTAssertEqual(payload.version, 3)
         XCTAssertEqual(payload.recurringTransactions?.count, 1)
         XCTAssertEqual(payload.recurringTransactions?.first?.id, rule.id)
         XCTAssertEqual(payload.recurringTransactions?.first?.frequencyRawValue, RecurrenceFrequency.monthly.rawValue)

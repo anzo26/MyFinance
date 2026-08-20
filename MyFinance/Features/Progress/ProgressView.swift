@@ -5,6 +5,7 @@ struct ProgressView: View {
     @AppStorage(AppStorageKeys.baseCurrency) private var baseCurrency = "EUR"
     @Query private var accounts: [Account]
     @Query private var transactions: [FinanceTransaction]
+    @Query(sort: \FinancialGoal.sortOrder) private var goals: [FinancialGoal]
 
     @State private var period: ProgressPeriod = .month
     @State private var selectedDate = Date.now
@@ -29,7 +30,12 @@ struct ProgressView: View {
                         EmptyStateView(
                             systemImage: "chart.xyaxis.line",
                             title: "Napredek potrebuje podatke",
-                            message: "Dodaj račun in nekaj transakcij, da se prikažejo trendi."
+                            message: "Dodaj račun in nekaj transakcij, da se prikažejo finančni trendi. Cilje lahko začneš uporabljati že zdaj."
+                        )
+
+                        GoalsSummaryCard(
+                            goals: goals,
+                            transactions: transactions
                         )
                     } else {
                         periodControls(analytics: analytics)
@@ -38,9 +44,15 @@ struct ProgressView: View {
                         switch section {
                         case .overview:
                             ProgressInsightCard(insight: analytics.insight)
+                            GoalsSummaryCard(
+                                goals: goals,
+                                transactions: transactions
+                            )
                             ProgressNetWorthCard(analytics: analytics, currencyCode: baseCurrency)
+
                         case .cashFlow:
                             ProgressCashFlowCard(analytics: analytics, currencyCode: baseCurrency)
+
                         case .categories:
                             ProgressCategoriesCard(analytics: analytics, currencyCode: baseCurrency)
                         }
