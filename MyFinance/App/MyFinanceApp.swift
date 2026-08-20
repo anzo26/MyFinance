@@ -53,9 +53,9 @@ struct MyFinanceApp: App {
             Account.self,
             Category.self,
             FinanceTransaction.self,
-            BalanceSnapshot.self
-        ])
-
+            BalanceSnapshot.self,
+            RecurringTransaction.self])
+            
         let configuration = ModelConfiguration(schema: schema, isStoredInMemoryOnly: false)
 
         do {

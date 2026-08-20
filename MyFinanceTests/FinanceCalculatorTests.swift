@@ -419,7 +419,8 @@ final class BackupServiceTests: XCTestCase {
             Account.self,
             Category.self,
             FinanceTransaction.self,
-            BalanceSnapshot.self
+            BalanceSnapshot.self,
+            RecurringTransaction.self
         ])
         let configuration = ModelConfiguration(schema: schema, isStoredInMemoryOnly: true)
         let container = try ModelContainer(for: schema, configurations: [configuration])
@@ -463,7 +464,8 @@ final class BackupServiceTests: XCTestCase {
             Account.self,
             Category.self,
             FinanceTransaction.self,
-            BalanceSnapshot.self
+            BalanceSnapshot.self,
+            RecurringTransaction.self
         ])
         let configuration = ModelConfiguration(schema: schema, isStoredInMemoryOnly: true)
         let container = try ModelContainer(for: schema, configurations: [configuration])

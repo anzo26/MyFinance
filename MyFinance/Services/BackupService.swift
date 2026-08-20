@@ -46,6 +46,23 @@ struct BackupSnapshot: Codable {
     let balance: Decimal
 }
 
+struct BackupRecurringTransaction: Codable {
+    let id: UUID
+    let typeRawValue: String
+    let amount: Decimal
+    let note: String
+    let frequencyRawValue: String
+    let anchorDate: Date
+    let nextDueDate: Date
+    let lastGeneratedDate: Date?
+    let isActive: Bool
+    let accountID: UUID?
+    let transferAccountID: UUID?
+    let categoryID: UUID?
+    let createdAt: Date
+    let updatedAt: Date
+}
+
 struct BackupPayload: Codable {
     let version: Int
     let exportedAt: Date
@@ -53,6 +70,51 @@ struct BackupPayload: Codable {
     let categories: [BackupCategory]
     let transactions: [BackupTransaction]
     let snapshots: [BackupSnapshot]
+    let recurringTransactions: [BackupRecurringTransaction]?
+    
+    init(
+        version: Int,
+        exportedAt: Date,
+        accounts: [BackupAccount],
+        categories: [BackupCategory],
+        transactions: [BackupTransaction],
+        snapshots: [BackupSnapshot],
+        recurringTransactions: [BackupRecurringTransaction]? = nil
+    ) {
+        self.version = version
+        self.exportedAt = exportedAt
+        self.accounts = accounts
+        self.categories = categories
+        self.transactions = transactions
+        self.snapshots = snapshots
+        self.recurringTransactions = recurringTransactions
+    }
+    
+    private enum CodingKeys: String, CodingKey {
+        case version
+        case exportedAt
+        case accounts
+        case categories
+        case transactions
+        case snapshots
+        case recurringTransactions
+    }
+    
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+
+        version = try container.decode(Int.self, forKey: .version)
+        exportedAt = try container.decode(Date.self, forKey: .exportedAt)
+        accounts = try container.decode([BackupAccount].self, forKey: .accounts)
+        categories = try container.decode([BackupCategory].self, forKey: .categories)
+        transactions = try container.decode([BackupTransaction].self, forKey: .transactions)
+        snapshots = try container.decode([BackupSnapshot].self, forKey: .snapshots)
+
+        recurringTransactions = try container.decodeIfPresent(
+            [BackupRecurringTransaction].self,
+            forKey: .recurringTransactions
+        )
+    }
 }
 
 private struct EncryptedBackupEnvelope: Codable {
@@ -85,7 +147,8 @@ struct BackupDocument: FileDocument {
 enum BackupService {
     static let minimumBackupPasswordLength = 12
 
-    private static let payloadVersion = 1
+    private static let payloadVersion = 2
+    private static let minimumSupportedPayloadVersion = 1
     private static let envelopeFormat = "com.myfinance.encrypted-backup"
     private static let envelopeVersion = 1
     private static let cipherName = "AES-256-GCM"
@@ -99,7 +162,8 @@ enum BackupService {
         accounts: [Account],
         categories: [Category],
         transactions: [FinanceTransaction],
-        snapshots: [BalanceSnapshot]
+        snapshots: [BalanceSnapshot],
+        recurringTransactions: [RecurringTransaction] = []
     ) throws -> Data {
         let payload = BackupPayload(
             version: payloadVersion,
@@ -147,6 +211,24 @@ enum BackupService {
                     accountID: $0.account?.id,
                     date: $0.date,
                     balance: $0.balance
+                )
+            },
+            recurringTransactions: recurringTransactions.map {
+                BackupRecurringTransaction(
+                    id: $0.id,
+                    typeRawValue: $0.typeRawValue,
+                    amount: $0.amount,
+                    note: $0.note,
+                    frequencyRawValue: $0.frequencyRawValue,
+                    anchorDate: $0.anchorDate,
+                    nextDueDate: $0.nextDueDate,
+                    lastGeneratedDate: $0.lastGeneratedDate,
+                    isActive: $0.isActive,
+                    accountID: $0.account?.id,
+                    transferAccountID: $0.transferAccount?.id,
+                    categoryID: $0.category?.id,
+                    createdAt: $0.createdAt,
+                    updatedAt: $0.updatedAt
                 )
             }
         )
@@ -251,16 +333,17 @@ enum BackupService {
         } catch {
             throw BackupError.invalidDecryptedPayload
         }
-
-        guard payload.version == payloadVersion else {
+        
+        guard (minimumSupportedPayloadVersion...payloadVersion).contains(payload.version) else {
             throw BackupError.unsupportedVersion
         }
+        
         try validate(payload: payload)
         return payload
     }
 
     static func validate(payload: BackupPayload) throws {
-        guard payload.version == payloadVersion else {
+        guard (minimumSupportedPayloadVersion...payloadVersion).contains(payload.version) else {
             throw BackupError.unsupportedVersion
         }
 
@@ -268,11 +351,14 @@ enum BackupService {
         let categoryIDs = Set(payload.categories.map(\.id))
         let transactionIDs = Set(payload.transactions.map(\.id))
         let snapshotIDs = Set(payload.snapshots.map(\.id))
+        let recurringTransactions = payload.recurringTransactions ?? []
+        let recurringTransactionIDs = Set(recurringTransactions.map(\.id))
 
         guard accountIDs.count == payload.accounts.count,
               categoryIDs.count == payload.categories.count,
               transactionIDs.count == payload.transactions.count,
-              snapshotIDs.count == payload.snapshots.count else {
+              snapshotIDs.count == payload.snapshots.count,
+              recurringTransactionIDs.count == recurringTransactions.count else {
             throw BackupError.invalidPayload("Backup vsebuje podvojene identifikatorje.")
         }
 
@@ -340,6 +426,72 @@ enum BackupService {
                 throw BackupError.invalidPayload("Backup vsebuje posnetek stanja z neveljavnim računom.")
             }
         }
+        
+        for recurring in recurringTransactions {
+            guard let type = TransactionType(rawValue: recurring.typeRawValue) else {
+                throw BackupError.invalidPayload(
+                    "Backup vsebuje neznano vrsto ponavljajoče transakcije."
+                )
+            }
+
+            guard RecurrenceFrequency(rawValue: recurring.frequencyRawValue) != nil else {
+                throw BackupError.invalidPayload(
+                    "Backup vsebuje neznano pogostost ponavljajoče transakcije."
+                )
+            }
+
+            guard recurring.amount > 0 else {
+                throw BackupError.invalidPayload(
+                    "Backup vsebuje ponavljajočo transakcijo z neveljavnim zneskom."
+                )
+            }
+
+            guard let accountID = recurring.accountID,
+                  accountIDs.contains(accountID) else {
+                throw BackupError.invalidPayload(
+                    "Backup vsebuje ponavljajočo transakcijo brez veljavnega računa."
+                )
+            }
+
+            switch type {
+            case .transfer:
+                guard recurring.categoryID == nil,
+                      let transferAccountID = recurring.transferAccountID,
+                      accountIDs.contains(transferAccountID),
+                      transferAccountID != accountID else {
+                    throw BackupError.invalidPayload(
+                        "Backup vsebuje neveljaven ponavljajoč prenos."
+                    )
+                }
+
+            case .income, .expense:
+                guard recurring.transferAccountID == nil else {
+                    throw BackupError.invalidPayload(
+                        "Backup vsebuje neveljavno povezavo ponavljajoče transakcije z računom."
+                    )
+                }
+
+                guard let categoryID = recurring.categoryID,
+                      categoryIDs.contains(categoryID) else {
+                    throw BackupError.invalidPayload(
+                        "Backup vsebuje ponavljajočo transakcijo brez veljavne kategorije."
+                    )
+                }
+
+                if let category = payload.categories.first(where: { $0.id == categoryID }) {
+                    let expectedType =
+                        type == .income
+                        ? CategoryType.income.rawValue
+                        : CategoryType.expense.rawValue
+
+                    guard category.typeRawValue == expectedType else {
+                        throw BackupError.invalidPayload(
+                            "Backup vsebuje ponavljajočo transakcijo z napačno vrsto kategorije."
+                        )
+                    }
+                }
+            }
+        }
     }
 
     @MainActor
@@ -360,11 +512,17 @@ enum BackupService {
         let oldSnapshots = try context.fetch(FetchDescriptor<BalanceSnapshot>())
         let oldCategories = try context.fetch(FetchDescriptor<Category>())
         let oldAccounts = try context.fetch(FetchDescriptor<Account>())
-
+        let oldRecurringTransactions = try context.fetch(
+            FetchDescriptor<RecurringTransaction>()
+        )
+        
         let oldTransactionMap = Dictionary(uniqueKeysWithValues: oldTransactions.map { ($0.id, $0) })
         let oldSnapshotMap = Dictionary(uniqueKeysWithValues: oldSnapshots.map { ($0.id, $0) })
         let oldCategoryMap = Dictionary(uniqueKeysWithValues: oldCategories.map { ($0.id, $0) })
         let oldAccountMap = Dictionary(uniqueKeysWithValues: oldAccounts.map { ($0.id, $0) })
+        let oldRecurringTransactionMap = Dictionary(
+            uniqueKeysWithValues: oldRecurringTransactions.map { ($0.id, $0) }
+        )
 
         do {
             var accountMap: [UUID: Account] = [:]
@@ -429,6 +587,56 @@ enum BackupService {
                 categoryMap[item.id] = category
             }
 
+            for item in payload.recurringTransactions ?? [] {
+                guard let transactionType = TransactionType(rawValue: item.typeRawValue),
+                      let frequency = RecurrenceFrequency(rawValue: item.frequencyRawValue),
+                      let accountID = item.accountID,
+                      let account = accountMap[accountID] else {
+                    throw BackupError.invalidPayload(
+                        "Backup vsebuje neveljavno ponavljajočo transakcijo."
+                    )
+                }
+
+                let transferAccount = item.transferAccountID.flatMap { accountMap[$0] }
+                let category = item.categoryID.flatMap { categoryMap[$0] }
+
+                if let existing = oldRecurringTransactionMap[item.id] {
+                    existing.type = transactionType
+                    existing.amount = item.amount.magnitude
+                    existing.note = item.note
+                    existing.frequency = frequency
+                    existing.anchorDate = item.anchorDate
+                    existing.nextDueDate = item.nextDueDate
+                    existing.lastGeneratedDate = item.lastGeneratedDate
+                    existing.isActive = item.isActive
+                    existing.account = account
+                    existing.transferAccount = transferAccount
+                    existing.category = category
+                    existing.createdAt = item.createdAt
+                    existing.updatedAt = item.updatedAt
+                } else {
+                    context.insert(
+                        RecurringTransaction(
+                            id: item.id,
+                            type: transactionType,
+                            amount: item.amount,
+                            note: item.note,
+                            frequency: frequency,
+                            anchorDate: item.anchorDate,
+                            nextDueDate: item.nextDueDate,
+                            lastGeneratedDate: item.lastGeneratedDate,
+                            isActive: item.isActive,
+                            account: account,
+                            transferAccount: transferAccount,
+                            category: category,
+                            createdAt: item.createdAt,
+                            updatedAt: item.updatedAt
+                        )
+                    )
+                }
+            }
+
+            
             for item in payload.transactions {
                 guard let transactionType = TransactionType(rawValue: item.typeRawValue),
                       let accountID = item.accountID,
@@ -466,7 +674,7 @@ enum BackupService {
                     )
                 }
             }
-
+            
             for item in payload.snapshots {
                 let account = item.accountID.flatMap { accountMap[$0] }
                 if let existing = oldSnapshotMap[item.id] {
@@ -489,11 +697,18 @@ enum BackupService {
             let snapshotIDs = Set(payload.snapshots.map(\.id))
             let categoryIDs = Set(payload.categories.map(\.id))
             let accountIDs = Set(payload.accounts.map(\.id))
+            let recurringTransactionIDs = Set(
+                (payload.recurringTransactions ?? []).map(\.id)
+            )
 
             for item in oldTransactions where !transactionIDs.contains(item.id) {
                 context.delete(item)
             }
             for item in oldSnapshots where !snapshotIDs.contains(item.id) {
+                context.delete(item)
+            }
+            for item in oldRecurringTransactions
+            where !recurringTransactionIDs.contains(item.id) {
                 context.delete(item)
             }
             for item in oldCategories where !categoryIDs.contains(item.id) {
