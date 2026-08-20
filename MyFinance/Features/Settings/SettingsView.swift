@@ -1,3 +1,4 @@
+import Foundation
 import SwiftData
 import SwiftUI
 import UniformTypeIdentifiers
@@ -15,6 +16,7 @@ struct SettingsView: View {
     @Query private var transactions: [FinanceTransaction]
     @Query private var snapshots: [BalanceSnapshot]
     @Query private var recurringTransactions: [RecurringTransaction]
+    @Query private var goals: [FinancialGoal]
 
     @State private var backupDocument: BackupDocument?
     @State private var isExporting = false
@@ -44,6 +46,12 @@ struct SettingsView: View {
     private var selectedDefaultAccount: Account? {
         guard !defaultTransactionAccountID.isEmpty else { return nil }
         return activeAccounts.first { $0.id.uuidString == defaultTransactionAccountID }
+    }
+
+    private var appVersionText: String {
+        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "—"
+        let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? ""
+        return build.isEmpty ? version : "\(version) (\(build))"
     }
 
     private var defaultAccountPickerPopover: some View {
@@ -240,7 +248,7 @@ struct SettingsView: View {
                             Label("Izvozi šifriran backup", systemImage: "lock.doc")
                             Spacer()
                             if isBackupWorking {
-                                ProgressView()
+                                SwiftUI.ProgressView()
                             }
                         }
                     }
@@ -255,11 +263,11 @@ struct SettingsView: View {
                 } header: {
                     Text("Backup in podatki")
                 } footer: {
-                    Text("Backup je zaščiten z geslom. Geslo se ne shrani v aplikacijo; brez njega backupa ni mogoče obnoviti. Obnova zamenja trenutne račune, kategorije in transakcije.")
+                    Text("Backup je zaščiten z geslom. Geslo se ne shrani v aplikacijo; brez njega backupa ni mogoče obnoviti. Obnova zamenja trenutne račune, kategorije, transakcije, ponavljajoče transakcije in cilje.")
                 }
 
                 Section("O aplikaciji") {
-                    LabeledContent("Različica", value: "1.0 (V1)")
+                    LabeledContent("Različica", value: appVersionText)
                     LabeledContent("Shranjevanje", value: "Lokalno / SwiftData")
                     LabeledContent("Backup", value: "Šifriran")
                     LabeledContent("Bančne povezave", value: "Ne")
@@ -307,7 +315,7 @@ struct SettingsView: View {
                     performRestore()
                 }
             } message: {
-                Text("Vsi trenutni lokalni računi, kategorije, transakcije in posnetki stanja bodo zamenjani s podatki iz backupa. Tega koraka ni mogoče razveljaviti.")
+                Text("Vsi trenutni lokalni računi, kategorije, transakcije, ponavljajoče transakcije, cilji in posnetki stanja bodo zamenjani s podatki iz backupa. Tega koraka ni mogoče razveljaviti.")
             }
             .alert("My Finance", isPresented: $showStatus) {
                 Button("V redu", role: .cancel) { }
@@ -330,7 +338,8 @@ struct SettingsView: View {
                 categories: categories,
                 transactions: transactions,
                 snapshots: snapshots,
-                recurringTransactions: recurringTransactions
+                recurringTransactions: recurringTransactions,
+                goals: goals
             )
             isBackupWorking = true
 
