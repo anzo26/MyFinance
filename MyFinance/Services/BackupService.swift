@@ -80,6 +80,43 @@ struct BackupFinancialGoal: Codable {
     let updatedAt: Date
 }
 
+struct BackupAsset: Codable {
+    let id: UUID
+    let name: String
+    let typeRawValue: String
+    let currentValue: Decimal
+    let purchaseValue: Decimal?
+    let purchaseDate: Date?
+    let valuationDate: Date
+    let currencyCode: String
+    let note: String
+    let isIncludedInNetWorth: Bool
+    let sortOrder: Int
+    let isArchived: Bool
+    let createdAt: Date
+    let updatedAt: Date
+}
+
+struct BackupLiability: Codable {
+    let id: UUID
+    let name: String
+    let typeRawValue: String
+    let currentBalance: Decimal
+    let originalAmount: Decimal?
+    let interestRate: Decimal?
+    let monthlyPayment: Decimal?
+    let startDate: Date?
+    let maturityDate: Date?
+    let balanceDate: Date
+    let currencyCode: String
+    let note: String
+    let isIncludedInNetWorth: Bool
+    let sortOrder: Int
+    let isArchived: Bool
+    let createdAt: Date
+    let updatedAt: Date
+}
+
 struct BackupSettings: Codable, Equatable {
     let baseCurrency: String
     let defaultTransactionAccountID: UUID?
@@ -95,6 +132,9 @@ struct BackupPayload: Codable {
     // Optional collections keep older backup payloads restorable as new V1.5 models are added.
     let recurringTransactions: [BackupRecurringTransaction]?
     let goals: [BackupFinancialGoal]?
+    // Optional so V1-V4 backups remain decodable. V5 exports always contain both arrays.
+    let assets: [BackupAsset]?
+    let liabilities: [BackupLiability]?
     let settings: BackupSettings?
 
     init(
@@ -106,6 +146,8 @@ struct BackupPayload: Codable {
         snapshots: [BackupSnapshot],
         recurringTransactions: [BackupRecurringTransaction]? = nil,
         goals: [BackupFinancialGoal]? = nil,
+        assets: [BackupAsset]? = nil,
+        liabilities: [BackupLiability]? = nil,
         settings: BackupSettings? = nil
     ) {
         self.version = version
@@ -116,6 +158,8 @@ struct BackupPayload: Codable {
         self.snapshots = snapshots
         self.recurringTransactions = recurringTransactions
         self.goals = goals
+        self.assets = assets
+        self.liabilities = liabilities
         self.settings = settings
     }
 
@@ -128,6 +172,8 @@ struct BackupPayload: Codable {
         case snapshots
         case recurringTransactions
         case goals
+        case assets
+        case liabilities
         case settings
     }
 
@@ -146,6 +192,14 @@ struct BackupPayload: Codable {
         goals = try container.decodeIfPresent(
             [BackupFinancialGoal].self,
             forKey: .goals
+        )
+        assets = try container.decodeIfPresent(
+            [BackupAsset].self,
+            forKey: .assets
+        )
+        liabilities = try container.decodeIfPresent(
+            [BackupLiability].self,
+            forKey: .liabilities
         )
         settings = try container.decodeIfPresent(
             BackupSettings.self,
@@ -184,7 +238,7 @@ struct BackupDocument: FileDocument {
 enum BackupService {
     static let minimumBackupPasswordLength = 12
 
-    private static let payloadVersion = 4
+    private static let payloadVersion = 5
     private static let minimumSupportedPayloadVersion = 1
     private static let envelopeFormat = "com.myfinance.encrypted-backup"
     private static let envelopeVersion = 1
@@ -202,6 +256,8 @@ enum BackupService {
         snapshots: [BalanceSnapshot],
         recurringTransactions: [RecurringTransaction] = [],
         goals: [FinancialGoal] = [],
+        assets: [Asset] = [],
+        liabilities: [Liability] = [],
         baseCurrency: String? = nil,
         defaultTransactionAccountID: UUID? = nil
     ) throws -> Data {
@@ -209,6 +265,8 @@ enum BackupService {
             baseCurrency
                 ?? accounts.first?.currencyCode
                 ?? goals.first?.currencyCode
+                ?? assets.first?.currencyCode
+                ?? liabilities.first?.currencyCode
                 ?? "EUR"
         )
 
@@ -292,6 +350,45 @@ enum BackupService {
                     sortOrder: $0.sortOrder,
                     isArchived: $0.isArchived,
                     linkedAccountID: $0.linkedAccount?.id,
+                    createdAt: $0.createdAt,
+                    updatedAt: $0.updatedAt
+                )
+            },
+            assets: assets.map {
+                BackupAsset(
+                    id: $0.id,
+                    name: $0.name,
+                    typeRawValue: $0.typeRawValue,
+                    currentValue: $0.currentValue,
+                    purchaseValue: $0.purchaseValue,
+                    purchaseDate: $0.purchaseDate,
+                    valuationDate: $0.valuationDate,
+                    currencyCode: normalizedCurrencyCode($0.currencyCode),
+                    note: $0.note,
+                    isIncludedInNetWorth: $0.isIncludedInNetWorth,
+                    sortOrder: $0.sortOrder,
+                    isArchived: $0.isArchived,
+                    createdAt: $0.createdAt,
+                    updatedAt: $0.updatedAt
+                )
+            },
+            liabilities: liabilities.map {
+                BackupLiability(
+                    id: $0.id,
+                    name: $0.name,
+                    typeRawValue: $0.typeRawValue,
+                    currentBalance: $0.currentBalance,
+                    originalAmount: $0.originalAmount,
+                    interestRate: $0.interestRate,
+                    monthlyPayment: $0.monthlyPayment,
+                    startDate: $0.startDate,
+                    maturityDate: $0.maturityDate,
+                    balanceDate: $0.balanceDate,
+                    currencyCode: normalizedCurrencyCode($0.currencyCode),
+                    note: $0.note,
+                    isIncludedInNetWorth: $0.isIncludedInNetWorth,
+                    sortOrder: $0.sortOrder,
+                    isArchived: $0.isArchived,
                     createdAt: $0.createdAt,
                     updatedAt: $0.updatedAt
                 )
@@ -419,6 +516,8 @@ enum BackupService {
 
         let recurringTransactions = payload.recurringTransactions ?? []
         let goals = payload.goals ?? []
+        let assets = payload.assets ?? []
+        let liabilities = payload.liabilities ?? []
 
         let accountIDs = Set(payload.accounts.map(\.id))
         let categoryIDs = Set(payload.categories.map(\.id))
@@ -426,13 +525,17 @@ enum BackupService {
         let snapshotIDs = Set(payload.snapshots.map(\.id))
         let recurringTransactionIDs = Set(recurringTransactions.map(\.id))
         let goalIDs = Set(goals.map(\.id))
+        let assetIDs = Set(assets.map(\.id))
+        let liabilityIDs = Set(liabilities.map(\.id))
 
         guard accountIDs.count == payload.accounts.count,
               categoryIDs.count == payload.categories.count,
               transactionIDs.count == payload.transactions.count,
               snapshotIDs.count == payload.snapshots.count,
               recurringTransactionIDs.count == recurringTransactions.count,
-              goalIDs.count == goals.count else {
+              goalIDs.count == goals.count,
+              assetIDs.count == assets.count,
+              liabilityIDs.count == liabilities.count else {
             throw BackupError.invalidPayload("Backup vsebuje podvojene identifikatorje.")
         }
 
@@ -441,6 +544,9 @@ enum BackupService {
 
         if payload.version >= 4, payload.settings == nil {
             throw BackupError.invalidPayload("Backup ne vsebuje nastavitev, zahtevanih za to različico.")
+        }
+        if payload.version >= 5, payload.assets == nil || payload.liabilities == nil {
+            throw BackupError.invalidPayload("Backup ne vsebuje premoženja in obveznosti, zahtevanih za V5.")
         }
 
         guard let baseCurrency = preferredBaseCurrency(from: payload) else {
@@ -622,12 +728,53 @@ enum BackupService {
                 }
             }
         }
+
+        for asset in assets {
+            guard AssetType(rawValue: asset.typeRawValue) != nil else {
+                throw BackupError.invalidPayload("Backup vsebuje neznano vrsto premoženja.")
+            }
+            guard !asset.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+                throw BackupError.invalidPayload("Backup vsebuje premoženje brez imena.")
+            }
+            guard asset.currentValue >= 0,
+                  asset.purchaseValue.map({ $0 >= 0 }) ?? true else {
+                throw BackupError.invalidPayload("Backup vsebuje premoženje z neveljavno vrednostjo.")
+            }
+            guard normalizedCurrencyCode(asset.currencyCode) == baseCurrency else {
+                throw BackupError.invalidPayload("Backup vsebuje premoženje v valuti, ki se ne ujema z osnovno valuto.")
+            }
+        }
+
+        for liability in liabilities {
+            guard LiabilityType(rawValue: liability.typeRawValue) != nil else {
+                throw BackupError.invalidPayload("Backup vsebuje neznano vrsto obveznosti.")
+            }
+            guard !liability.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+                throw BackupError.invalidPayload("Backup vsebuje obveznost brez imena.")
+            }
+            guard liability.currentBalance >= 0,
+                  liability.originalAmount.map({ $0 >= 0 }) ?? true,
+                  liability.interestRate.map({ $0 >= 0 }) ?? true,
+                  liability.monthlyPayment.map({ $0 >= 0 }) ?? true else {
+                throw BackupError.invalidPayload("Backup vsebuje obveznost z neveljavnim zneskom.")
+            }
+            guard normalizedCurrencyCode(liability.currencyCode) == baseCurrency else {
+                throw BackupError.invalidPayload("Backup vsebuje obveznost v valuti, ki se ne ujema z osnovno valuto.")
+            }
+            if let startDate = liability.startDate, let maturityDate = liability.maturityDate {
+                guard maturityDate >= startDate else {
+                    throw BackupError.invalidPayload("Backup vsebuje obveznost z zapadlostjo pred začetnim datumom.")
+                }
+            }
+        }
     }
 
     static func preferredBaseCurrency(from payload: BackupPayload) -> String? {
         let candidate = payload.settings?.baseCurrency
             ?? payload.accounts.first?.currencyCode
             ?? payload.goals?.first?.currencyCode
+            ?? payload.assets?.first?.currencyCode
+            ?? payload.liabilities?.first?.currencyCode
 
         guard let candidate else { return payload.version >= 4 ? nil : "EUR" }
         let normalized = normalizedCurrencyCode(candidate)
@@ -656,6 +803,8 @@ enum BackupService {
         let oldSnapshots = try context.fetch(FetchDescriptor<BalanceSnapshot>())
         let oldRecurringTransactions = try context.fetch(FetchDescriptor<RecurringTransaction>())
         let oldGoals = try context.fetch(FetchDescriptor<FinancialGoal>())
+        let oldAssets = try context.fetch(FetchDescriptor<Asset>())
+        let oldLiabilities = try context.fetch(FetchDescriptor<Liability>())
         let oldCategories = try context.fetch(FetchDescriptor<Category>())
         let oldAccounts = try context.fetch(FetchDescriptor<Account>())
 
@@ -663,6 +812,8 @@ enum BackupService {
         let oldSnapshotMap = Dictionary(uniqueKeysWithValues: oldSnapshots.map { ($0.id, $0) })
         let oldRecurringTransactionMap = Dictionary(uniqueKeysWithValues: oldRecurringTransactions.map { ($0.id, $0) })
         let oldGoalMap = Dictionary(uniqueKeysWithValues: oldGoals.map { ($0.id, $0) })
+        let oldAssetMap = Dictionary(uniqueKeysWithValues: oldAssets.map { ($0.id, $0) })
+        let oldLiabilityMap = Dictionary(uniqueKeysWithValues: oldLiabilities.map { ($0.id, $0) })
         let oldCategoryMap = Dictionary(uniqueKeysWithValues: oldCategories.map { ($0.id, $0) })
         let oldAccountMap = Dictionary(uniqueKeysWithValues: oldAccounts.map { ($0.id, $0) })
 
@@ -727,6 +878,94 @@ enum BackupService {
                     context.insert(category)
                 }
                 categoryMap[item.id] = category
+            }
+
+            for item in payload.assets ?? [] {
+                guard let assetType = AssetType(rawValue: item.typeRawValue) else {
+                    throw BackupError.invalidPayload("Backup vsebuje neveljavno premoženje.")
+                }
+
+                if let existing = oldAssetMap[item.id] {
+                    existing.name = item.name.trimmingCharacters(in: .whitespacesAndNewlines)
+                    existing.type = assetType
+                    existing.currentValue = item.currentValue.magnitude
+                    existing.purchaseValue = item.purchaseValue?.magnitude
+                    existing.purchaseDate = item.purchaseDate
+                    existing.valuationDate = item.valuationDate
+                    existing.currencyCode = normalizedCurrencyCode(item.currencyCode)
+                    existing.note = item.note.trimmingCharacters(in: .whitespacesAndNewlines)
+                    existing.isIncludedInNetWorth = item.isIncludedInNetWorth
+                    existing.sortOrder = item.sortOrder
+                    existing.isArchived = item.isArchived
+                    existing.createdAt = item.createdAt
+                    existing.updatedAt = item.updatedAt
+                } else {
+                    context.insert(
+                        Asset(
+                            id: item.id,
+                            name: item.name,
+                            type: assetType,
+                            currentValue: item.currentValue,
+                            purchaseValue: item.purchaseValue,
+                            purchaseDate: item.purchaseDate,
+                            valuationDate: item.valuationDate,
+                            currencyCode: normalizedCurrencyCode(item.currencyCode),
+                            note: item.note,
+                            isIncludedInNetWorth: item.isIncludedInNetWorth,
+                            sortOrder: item.sortOrder,
+                            isArchived: item.isArchived,
+                            createdAt: item.createdAt,
+                            updatedAt: item.updatedAt
+                        )
+                    )
+                }
+            }
+
+            for item in payload.liabilities ?? [] {
+                guard let liabilityType = LiabilityType(rawValue: item.typeRawValue) else {
+                    throw BackupError.invalidPayload("Backup vsebuje neveljavno obveznost.")
+                }
+
+                if let existing = oldLiabilityMap[item.id] {
+                    existing.name = item.name.trimmingCharacters(in: .whitespacesAndNewlines)
+                    existing.type = liabilityType
+                    existing.currentBalance = item.currentBalance.magnitude
+                    existing.originalAmount = item.originalAmount?.magnitude
+                    existing.interestRate = item.interestRate?.magnitude
+                    existing.monthlyPayment = item.monthlyPayment?.magnitude
+                    existing.startDate = item.startDate
+                    existing.maturityDate = item.maturityDate
+                    existing.balanceDate = item.balanceDate
+                    existing.currencyCode = normalizedCurrencyCode(item.currencyCode)
+                    existing.note = item.note.trimmingCharacters(in: .whitespacesAndNewlines)
+                    existing.isIncludedInNetWorth = item.isIncludedInNetWorth
+                    existing.sortOrder = item.sortOrder
+                    existing.isArchived = item.isArchived
+                    existing.createdAt = item.createdAt
+                    existing.updatedAt = item.updatedAt
+                } else {
+                    context.insert(
+                        Liability(
+                            id: item.id,
+                            name: item.name,
+                            type: liabilityType,
+                            currentBalance: item.currentBalance,
+                            originalAmount: item.originalAmount,
+                            interestRate: item.interestRate,
+                            monthlyPayment: item.monthlyPayment,
+                            startDate: item.startDate,
+                            maturityDate: item.maturityDate,
+                            balanceDate: item.balanceDate,
+                            currencyCode: normalizedCurrencyCode(item.currencyCode),
+                            note: item.note,
+                            isIncludedInNetWorth: item.isIncludedInNetWorth,
+                            sortOrder: item.sortOrder,
+                            isArchived: item.isArchived,
+                            createdAt: item.createdAt,
+                            updatedAt: item.updatedAt
+                        )
+                    )
+                }
             }
 
             for item in payload.goals ?? [] {
@@ -880,6 +1119,8 @@ enum BackupService {
             let snapshotIDs = Set(payload.snapshots.map(\.id))
             let recurringTransactionIDs = Set((payload.recurringTransactions ?? []).map(\.id))
             let goalIDs = Set((payload.goals ?? []).map(\.id))
+            let assetIDs = Set((payload.assets ?? []).map(\.id))
+            let liabilityIDs = Set((payload.liabilities ?? []).map(\.id))
             let categoryIDs = Set(payload.categories.map(\.id))
             let accountIDs = Set(payload.accounts.map(\.id))
 
@@ -893,6 +1134,12 @@ enum BackupService {
                 context.delete(item)
             }
             for item in oldGoals where !goalIDs.contains(item.id) {
+                context.delete(item)
+            }
+            for item in oldAssets where !assetIDs.contains(item.id) {
+                context.delete(item)
+            }
+            for item in oldLiabilities where !liabilityIDs.contains(item.id) {
                 context.delete(item)
             }
             for item in oldCategories where !categoryIDs.contains(item.id) {

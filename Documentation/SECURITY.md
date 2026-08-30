@@ -1,4 +1,4 @@
-# Varnost — My Finance V1.5.3
+# Varnost — My Finance V2 development
 
 ## 1. Model zaščite
 
@@ -25,7 +25,7 @@ LocalAuthentication lahko glede na napravo uporabi Face ID, Touch ID ali geslo n
 
 Nastavitev `amountsHidden` prikrije zneske na:
 
-- dashboardu in seznamu računov,
+- dashboardu, wealth pregledu in seznamu računov,
 - vrsticah transakcij,
 - recurring pravilih,
 - karticah in detailu finančnih ciljev,
@@ -48,19 +48,20 @@ Uporabljeni parametri:
 
 Geslo ni shranjeno. Pozabljenega gesla aplikacija ne more obnoviti.
 
-## 5. Payload version 4
+## 5. Payload version 5
 
-V4 vsebuje:
+V5 vsebuje:
 
 - račune, kategorije, transakcije in snapshots,
 - recurring pravila,
 - finančne cilje,
+- ročno premoženje (`Asset`) in obveznosti (`Liability`),
 - osnovno valuto,
 - opcijski veljaven aktivni privzeti račun.
 
 Face ID, appearance in skrivanje zneskov ostanejo napravi specifične nastavitve in niso del backupa.
 
-Restore podpira payload verzije 1–4. Pri starih backupih se osnovna valuta varno inferira iz računov/ciljev, privzeti račun pa se ponastavi na samodejno izbiro.
+Restore podpira payload verzije 1–5. Pri starih backupih se osnovna valuta varno inferira iz razpoložljivih podatkov, privzeti račun pa se ponastavi na samodejno izbiro. Ker je restore replace operacija, V1–V4 backup obnovi stanje brez V2 wealth postavk.
 
 ## 6. Validacija
 
@@ -75,6 +76,7 @@ Preveri se:
 - veljavnost enum vrednosti,
 - pozitivni zneski,
 - povezave računov, kategorij, transferjev, recurring pravil in ciljev,
+- veljavnost assets/liabilities, njihovih enumov, zneskov, datumov in valute,
 - ujemanje vrste kategorije s transakcijo,
 - enotna osnovna valuta,
 - veljavnost privzetega računa,
@@ -103,7 +105,7 @@ Autosave je med restore-om začasno izključen. Napaka sproži rollback na zadnj
 
 ## 8. Omejitve
 
-V1.5.3 ne zagotavlja:
+Trenutni V2 development build ne zagotavlja:
 
 - dodatnega field-level šifriranja SwiftData store-a,
 - zaščite pred kompromitiranim/jailbroken OS-om,

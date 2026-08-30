@@ -1,4 +1,4 @@
-# Zagon projekta — My Finance V2 foundation
+# Zagon projekta — My Finance V2 development
 
 ## Zahteve
 
@@ -14,7 +14,7 @@ Projekt nima third-party Swift Package odvisnosti.
 - deployment target: `iOS 17.0`
 - bundle identifier: `com.anzo.MyFinance`
 - stabilna osnova: `V1.5.4`
-- V2 foundation: razvojni milestone; marketing verzijo za končni V2 release določimo pozneje
+- trenutni milestone: V2 wealth management; marketing verzijo za končni V2 release določimo pozneje
 - app icon: `AppIcon`
 
 ## Zagon
@@ -35,21 +35,22 @@ Product → Build
 Product → Test (Cmd-U)
 ```
 
-Po vključitvi V2 foundation pričakuj 55 unit testov: 46 obstoječih + 9 novih.
+Po vključitvi V2 wealth management milestone-a pričakuj 60 unit testov: 55 iz prejšnjega stabilnega koraka + 5 novih wealth backup/restore testov.
 
 ## Backup smoke test
 
-1. Ustvari račun, recurring pravilo in cilj.
+1. Ustvari račun, recurring pravilo, cilj, asset in liability.
 2. Nastavi valuto in privzeti račun.
-3. Izvozi `.myfinancebackup` z najmanj 12-znakovnim geslom.
-4. Spremeni podatke.
+3. Izvozi V5 `.myfinancebackup` z najmanj 12-znakovnim geslom.
+4. Spremeni ali izbriši podatke.
 5. Obnovi backup.
-6. Preveri podatke, valuto in privzeti račun.
+6. Preveri račune, recurring, cilje, asset, liability, valuto in privzeti račun.
 7. Preveri, da Face ID/appearance/privacy nastavitve niso bile prepisane.
+8. Dodatno preveri restore starega V4 backupa.
 
 ## Device family
 
-Projekt je trenutno nastavljen za iPhone in iPad, vendar ima samo portrait orientation in UX ni dokumentirano preverjen na iPadu. Za V1.5.4/V2 foundation nastavi **Devices = iPhone**, razen če izvedeš ločen iPad QA in dodaš ustrezne orientation nastavitve.
+Projekt je trenutno nastavljen za iPhone in iPad, vendar ima samo portrait orientation in UX ni dokumentirano preverjen na iPadu. Za trenutni V2 development build nastavi **Devices = iPhone**, razen če izvedeš ločen iPad QA in dodaš ustrezne orientation nastavitve.
 
 ## Pred distribucijo
 

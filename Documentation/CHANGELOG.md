@@ -1,5 +1,14 @@
 # Changelog
 
+## V2 wealth management — Unreleased
+
+- dodan `WealthView` z bruto sredstvi, obveznostmi in neto premoženjem,
+- dodana CRUD vmesnika za `Asset` in `Liability`,
+- dodano arhiviranje, ponovna aktivacija in brisanje wealth postavk,
+- Dashboard net worth zdaj uporablja `WealthCalculator`,
+- dodan Backup payload V5 z assets/liabilities in restore podporo za verzije 1–5,
+- dodanih 5 novih wealth backup/restore testov; skupaj 60 unit testov.
+
 ## V2 foundation — Unreleased
 
 - dodana eksplicitna SwiftData schema verzija in migracijski plan,

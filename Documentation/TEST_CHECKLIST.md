@@ -1,4 +1,4 @@
-# V1.5.3 test checklist
+# V2 wealth management test checklist
 
 ## 1. Build gate
 
@@ -42,7 +42,7 @@
 - [ ] 25/50/75/100 % milestones so pravilni.
 - [ ] Rok in potreben mesečni prispevek sta pravilna.
 - [ ] Povezanega računa ni mogoče trajno izbrisati.
-- [ ] Sprememba valute posodobi tudi cilj.
+- [ ] Sprememba valute posodobi račune, cilje, premoženje in obveznosti brez številčne pretvorbe.
 
 ## 6. Lokalni vpogledi
 
@@ -84,17 +84,20 @@
 - [ ] Pojavi se samo en biometric prompt.
 - [ ] App switcher ne prikazuje finančnih podatkov.
 
-## 10. Backup V4
+## 10. Premoženje in Backup V5
 
+- [ ] Dodaj asset in preveri, da se Dashboard net worth poveča.
+- [ ] Dodaj liability in preveri, da se Dashboard net worth zmanjša.
+- [ ] Izklop `Vključi v neto premoženje` odstrani vpliv, postavke pa ne izbriše.
+- [ ] Arhiviranje in ponovna aktivacija delujeta za asset in liability.
+- [ ] Urejanje current value/current balance takoj osveži wealth summary.
 - [ ] Izvoz z geslom pod 12 znaki ni dovoljen.
-- [ ] Izvoz veljavnih podatkov uspe.
+- [ ] V5 izvoz vključuje assets in liabilities.
 - [ ] Restore z napačnim geslom ne spremeni podatkov.
 - [ ] Restore poškodovane datoteke ne spremeni podatkov.
-- [ ] V4 obnovi recurring pravila in cilje.
-- [ ] V4 obnovi osnovno valuto.
-- [ ] V4 obnovi veljaven privzeti račun.
+- [ ] V5 obnovi recurring pravila, cilje, assete, liabilities, osnovno valuto in privzeti račun.
 - [ ] Face ID, appearance in hidden-amount nastavitev po restore-u ostanejo lokalne.
-- [ ] Stari V1/V2/V3 backup se še vedno obnovi.
+- [ ] Stari V1/V2/V3/V4 backup se še vedno obnovi.
 - [ ] Neveljavni podatki so zavrnjeni že pri pripravi izvoza.
 
 ## 11. UI matrika
@@ -107,11 +110,11 @@
 - [ ] prazni, dolgi in zelo veliki zneski.
 - [ ] najmanj 100+ transakcij za osnovni performance smoke test.
 
-## 12. Release
+## 12. Milestone gate
 
-- [ ] Marketing Version `1.5.3`.
-- [ ] Build številka povečana.
+- [ ] Vseh 60 unit testov je uspešnih.
 - [ ] Targeted Device Family je iPhone, razen če je iPad posebej testiran.
-- [ ] Commit vključuje `project.pbxproj`, ker sta dodana service in test file.
-- [ ] PR `develop → main`, merge, nato `main → develop` sync.
-- [ ] Ustvari tag `v1.5.3` po uspešnem release gate-u.
+- [ ] Commit vključuje `project.pbxproj`, nove Wealth view datoteke in `WealthBackupTests.swift`.
+- [ ] V5 backup + restore sta preverjena na fizičnem telefonu.
+- [ ] V1–V4 restore kompatibilnost je smoke-testana.
+- [ ] Merge v `develop` šele po uspešnem QA; marketing verzijo 2.0 določi šele V2 release gate.

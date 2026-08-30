@@ -25,8 +25,7 @@ Ta sprememba uvaja najmanjši varen podatkovni temelj za V2. Ne dodaja še upora
 - `Asset` ni namenjen delnicam, ETF-jem, kriptovalutam ali drugim investicijskim pozicijam.
 - Holdings in transakcije pozicij pridejo v naslednjem podatkovnem milestone-u.
 - Aplikacija še vedno predpostavlja eno osnovno valuto in ne izvaja FX pretvorb.
-- Asset/liability UI še ni priključen.
-- Backup payload še ni razširjen, zato teh modelov ne smemo izpostaviti uporabniku, dokler ni dodan backup V5.
+- Asset/liability UI in Backup V5 sta dodana v naslednjem milestone-u `V2_WEALTH_MANAGEMENT.md`.
 - Zgodovinska analiza ročno vrednotenega premoženja potrebuje valuation history model v kasnejšem koraku.
 
 ## Obvezen preizkus migracije
@@ -41,11 +40,6 @@ Pred merge-em:
 6. Aplikacijo popolnoma zapri in ponovno odpri.
 7. Šele nato merge-aj v `develop`.
 
-## Naslednji korak
+## Nadaljevanje
 
-Naslednji sklop mora skupaj dodati:
-
-1. asset/liability CRUD zaslone,
-2. validacijo vnosov,
-3. backup payload V5 in restore,
-4. priklop novega wealth summaryja na dogovorjene V2 zaslone.
+Foundation je potrjen. Naslednji izvedeni korak je dokumentiran v `V2_WEALTH_MANAGEMENT.md`: Backup V5, asset/liability CRUD in priklop `WealthCalculator` na Dashboard.

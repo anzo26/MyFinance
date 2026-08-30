@@ -2,7 +2,7 @@
 
 Local-first iOS aplikacija za osebne finance, denarni tok, ponavljajoče transakcije, finančne cilje in razvoj premoženja.
 
-**Status:** V2 foundation — development on top of V1.5.4
+**Status:** V2 wealth management — development on top of V1.5.4
 **Platforma:** iPhone, iOS 17+
 **UI:** SwiftUI
 **Persistenca:** SwiftData
@@ -23,6 +23,7 @@ Local-first iOS aplikacija za osebne finance, denarni tok, ponavljajoče transak
 - lokalno izračunane finančne vpoglede brez AI-ja in brez strežnika,
 - Face ID / Touch ID / geslo naprave,
 - skrivanje finančnih zneskov,
+- ročno premoženje in obveznosti z vključitvijo v neto premoženje,
 - šifriran, verzioniran backup in restore.
 
 Vsi finančni podatki ostanejo v lokalnem SwiftData store-u. Aplikacija nima uporabniških računov, strežnika, bančnega synca ali iCloud sinhronizacije.
@@ -117,7 +118,7 @@ Product → Build
 Product → Test (Cmd-U)
 ```
 
-V2 foundation vsebuje **55 unit testov**: 46 obstoječih testov iz stabilne osnove ter 9 novih testov za V2 shemo, migracijo, `Asset`, `Liability` in izračun premoženja. Pokriti ostajajo tudi finančni izračuni, prenosi, datumske meje, recurring schedule, cilji, lokalni vpogledi, data-integrity povezave ter backup/restore.
+Trenutni V2 milestone vsebuje **60 unit testov**: 55 iz potrjenega V2 foundation koraka ter 5 novih testov za Backup V5 in restore wealth podatkov. Pokriti ostajajo tudi finančni izračuni, prenosi, migracija, recurring schedule, cilji, lokalni vpogledi, data-integrity povezave ter backup/restore.
 
 Ročni regresijski scenariji: [`Documentation/TEST_CHECKLIST.md`](Documentation/TEST_CHECKLIST.md).
 
@@ -131,9 +132,9 @@ Backup uporablja:
 - 256-bitni ključ,
 - AES-256-GCM,
 - format `.myfinancebackup`,
-- payload version 4 z združljivostjo za stare payload verzije 1–3.
+- payload version 5 z združljivostjo za stare payload verzije 1–4.
 
-V4 backup vsebuje finančne modele, osnovno valuto in veljaven privzeti račun za hiter vnos. Face ID, videz in nastavitev skritih zneskov ostanejo nastavitve posamezne naprave. Payload se validira že pred izvozom in ponovno pred restore-om.
+V5 backup vsebuje finančne modele, vključno z `Asset` in `Liability`, osnovno valuto in veljaven privzeti račun za hiter vnos. Face ID, videz in nastavitev skritih zneskov ostanejo nastavitve posamezne naprave. Payload se validira že pred izvozom in ponovno pred restore-om.
 
 Podrobnosti: [`Documentation/SECURITY.md`](Documentation/SECURITY.md).
 
@@ -145,10 +146,9 @@ Podrobnosti: [`Documentation/SECURITY.md`](Documentation/SECURITY.md).
 - brez iCloud synca,
 - brez menjalnih tečajev in večvalutnega net worth izračuna,
 - investicijski račun je še navaden račun; holdings in donosnost niso modelirani,
-- `Asset` in `Liability` sta v V2 foundation že modelirana, vendar še nimata uporabniškega CRUD vmesnika in še nista vključena v backup V5,
 - brez widgetov in Apple Watch podpore.
 
-Naslednji V2 sklop je backup V5 + asset/liability CRUD + priklop novega wealth summaryja. Holdings in transakcije investicijskih pozicij sledijo za tem.
+Naslednji V2 sklop so holdings in transakcije investicijskih pozicij, osnovni P&L ter vključitev teh podatkov v wealth summary in naslednjo verzijo backupa.
 
 ## Projektna struktura
 
@@ -170,7 +170,7 @@ MyFinance/
 
 ## Verzija
 
-Stabilna osnova za ta razvojni korak je **V1.5.4**. V2 foundation je razvojni milestone in sam po sebi še ni uporabniški V2 release, zato marketing verzije ni treba dvigniti na 2.0, dokler niso zaključeni backup V5, CRUD zasloni in release QA.
+Stabilna osnova za ta razvojni korak je **V1.5.4**. V2 foundation in wealth management sta razvojna milestone-a; marketing verzije še ni treba dvigniti na 2.0, dokler niso zaključeni holdings, investicijska analiza in V2 release QA.
 
 Ostane:
 

@@ -1,15 +1,15 @@
-# Implementation status — V1.5.3
+# Implementation status — V2 wealth management
 
 ## Trenutno stanje
 
-Projekt ima zaključeno V1.5 funkcionalnost:
+Projekt temelji na stabilni V1.5.4 osnovi in ima zaključena prva dva V2 razvojna milestone-a:
 
-- stabilno finančno jedro,
-- ponavljajoče transakcije,
-- finančne cilje in milestones,
-- lokalne vpoglede,
-- šifriran backup,
-- data-integrity in privacy polish.
+- eksplicitni `VersionedSchema` in migracijski plan V1 → V2,
+- modela `Asset` in `Liability`,
+- `WealthCalculator`,
+- Backup V5 z restore podporo za payload verzije 1–5,
+- asset/liability CRUD vmesnik z arhiviranjem in brisanjem,
+- Dashboard net worth vključuje ročno premoženje in obveznosti.
 
 ## Tehnični podatki
 
@@ -18,10 +18,11 @@ Projekt ima zaključeno V1.5 funkcionalnost:
 - brez third-party paketov,
 - shared scheme `MyFinance`,
 - test target `MyFinanceTests`,
-- 46 unit test metod po V1.5.3,
-- payload backup version 4 z restore podporo za verzije 1–3.
+- 60 unit test metod,
+- payload backup version 5,
+- SwiftData current schema `MyFinanceSchemaV2`.
 
-## Zaključni release gate
+## Release gate za ta milestone
 
 Na macOS/Xcode okolju:
 
@@ -31,19 +32,16 @@ Product → Build
 Product → Test
 ```
 
-Nato izvedi celoten `TEST_CHECKLIST.md` na simulatorju in vsaj enem fizičnem iPhonu v light/dark načinu.
-
-## Projektne nastavitve pred tagom
-
-- Marketing Version: `1.5.3`
-- Build: povečaj iz `1` na naslednjo zaporedno številko
-- Bundle identifier aplikacije: `com.anzo.MyFinance`
-- Targeted Device Family: priporočeno samo iPhone, dokler iPad ni posebej preverjen
+Nato preveri `V2_WEALTH_MANAGEMENT.md` QA scenarije in celoten `TEST_CHECKLIST.md` na simulatorju ter fizičnem iPhonu.
 
 ## Znane omejitve
 
 - ni backenda, bank synca ali iCloud synca,
 - ni večvalutnega izračuna in menjalnih tečajev,
-- ni holdings/liabilities modela,
-- SwiftData schema še nima eksplicitnega migration plana,
-- obseg podatkov se trenutno analizira in filtrira v pomnilniku.
+- investicijske pozicije/holdings še niso modelirane,
+- ročno premoženje nima zgodovine cenitev,
+- obseg podatkov se trenutno analizira in filtrira predvsem v pomnilniku.
+
+## Naslednji korak
+
+Holding model, pozicijske transakcije, osnovni P&L in Backup V6.

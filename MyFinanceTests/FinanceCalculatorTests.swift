@@ -415,16 +415,7 @@ final class FinanceCalculatorTests: XCTestCase {
 @MainActor
 final class BackupServiceTests: XCTestCase {
     func testInvalidBackupIsRejectedBeforeCurrentDataChanges() throws {
-        let schema = Schema([
-            Account.self,
-            Category.self,
-            FinanceTransaction.self,
-            BalanceSnapshot.self,
-            RecurringTransaction.self,
-            FinancialGoal.self
-        ])
-        let configuration = ModelConfiguration(schema: schema, isStoredInMemoryOnly: true)
-        let container = try ModelContainer(for: schema, configurations: [configuration])
+        let container = try PersistenceController.makeContainer(inMemory: true)
         let context = container.mainContext
 
         let existing = Account(name: "Obstoječi TRR", type: .checking, openingBalance: 500)
@@ -461,16 +452,7 @@ final class BackupServiceTests: XCTestCase {
     }
 
     func testValidBackupRestoreReplacesExistingData() throws {
-        let schema = Schema([
-            Account.self,
-            Category.self,
-            FinanceTransaction.self,
-            BalanceSnapshot.self,
-            RecurringTransaction.self,
-            FinancialGoal.self
-        ])
-        let configuration = ModelConfiguration(schema: schema, isStoredInMemoryOnly: true)
-        let container = try ModelContainer(for: schema, configurations: [configuration])
+        let container = try PersistenceController.makeContainer(inMemory: true)
         let context = container.mainContext
 
         context.insert(Account(name: "Star račun", type: .checking, openingBalance: 100))

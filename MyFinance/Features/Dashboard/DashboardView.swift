@@ -10,17 +10,33 @@ struct DashboardView: View {
 
     @AppStorage(AppStorageKeys.baseCurrency) private var baseCurrency = "EUR"
     @AppStorage(AppStorageKeys.amountsHidden) private var amountsHidden = false
+
     @Query(sort: [SortDescriptor(\Account.sortOrder), SortDescriptor(\Account.createdAt)])
     private var accounts: [Account]
     @Query(sort: \FinanceTransaction.date, order: .reverse)
     private var transactions: [FinanceTransaction]
+    @Query private var assets: [Asset]
+    @Query private var liabilities: [Liability]
 
     private var activeAccounts: [Account] {
         accounts.filter { !$0.isArchived }
     }
 
+    private var hasFinancialData: Bool {
+        !accounts.isEmpty || !assets.isEmpty || !liabilities.isEmpty
+    }
+
+    private var wealthSummary: WealthSummary {
+        WealthCalculator.summary(
+            accounts: accounts,
+            transactions: transactions,
+            assets: assets,
+            liabilities: liabilities
+        )
+    }
+
     private var currentNetWorth: Decimal {
-        FinanceCalculator.netWorth(accounts: accounts, transactions: transactions)
+        wealthSummary.netWorth
     }
 
     private var monthValues: (income: Decimal, expenses: Decimal) {
@@ -33,14 +49,20 @@ struct DashboardView: View {
         )
     }
 
-    private var monthChange: Decimal {
+    /// Manual assets/liabilities do not have historical valuation snapshots yet.
+    /// Therefore the monthly change remains account-based and is labelled as such.
+    private var monthAccountChange: Decimal {
         let start = Calendar.current.startOfMonth(for: .now)
-        let previous = FinanceCalculator.netWorth(
+        let currentAccountNetWorth = FinanceCalculator.netWorth(
+            accounts: accounts,
+            transactions: transactions
+        )
+        let previousAccountNetWorth = FinanceCalculator.netWorth(
             accounts: accounts,
             transactions: transactions,
             upTo: start.addingTimeInterval(-1)
         )
-        return currentNetWorth - previous
+        return currentAccountNetWorth - previousAccountNetWorth
     }
 
     private func protectedAmount(_ value: String) -> String {
@@ -59,7 +81,7 @@ struct DashboardView: View {
         NavigationStack {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 20) {
-                    if accounts.isEmpty {
+                    if !hasFinancialData {
                         EmptyStateView(
                             systemImage: "wallet.bifold",
                             title: "Začni z računom",
@@ -74,15 +96,21 @@ struct DashboardView: View {
                         }
                         .buttonStyle(.borderedProminent)
                     } else {
-                        SummaryCard(
-                            title: "Neto premoženje",
-                            value: protectedAmount(MoneyFormatter.string(currentNetWorth, currencyCode: baseCurrency)),
-                            subtitle: amountsHidden
-                                ? "Ta mesec: ******"
-                                : "Ta mesec: \(MoneyFormatter.signedString(monthChange, currencyCode: baseCurrency))",
-                            systemImage: "chart.line.uptrend.xyaxis",
-                            accent: .teal
-                        )
+                        NavigationLink {
+                            WealthView()
+                        } label: {
+                            SummaryCard(
+                                title: "Neto premoženje",
+                                value: protectedAmount(MoneyFormatter.string(currentNetWorth, currencyCode: baseCurrency)),
+                                subtitle: amountsHidden
+                                    ? "Računi ta mesec: ******"
+                                    : "Računi ta mesec: \(MoneyFormatter.signedString(monthAccountChange, currencyCode: baseCurrency))",
+                                systemImage: "chart.line.uptrend.xyaxis",
+                                accent: .teal
+                            )
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityHint("Odpre pregled premoženja in obveznosti")
 
                         HStack(spacing: 12) {
                             SummaryCard(
@@ -114,23 +142,36 @@ struct DashboardView: View {
                                 .font(.subheadline.weight(.semibold))
                         }
 
-                        VStack(spacing: 0) {
-                            ForEach(Array(activeAccounts.prefix(4).enumerated()), id: \.element.id) { index, account in
-                                NavigationLink {
-                                    AccountDetailView(account: account)
-                                } label: {
-                                    AccountRow(account: account, transactions: transactions)
-                                        .padding(.horizontal)
-                                        .padding(.vertical, 8)
-                                }
-                                .buttonStyle(.plain)
+                        if activeAccounts.isEmpty {
+                            VStack(alignment: .leading, spacing: 10) {
+                                Label("Ni aktivnih računov", systemImage: "wallet.bifold")
+                                    .font(.subheadline.weight(.semibold))
+                                Text("Premoženje lahko vodiš tudi brez aktivnega računa, za transakcije pa dodaj ali ponovno aktiviraj račun.")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding()
+                            .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                        } else {
+                            VStack(spacing: 0) {
+                                ForEach(Array(activeAccounts.prefix(4).enumerated()), id: \.element.id) { index, account in
+                                    NavigationLink {
+                                        AccountDetailView(account: account)
+                                    } label: {
+                                        AccountRow(account: account, transactions: transactions)
+                                            .padding(.horizontal)
+                                            .padding(.vertical, 8)
+                                    }
+                                    .buttonStyle(.plain)
 
-                                if index < min(activeAccounts.count, 4) - 1 {
-                                    Divider().padding(.leading, 62)
+                                    if index < min(activeAccounts.count, 4) - 1 {
+                                        Divider().padding(.leading, 62)
+                                    }
                                 }
                             }
+                            .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
                         }
-                        .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
 
                         sectionHeader("Zadnje transakcije") {
                             if !transactions.isEmpty {
@@ -145,7 +186,9 @@ struct DashboardView: View {
                             EmptyStateView(
                                 systemImage: "arrow.left.arrow.right",
                                 title: "Še ni transakcij",
-                                message: "Uporabi osrednji gumb + za hiter vnos."
+                                message: activeAccounts.isEmpty
+                                    ? "Dodaj aktivni račun, nato uporabi osrednji gumb + za hiter vnos."
+                                    : "Uporabi osrednji gumb + za hiter vnos."
                             )
                         } else {
                             VStack(spacing: 0) {
