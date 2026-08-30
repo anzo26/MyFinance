@@ -16,6 +16,7 @@ struct MainTabView: View {
     @State private var selectedTab: AppTab = .dashboard
     @State private var previousTab: AppTab = .dashboard
     @State private var showTransactionComposer = false
+    @State private var transactionFilterRequest: TransactionFilterRequest?
     private var pendingRecurringCount: Int {
         RecurringTransactionService.dueRules(recurringTransactions).count
     }
@@ -31,7 +32,7 @@ struct MainTabView: View {
                 }
                 .tag(AppTab.dashboard)
 
-                TransactionsView()
+                TransactionsView(filterRequest: $transactionFilterRequest)
                     .badge(pendingRecurringCount)
                     .tabItem {
                         Label(
@@ -49,7 +50,10 @@ struct MainTabView: View {
                     }
                     .tag(AppTab.add)
 
-                ProgressView()
+                ProgressView { request in
+                    transactionFilterRequest = request
+                    selectedTab = .transactions
+                }
                     .tabItem {
                         Label(
                             "Napredek",

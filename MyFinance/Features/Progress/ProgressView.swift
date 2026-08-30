@@ -2,6 +2,8 @@ import SwiftData
 import SwiftUI
 
 struct ProgressView: View {
+    let onShowTransactions: (TransactionFilterRequest) -> Void
+
     @AppStorage(AppStorageKeys.baseCurrency) private var baseCurrency = "EUR"
 
     @Query private var accounts: [Account]
@@ -13,6 +15,10 @@ struct ProgressView: View {
     @State private var section: ProgressSection = .overview
 
     private let calendar = Calendar.current
+
+    init(onShowTransactions: @escaping (TransactionFilterRequest) -> Void = { _ in }) {
+        self.onShowTransactions = onShowTransactions
+    }
 
     var body: some View {
         let analytics = ProgressAnalytics(
@@ -72,7 +78,17 @@ struct ProgressView: View {
                             ProgressCategoriesCard(
                                 analytics: analytics,
                                 currencyCode: baseCurrency
-                            )
+                            ) { item in
+                                guard let categoryID = item.categoryID else { return }
+                                onShowTransactions(
+                                    TransactionFilterRequest(
+                                        categoryID: categoryID,
+                                        startDate: analytics.periodRange.start,
+                                        endDate: analytics.periodRange.end,
+                                        periodTitle: analytics.periodTitle
+                                    )
+                                )
+                            }
                         }
                     }
                 }

@@ -1,21 +1,40 @@
 import SwiftData
 import SwiftUI
 
+struct TransactionFilterRequest: Equatable {
+  let categoryID: UUID
+  let startDate: Date
+  let endDate: Date
+  let periodTitle: String
+}
+
 struct TransactionsView: View {
   @Environment(\.modelContext) private var modelContext
   @Query(sort: \FinanceTransaction.date, order: .reverse) private var transactions:
     [FinanceTransaction]
   @Query(sort: \Account.sortOrder) private var accounts: [Account]
+  @Query(sort: [SortDescriptor(\Category.typeRawValue), SortDescriptor(\Category.sortOrder)])
+  private var categories: [Category]
   @Query(sort: \RecurringTransaction.nextDueDate) private var recurringTransactions:
     [RecurringTransaction]
+
+  @Binding private var filterRequest: TransactionFilterRequest?
 
   @State private var searchText = ""
   @State private var typeFilter: TransactionType?
   @State private var accountFilterID: UUID?
+  @State private var categoryFilterID: UUID?
+  @State private var periodFilterStart: Date?
+  @State private var periodFilterEnd: Date?
+  @State private var periodFilterTitle: String?
   @State private var editingTransaction: FinanceTransaction?
   @State private var groupingMode: TransactionGroupingMode = .day
-  @State private var showAccountFilter = false
+  @State private var showFilters = false
   @State private var persistenceErrorMessage: String?
+
+  init(filterRequest: Binding<TransactionFilterRequest?> = .constant(nil)) {
+    _filterRequest = filterRequest
+  }
 
   private var filteredTransactions: [FinanceTransaction] {
     transactions.filter { transaction in
@@ -25,6 +44,18 @@ struct TransactionsView: View {
         transaction.account?.id != accountFilterID,
         transaction.transferAccount?.id != accountFilterID
       {
+        return false
+      }
+
+      if let categoryFilterID, transaction.category?.id != categoryFilterID {
+        return false
+      }
+
+      if let periodFilterStart, transaction.date < periodFilterStart {
+        return false
+      }
+
+      if let periodFilterEnd, transaction.date > periodFilterEnd {
         return false
       }
 
@@ -63,9 +94,33 @@ struct TransactionsView: View {
     }
   }
 
+  private var filterCategories: [Category] {
+    categories.sorted { lhs, rhs in
+      if lhs.isArchived != rhs.isArchived {
+        return !lhs.isArchived
+      }
+      if lhs.typeRawValue != rhs.typeRawValue {
+        return lhs.typeRawValue < rhs.typeRawValue
+      }
+      if lhs.sortOrder != rhs.sortOrder {
+        return lhs.sortOrder < rhs.sortOrder
+      }
+      return lhs.name.localizedCaseInsensitiveCompare(rhs.name) == .orderedAscending
+    }
+  }
+
   private var selectedAccountFilter: Account? {
     guard let accountFilterID else { return nil }
     return accounts.first { $0.id == accountFilterID }
+  }
+
+  private var selectedCategoryFilter: Category? {
+    guard let categoryFilterID else { return nil }
+    return categories.first { $0.id == categoryFilterID }
+  }
+
+  private var hasDetailFilters: Bool {
+    accountFilterID != nil || categoryFilterID != nil || periodFilterStart != nil || periodFilterEnd != nil
   }
 
   private var pendingRecurringCount: Int {
@@ -86,16 +141,23 @@ struct TransactionsView: View {
           ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
               FilterChip(title: "Vse", selected: typeFilter == nil) {
+                detachExternalFilter()
                 typeFilter = nil
               }
               ForEach(TransactionType.allCases) { type in
                 FilterChip(title: type.title, selected: typeFilter == type) {
+                  detachExternalFilter()
                   typeFilter = type
                 }
               }
             }
           }
-          .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
+          .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: hasDetailFilters ? 4 : 8, trailing: 16))
+
+          if hasDetailFilters {
+            activeFiltersRow
+              .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 8, trailing: 16))
+          }
         }
 
         if filteredTransactions.isEmpty {
@@ -134,9 +196,9 @@ struct TransactionsView: View {
       }
       .navigationTitle("Transakcije")
       .searchable(
-          text: $searchText,
-          placement: .navigationBarDrawer(displayMode: .always),
-          prompt: "Išči transakcije"
+        text: $searchText,
+        placement: .navigationBarDrawer(displayMode: .always),
+        prompt: "Išči transakcije"
       )
       .toolbar {
         ToolbarItem(placement: .topBarTrailing) {
@@ -155,18 +217,18 @@ struct TransactionsView: View {
 
         ToolbarItem(placement: .topBarTrailing) {
           Button {
-            showAccountFilter.toggle()
+            showFilters.toggle()
           } label: {
             Image(
-              systemName: accountFilterID == nil
-                ? "line.3.horizontal.decrease.circle"
-                : "line.3.horizontal.decrease.circle.fill"
+              systemName: hasDetailFilters
+                ? "line.3.horizontal.decrease.circle.fill"
+                : "line.3.horizontal.decrease.circle"
             )
-            .foregroundStyle(selectedAccountFilter?.displayColor ?? Color.accentColor)
+            .foregroundStyle(filterAccentColor)
           }
-          .accessibilityLabel("Filter računov")
-          .popover(isPresented: $showAccountFilter, arrowEdge: .top) {
-            accountFilterPopover
+          .accessibilityLabel("Filtri transakcij")
+          .popover(isPresented: $showFilters, arrowEdge: .top) {
+            filtersPopover
               .presentationCompactAdaptation(.popover)
           }
         }
@@ -184,6 +246,12 @@ struct TransactionsView: View {
         Button("V redu", role: .cancel) { persistenceErrorMessage = nil }
       } message: {
         Text(persistenceErrorMessage ?? "")
+      }
+      .task {
+        applyFilterRequest(filterRequest)
+      }
+      .onChange(of: filterRequest) { _, request in
+        applyFilterRequest(request)
       }
     }
   }
@@ -207,12 +275,69 @@ struct TransactionsView: View {
     .frame(width: 34, height: 34)
   }
 
-  private var accountFilterPopover: some View {
+  private var activeFiltersRow: some View {
+    ScrollView(.horizontal, showsIndicators: false) {
+      HStack(spacing: 8) {
+        if let account = selectedAccountFilter {
+          ActiveFilterChip(
+            title: account.name,
+            systemImage: "creditcard",
+            tint: account.displayColor
+          ) {
+            detachExternalFilter()
+            accountFilterID = nil
+          }
+        }
+
+        if let category = selectedCategoryFilter {
+          ActiveFilterChip(
+            title: category.name,
+            systemImage: category.icon,
+            tint: category.displayColor
+          ) {
+            detachExternalFilter()
+            categoryFilterID = nil
+          }
+        }
+
+        if let periodFilterTitle {
+          ActiveFilterChip(
+            title: periodFilterTitle,
+            systemImage: "calendar",
+            tint: .secondary
+          ) {
+            detachExternalFilter()
+            clearPeriodFilter()
+          }
+        }
+      }
+    }
+  }
+
+  private var filterAccentColor: Color {
+    if let selectedCategoryFilter {
+      return selectedCategoryFilter.displayColor
+    }
+    if let selectedAccountFilter {
+      return selectedAccountFilter.displayColor
+    }
+    return Color.accentColor
+  }
+
+  private var filtersPopover: some View {
     VStack(spacing: 0) {
       HStack {
-        Text("Filter računov")
+        Text("Filtri")
           .font(.headline)
         Spacer()
+
+        if hasDetailFilters {
+          Button("Ponastavi") {
+            clearDetailFilters()
+            showFilters = false
+          }
+          .font(.subheadline.weight(.medium))
+        }
       }
       .padding(.horizontal, 16)
       .padding(.top, 14)
@@ -221,97 +346,167 @@ struct TransactionsView: View {
       Divider()
 
       ScrollView {
-        LazyVStack(spacing: 4) {
-          Button {
+        VStack(alignment: .leading, spacing: 18) {
+          filterSectionTitle("Račun")
+          filterChoice(
+            title: "Vsi računi",
+            subtitle: nil,
+            systemImage: "tray.full",
+            color: .gray,
+            selected: accountFilterID == nil
+          ) {
+            detachExternalFilter()
             accountFilterID = nil
-            showAccountFilter = false
-          } label: {
-            HStack(spacing: 12) {
-              CategoryIconBadge(
-                systemImage: "tray.full",
-                color: .gray,
-                size: 38,
-                cornerRadius: 11
-              )
-
-              Text("Vsi računi")
-                .font(.subheadline.weight(.medium))
-                .foregroundStyle(.primary)
-
-              Spacer(minLength: 12)
-
-              if accountFilterID == nil {
-                Image(systemName: "checkmark.circle.fill")
-                  .font(.title3)
-                  .foregroundStyle(.gray)
-              }
-            }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 8)
-            .background(
-              Color.gray.opacity(accountFilterID == nil ? 0.10 : 0.001),
-              in: RoundedRectangle(cornerRadius: 12, style: .continuous)
-            )
           }
-          .buttonStyle(.plain)
 
           ForEach(filterAccounts) { account in
-            Button {
+            filterChoice(
+              title: account.name,
+              subtitle: account.isArchived ? "\(account.type.title) · Arhiviran" : account.type.title,
+              systemImage: account.type.systemImage,
+              color: account.displayColor,
+              selected: accountFilterID == account.id
+            ) {
+              detachExternalFilter()
               accountFilterID = account.id
-              showAccountFilter = false
-            } label: {
-              accountFilterRow(account)
             }
-            .buttonStyle(.plain)
+          }
+
+          Divider()
+
+          filterSectionTitle("Kategorija")
+          filterChoice(
+            title: "Vse kategorije",
+            subtitle: nil,
+            systemImage: "tag",
+            color: .gray,
+            selected: categoryFilterID == nil
+          ) {
+            detachExternalFilter()
+            categoryFilterID = nil
+          }
+
+          ForEach(filterCategories) { category in
+            filterChoice(
+              title: category.name,
+              subtitle: category.isArchived ? "\(category.type.title) · Arhivirana" : category.type.title,
+              systemImage: category.icon,
+              color: category.displayColor,
+              selected: categoryFilterID == category.id
+            ) {
+              detachExternalFilter()
+              categoryFilterID = category.id
+              typeFilter = category.type == .income ? .income : .expense
+            }
+          }
+
+          if let periodFilterTitle {
+            Divider()
+            filterSectionTitle("Obdobje")
+            filterChoice(
+              title: periodFilterTitle,
+              subtitle: "Preneseno iz Napredka",
+              systemImage: "calendar",
+              color: .secondary,
+              selected: true
+            ) {
+              detachExternalFilter()
+              clearPeriodFilter()
+            }
           }
         }
-        .padding(8)
+        .padding(12)
       }
     }
-    .frame(width: 320)
-    .frame(maxHeight: 420)
+    .frame(width: 330)
+    .frame(maxHeight: 520)
   }
 
-  private func accountFilterRow(_ account: Account) -> some View {
-    HStack(spacing: 12) {
-      AccountIconBadge(
-        account: account,
-        size: 38,
-        cornerRadius: 11
-      )
+  private func filterSectionTitle(_ title: String) -> some View {
+    Text(title)
+      .font(.caption.weight(.semibold))
+      .foregroundStyle(.secondary)
+      .textCase(.uppercase)
+      .padding(.horizontal, 4)
+  }
 
-      VStack(alignment: .leading, spacing: 2) {
-        Text(account.name)
-          .font(.subheadline.weight(.medium))
-          .foregroundStyle(.primary)
-          .lineLimit(1)
+  private func filterChoice(
+    title: String,
+    subtitle: String?,
+    systemImage: String,
+    color: Color,
+    selected: Bool,
+    action: @escaping () -> Void
+  ) -> some View {
+    Button {
+      action()
+    } label: {
+      HStack(spacing: 12) {
+        CategoryIconBadge(
+          systemImage: systemImage,
+          color: color,
+          size: 38,
+          cornerRadius: 11
+        )
 
-        HStack(spacing: 5) {
-          Text(account.type.title)
-          if account.isArchived {
-            Text("•")
-            Text("Arhiviran")
+        VStack(alignment: .leading, spacing: 2) {
+          Text(title)
+            .font(.subheadline.weight(.medium))
+            .foregroundStyle(.primary)
+            .lineLimit(1)
+
+          if let subtitle {
+            Text(subtitle)
+              .font(.caption)
+              .foregroundStyle(.secondary)
           }
         }
-        .font(.caption)
-        .foregroundStyle(.secondary)
-      }
 
-      Spacer(minLength: 12)
+        Spacer(minLength: 12)
 
-      if accountFilterID == account.id {
-        Image(systemName: "checkmark.circle.fill")
-          .font(.title3)
-          .foregroundStyle(account.displayColor)
+        if selected {
+          Image(systemName: "checkmark.circle.fill")
+            .font(.title3)
+            .foregroundStyle(color)
+        }
       }
+      .padding(.horizontal, 10)
+      .padding(.vertical, 7)
+      .background(
+        color.opacity(selected ? 0.10 : 0.001),
+        in: RoundedRectangle(cornerRadius: 12, style: .continuous)
+      )
     }
-    .padding(.horizontal, 12)
-    .padding(.vertical, 8)
-    .opacity(account.isArchived ? 0.72 : 1)
-    .background(
-      account.displayColor.opacity(accountFilterID == account.id ? 0.10 : 0.001),
-      in: RoundedRectangle(cornerRadius: 12, style: .continuous)
-    )
+    .buttonStyle(.plain)
+  }
+
+  private func applyFilterRequest(_ request: TransactionFilterRequest?) {
+    guard let request else { return }
+    categoryFilterID = request.categoryID
+    typeFilter = .expense
+    periodFilterStart = request.startDate
+    periodFilterEnd = request.endDate
+    periodFilterTitle = request.periodTitle
+  }
+
+  private func detachExternalFilter() {
+    if filterRequest != nil {
+      filterRequest = nil
+    }
+  }
+
+  private func clearPeriodFilter() {
+    periodFilterStart = nil
+    periodFilterEnd = nil
+    periodFilterTitle = nil
+  }
+
+  private func clearDetailFilters() {
+    detachExternalFilter()
+    typeFilter = nil
+    accountFilterID = nil
+    categoryFilterID = nil
+    clearPeriodFilter()
   }
 
   private func delete(_ transaction: FinanceTransaction) {
@@ -410,5 +605,34 @@ private struct FilterChip: View {
         .foregroundStyle(selected ? Color.white : Color.primary)
     }
     .buttonStyle(.plain)
+  }
+}
+
+private struct ActiveFilterChip: View {
+  let title: String
+  let systemImage: String
+  let tint: Color
+  let onRemove: () -> Void
+
+  var body: some View {
+    HStack(spacing: 6) {
+      Image(systemName: systemImage)
+        .font(.caption2.weight(.semibold))
+
+      Text(title)
+        .font(.caption.weight(.medium))
+        .lineLimit(1)
+
+      Button(action: onRemove) {
+        Image(systemName: "xmark.circle.fill")
+          .font(.caption)
+      }
+      .buttonStyle(.plain)
+      .accessibilityLabel("Odstrani filter \(title)")
+    }
+    .foregroundStyle(tint)
+    .padding(.horizontal, 10)
+    .padding(.vertical, 6)
+    .background(tint.opacity(0.10), in: Capsule())
   }
 }
