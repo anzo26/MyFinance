@@ -1,4 +1,4 @@
-# Zagon projekta — My Finance V1.5.3
+# Zagon projekta — My Finance V2 foundation
 
 ## Zahteve
 
@@ -13,8 +13,8 @@ Projekt nima third-party Swift Package odvisnosti.
 - scheme: `MyFinance`
 - deployment target: `iOS 17.0`
 - bundle identifier: `com.anzo.MyFinance`
-- priporočena Marketing Version: `1.5.3`
-- priporočena naslednja Build številka: `2`
+- stabilna osnova: `V1.5.4`
+- V2 foundation: razvojni milestone; marketing verzijo za končni V2 release določimo pozneje
 - app icon: `AppIcon`
 
 ## Zagon
@@ -35,7 +35,7 @@ Product → Build
 Product → Test (Cmd-U)
 ```
 
-Po V1.5.3 pričakuj 46 unit testov.
+Po vključitvi V2 foundation pričakuj 55 unit testov: 46 obstoječih + 9 novih.
 
 ## Backup smoke test
 
@@ -49,7 +49,7 @@ Po V1.5.3 pričakuj 46 unit testov.
 
 ## Device family
 
-Projekt je trenutno nastavljen za iPhone in iPad, vendar ima samo portrait orientation in UX ni dokumentirano preverjen na iPadu. Za V1.5.3 nastavi **Devices = iPhone**, razen če izvedeš ločen iPad QA in dodaš ustrezne orientation nastavitve.
+Projekt je trenutno nastavljen za iPhone in iPad, vendar ima samo portrait orientation in UX ni dokumentirano preverjen na iPadu. Za V1.5.4/V2 foundation nastavi **Devices = iPhone**, razen če izvedeš ločen iPad QA in dodaš ustrezne orientation nastavitve.
 
 ## Pred distribucijo
 

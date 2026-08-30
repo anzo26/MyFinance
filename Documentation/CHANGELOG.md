@@ -1,5 +1,23 @@
 # Changelog
 
+## V2 foundation — Unreleased
+
+- dodana eksplicitna SwiftData schema verzija in migracijski plan,
+- dodana modela `Asset` in `Liability`,
+- dodan `WealthCalculator` za bruto sredstva, obveznosti in neto premoženje,
+- dodan testljiv `PersistenceController`,
+- dodani unit testi za V2 podatkovni temelj.
+
+## V1.5.4 — UX polish
+
+### Improved
+
+- opomba pri vnosu transakcije uporablja naravno levo poravnavo, zato so presledki med tipkanjem jasno vidni,
+- kategorije je mogoče ročno razvrstiti z drag & drop ločeno za odhodke in prihodke,
+- seznam transakcij podpira filter po kategoriji poleg obstoječega filtra računa,
+- aktivni filtri so vidni in jih je mogoče posamezno odstraniti oziroma ponastaviti,
+- pritisk na kategorijo v Napredku odpre Transakcije filtrirane na izbrano kategorijo, obdobje in odhodke.
+
 ## V1.5.3 — Stability, data integrity & privacy
 
 ### Fixed

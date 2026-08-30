@@ -2,11 +2,11 @@
 
 Local-first iOS aplikacija za osebne finance, denarni tok, ponavljajoče transakcije, finančne cilje in razvoj premoženja.
 
-**Status:** V1.5.3 — stability, data integrity & privacy polish  
-**Platforma:** iPhone, iOS 17+  
-**UI:** SwiftUI  
-**Persistenca:** SwiftData  
-**Zunanje odvisnosti:** brez third-party paketov  
+**Status:** V2 foundation — development on top of V1.5.4
+**Platforma:** iPhone, iOS 17+
+**UI:** SwiftUI
+**Persistenca:** SwiftData
+**Zunanje odvisnosti:** brez third-party paketov
 **Backend / bančne povezave:** ne
 
 ## Kaj aplikacija omogoča
@@ -68,6 +68,8 @@ SwiftData Models
       ├── ProgressAnalytics
       ├── LocalInsightService
       ├── DataIntegrityService
+      ├── PersistenceController
+      ├── WealthCalculator
       ├── BackupService
       └── BiometricAuthService
       │
@@ -87,6 +89,8 @@ Podrobnosti: [`Documentation/ARCHITECTURE.md`](Documentation/ARCHITECTURE.md).
 | `BalanceSnapshot` | zgodovinski posnetek stanja |
 | `RecurringTransaction` | razpored oziroma predloga ponavljajoče transakcije |
 | `FinancialGoal` | finančni cilj z ročnim ali account-based napredkom |
+| `Asset` | ročno vrednoteno nefinančno premoženje za V2 |
+| `Liability` | dolg oziroma druga finančna obveznost za V2 |
 
 `LocalInsight` je presentation model in ni SwiftData entiteta. Vpogledi se vedno izračunajo sproti.
 
@@ -113,7 +117,7 @@ Product → Build
 Product → Test (Cmd-U)
 ```
 
-Projekt po V1.5.3 vsebuje **46 unit testov**. Pokriti so finančni izračuni, prenosi, datumske meje, recurring schedule, cilji, lokalni vpogledi, data-integrity povezave ter backup/restore.
+V2 foundation vsebuje **55 unit testov**: 46 obstoječih testov iz stabilne osnove ter 9 novih testov za V2 shemo, migracijo, `Asset`, `Liability` in izračun premoženja. Pokriti ostajajo tudi finančni izračuni, prenosi, datumske meje, recurring schedule, cilji, lokalni vpogledi, data-integrity povezave ter backup/restore.
 
 Ročni regresijski scenariji: [`Documentation/TEST_CHECKLIST.md`](Documentation/TEST_CHECKLIST.md).
 
@@ -141,10 +145,10 @@ Podrobnosti: [`Documentation/SECURITY.md`](Documentation/SECURITY.md).
 - brez iCloud synca,
 - brez menjalnih tečajev in večvalutnega net worth izračuna,
 - investicijski račun je še navaden račun; holdings in donosnost niso modelirani,
-- brez ločenega liability modela,
+- `Asset` in `Liability` sta v V2 foundation že modelirana, vendar še nimata uporabniškega CRUD vmesnika in še nista vključena v backup V5,
 - brez widgetov in Apple Watch podpore.
 
-Naslednji večji sklop po stabilizaciji V1.5 je V2: holdings, assets/liabilities in naprednejša analiza premoženja.
+Naslednji V2 sklop je backup V5 + asset/liability CRUD + priklop novega wealth summaryja. Holdings in transakcije investicijskih pozicij sledijo za tem.
 
 ## Projektna struktura
 
@@ -166,10 +170,10 @@ MyFinance/
 
 ## Verzija
 
-Pred zaključkom V1.5.3 v Xcode nastavi:
+Stabilna osnova za ta razvojni korak je **V1.5.4**. V2 foundation je razvojni milestone in sam po sebi še ni uporabniški V2 release, zato marketing verzije ni treba dvigniti na 2.0, dokler niso zaključeni backup V5, CRUD zasloni in release QA.
 
-- Marketing Version: `1.5.3`
-- Build: naslednja zaporedna številka, npr. `2`
+Ostane:
+
 - Deployment Target: `iOS 17.0`
 - Bundle Identifier: `com.anzo.MyFinance`
 - Devices: `iPhone`, dokler iPad UI ni posebej preverjen in podprt

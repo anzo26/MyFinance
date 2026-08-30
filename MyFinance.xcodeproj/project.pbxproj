@@ -33,6 +33,13 @@
 		B20000000000000000000007 /* ProgressCashFlowCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000007 /* ProgressCashFlowCard.swift */; };
 		B20000000000000000000008 /* ProgressCategoriesCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000008 /* ProgressCategoriesCard.swift */; };
 		B30000000000000000000001 /* FinanceCalculatorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A30000000000000000000001 /* FinanceCalculatorTests.swift */; };
+		D20000000000000000000001 /* MyFinanceSchema.swift in Sources */ = {isa = PBXBuildFile; fileRef = D10000000000000000000001 /* MyFinanceSchema.swift */; };
+		D20000000000000000000002 /* Asset.swift in Sources */ = {isa = PBXBuildFile; fileRef = D10000000000000000000002 /* Asset.swift */; };
+		D20000000000000000000003 /* Liability.swift in Sources */ = {isa = PBXBuildFile; fileRef = D10000000000000000000003 /* Liability.swift */; };
+		D20000000000000000000004 /* PersistenceController.swift in Sources */ = {isa = PBXBuildFile; fileRef = D10000000000000000000004 /* PersistenceController.swift */; };
+		D20000000000000000000005 /* WealthCalculator.swift in Sources */ = {isa = PBXBuildFile; fileRef = D10000000000000000000005 /* WealthCalculator.swift */; };
+		D20000000000000000000006 /* WealthCalculatorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D10000000000000000000006 /* WealthCalculatorTests.swift */; };
+		D20000000000000000000007 /* PersistenceControllerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D10000000000000000000007 /* PersistenceControllerTests.swift */; };
 		BA9B2AC7F94076C3713D1EFB /* AccountDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CFDA41A421D546B24F1116C0 /* AccountDetailView.swift */; };
 		BEA702ADFC4EFB14072AFDC1 /* CurrencySettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = ECB0C3B914E022B0912FB176 /* CurrencySettingsView.swift */; };
 		BFA2F91CF9EE09A75F4A11C8 /* DashboardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E63860AB7BD4AE64A351869 /* DashboardView.swift */; };
@@ -139,6 +146,13 @@
 		C77ECB003037145300F730A2 /* DataIntegrityService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DataIntegrityService.swift; sourceTree = "<group>"; };
 		C77ECB023037161100F730A2 /* DataIntegrityServiceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DataIntegrityServiceTests.swift; sourceTree = "<group>"; };
 		C77ECB043037161800F730A2 /* BackupSettingsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BackupSettingsTests.swift; sourceTree = "<group>"; };
+		D10000000000000000000001 /* MyFinanceSchema.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MyFinanceSchema.swift; sourceTree = "<group>"; };
+		D10000000000000000000002 /* Asset.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Asset.swift; sourceTree = "<group>"; };
+		D10000000000000000000003 /* Liability.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Liability.swift; sourceTree = "<group>"; };
+		D10000000000000000000004 /* PersistenceController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PersistenceController.swift; sourceTree = "<group>"; };
+		D10000000000000000000005 /* WealthCalculator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WealthCalculator.swift; sourceTree = "<group>"; };
+		D10000000000000000000006 /* WealthCalculatorTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WealthCalculatorTests.swift; sourceTree = "<group>"; };
+		D10000000000000000000007 /* PersistenceControllerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PersistenceControllerTests.swift; sourceTree = "<group>"; };
 		CA4D9898D34F3ADC3F031206 /* AccountListView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccountListView.swift; sourceTree = "<group>"; };
 		CB54431706197DC28B7DB8AF /* TransactionEditorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TransactionEditorView.swift; sourceTree = "<group>"; };
 		CD24F0669E5B09E3D7A2BC06 /* OnboardingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnboardingView.swift; sourceTree = "<group>"; };
@@ -206,6 +220,7 @@
 			isa = PBXGroup;
 			children = (
 				0020425F4AA64C12B4366B8D /* MyFinanceApp.swift */,
+				D10000000000000000000001 /* MyFinanceSchema.swift */,
 				EE1C1FBDBAF1CCFFBEF81C7F /* AppRootView.swift */,
 				4D768CB67A568FE1A11E81F4 /* MainTabView.swift */,
 				C633456FF2CA2D5AC6FD3506 /* LockView.swift */,
@@ -310,12 +325,14 @@
 			isa = PBXGroup;
 			children = (
 				2EC632260217216F55065FCC /* Account.swift */,
+				D10000000000000000000002 /* Asset.swift */,
 				9973669EF77B5C78335F1AF8 /* BalanceSnapshot.swift */,
 				34D63A969C04CE844C832B87 /* Category.swift */,
 				BC92BE173CDD13DE5BAC9AB9 /* FinanceTransaction.swift */,
 				C77ECACE3035CDE600F730A2 /* RecurringTransaction.swift */,
 				C77ECADC3036F28500F730A2 /* FinancialGoal.swift */,
 				C77ECAF23037009700F730A2 /* LocalInsight.swift */,
+				D10000000000000000000003 /* Liability.swift */,
 			);
 			path = Models;
 			sourceTree = "<group>";
@@ -330,7 +347,9 @@
 				C77ECAD03035CDF700F730A2 /* RecurringTransactionService.swift */,
 				C77ECADE3036F29A00F730A2 /* GoalService.swift */,
 				C77ECAF4303700C100F730A2 /* LocalInsightService.swift */,
+				D10000000000000000000004 /* PersistenceController.swift */,
 				C77ECB003037145300F730A2 /* DataIntegrityService.swift */,
+				D10000000000000000000005 /* WealthCalculator.swift */,
 			);
 			path = Services;
 			sourceTree = "<group>";
@@ -358,6 +377,8 @@
 				C77ECAFE303701A000F730A2 /* LocalInsightServiceTests.swift */,
 				C77ECB023037161100F730A2 /* DataIntegrityServiceTests.swift */,
 				C77ECB043037161800F730A2 /* BackupSettingsTests.swift */,
+				D10000000000000000000007 /* PersistenceControllerTests.swift */,
+				D10000000000000000000006 /* WealthCalculatorTests.swift */,
 			);
 			path = MyFinanceTests;
 			sourceTree = "<group>";
@@ -468,6 +489,8 @@
 				C77ECAFF303701A000F730A2 /* LocalInsightServiceTests.swift in Sources */,
 				C77ECB033037161100F730A2 /* DataIntegrityServiceTests.swift in Sources */,
 				C77ECB053037161800F730A2 /* BackupSettingsTests.swift in Sources */,
+				D20000000000000000000007 /* PersistenceControllerTests.swift in Sources */,
+				D20000000000000000000006 /* WealthCalculatorTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -498,6 +521,7 @@
 				C77ECAE33036F2CB00F730A2 /* GoalProgressCard.swift in Sources */,
 				C0FD6F7D9EFE10CDB50B7B04 /* MainTabView.swift in Sources */,
 				2FF987FEAD62F0CA908EC0FE /* MyFinanceApp.swift in Sources */,
+				D20000000000000000000001 /* MyFinanceSchema.swift in Sources */,
 				3B43B8B5424E5499E28DA472 /* EmptyStateView.swift in Sources */,
 				C77ECAFD303700F100F730A2 /* LocalInsightsView.swift in Sources */,
 				C77ECAD53035CE2600F730A2 /* RecurringTransactionsView.swift in Sources */,
@@ -517,16 +541,20 @@
 				E4723A840DD81FC124FFF1CA /* TransactionEditorView.swift in Sources */,
 				CABF8F4659CD3EAA1139E064 /* TransactionsView.swift in Sources */,
 				73EF7BC891A0D7C7BE4FBA61 /* Account.swift in Sources */,
+				D20000000000000000000002 /* Asset.swift in Sources */,
 				C77ECAFB303700EC00F730A2 /* LocalInsightsSummaryCard.swift in Sources */,
 				9025A7FA94B9D721323C368F /* BalanceSnapshot.swift in Sources */,
 				9DD90B43E0751CD3E19DC865 /* Category.swift in Sources */,
 				418900D90859587D24DB22EE /* FinanceTransaction.swift in Sources */,
+				D20000000000000000000003 /* Liability.swift in Sources */,
 				C77ECAE93036F2EF00F730A2 /* GoalEditorView.swift in Sources */,
 				C77ECB013037145300F730A2 /* DataIntegrityService.swift in Sources */,
 				C77ECAE53036F2D700F730A2 /* GoalsSummaryCard.swift in Sources */,
 				E459A8CFC618115C1DE0393F /* BackupService.swift in Sources */,
 				829FC9DB13A8FD5C33D64C1E /* BiometricAuthService.swift in Sources */,
+				D20000000000000000000004 /* PersistenceController.swift in Sources */,
 				7A9F89D03F84A6ABE3C54924 /* FinanceCalculator.swift in Sources */,
+				D20000000000000000000005 /* WealthCalculator.swift in Sources */,
 				81C656678EE926BA1C5382B1 /* SeedService.swift in Sources */,
 				C77ECAEB3036F30000F730A2 /* GoalProgressUpdateView.swift in Sources */,
 				F8C1505ECCE90B679F3F3A5D /* Date+Finance.swift in Sources */,
