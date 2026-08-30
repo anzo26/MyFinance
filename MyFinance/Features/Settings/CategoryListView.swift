@@ -37,12 +37,15 @@ struct CategoryListView: View {
         }
         .navigationTitle("Kategorije")
         .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
+            ToolbarItemGroup(placement: .topBarTrailing) {
+                EditButton()
+
                 Button {
                     showEditor = true
                 } label: {
                     Image(systemName: "plus")
                 }
+                .accessibilityLabel("Dodaj kategorijo")
             }
         }
         .sheet(isPresented: $showEditor) {
@@ -106,11 +109,13 @@ struct CategoryListView: View {
 
     private func archive(_ category: Category) {
         category.isArchived = true
+        normalizeActiveSortOrder(for: category.type)
         saveChanges(errorPrefix: "Arhiviranje ni uspelo")
     }
 
     private func restore(_ category: Category) {
         category.isArchived = false
+        category.sortOrder = nextActiveSortOrder(for: category.type, excluding: category.id)
         saveChanges(errorPrefix: "Obnovitev ni uspela")
     }
 
@@ -136,10 +141,57 @@ struct CategoryListView: View {
     @ViewBuilder
     private func categorySection(type: CategoryType) -> some View {
         Section(type.title == "Odhodek" ? "Odhodki" : "Prihodki") {
-            ForEach(categories.filter { $0.type == type && !$0.isArchived }) { category in
+            ForEach(activeCategories(for: type)) { category in
                 activeCategoryRow(category)
             }
+            .onMove { source, destination in
+                moveCategories(type: type, from: source, to: destination)
+            }
         }
+    }
+
+
+    private func activeCategories(for type: CategoryType) -> [Category] {
+        categories
+            .filter { $0.type == type && !$0.isArchived }
+            .sorted { lhs, rhs in
+                if lhs.sortOrder == rhs.sortOrder {
+                    return lhs.name.localizedCaseInsensitiveCompare(rhs.name) == .orderedAscending
+                }
+                return lhs.sortOrder < rhs.sortOrder
+            }
+    }
+
+    private func moveCategories(
+        type: CategoryType,
+        from source: IndexSet,
+        to destination: Int
+    ) {
+        var reordered = activeCategories(for: type)
+        reordered.move(fromOffsets: source, toOffset: destination)
+
+        for (index, category) in reordered.enumerated() {
+            category.sortOrder = index
+        }
+
+        saveChanges(errorPrefix: "Vrstnega reda ni mogoče shraniti")
+    }
+
+    private func normalizeActiveSortOrder(for type: CategoryType) {
+        for (index, category) in activeCategories(for: type).enumerated() {
+            category.sortOrder = index
+        }
+    }
+
+    private func nextActiveSortOrder(
+        for type: CategoryType,
+        excluding excludedID: UUID? = nil
+    ) -> Int {
+        activeCategories(for: type)
+            .filter { $0.id != excludedID }
+            .map(\.sortOrder)
+            .max()
+            .map { $0 + 1 } ?? 0
     }
 
     private func activeCategoryRow(_ category: Category) -> some View {

@@ -4,6 +4,7 @@ import SwiftUI
 struct ProgressCategoriesCard: View {
     let analytics: ProgressAnalytics
     let currencyCode: String
+    let onSelectCategory: (CategorySpending) -> Void
     @AppStorage(AppStorageKeys.amountsHidden) private var amountsHidden = false
 
     var body: some View {
@@ -48,7 +49,17 @@ struct ProgressCategoriesCard: View {
 
                 VStack(spacing: 13) {
                     ForEach(analytics.spending) { item in
-                        categoryRow(item)
+                        if item.categoryID != nil {
+                            Button {
+                                onSelectCategory(item)
+                            } label: {
+                                categoryRow(item, showsDisclosure: true)
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityHint("Prikaže transakcije te kategorije v izbranem obdobju")
+                        } else {
+                            categoryRow(item, showsDisclosure: false)
+                        }
                     }
                 }
             }
@@ -56,7 +67,7 @@ struct ProgressCategoriesCard: View {
         .progressCardStyle()
     }
 
-    private func categoryRow(_ item: CategorySpending) -> some View {
+    private func categoryRow(_ item: CategorySpending, showsDisclosure: Bool) -> some View {
         let color = categoryColor(for: item)
         let share = categoryShare(for: item)
 
@@ -84,6 +95,12 @@ struct ProgressCategoriesCard: View {
                 Text(amountsHidden ? "******" : MoneyFormatter.string(item.amount, currencyCode: currencyCode))
                     .font(.subheadline.weight(.semibold))
                     .monospacedDigit()
+
+                if showsDisclosure {
+                    Image(systemName: "chevron.right")
+                        .font(.caption2.weight(.bold))
+                        .foregroundStyle(.tertiary)
+                }
             }
 
             GeometryReader { geometry in

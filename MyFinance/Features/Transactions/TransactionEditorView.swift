@@ -444,12 +444,11 @@ struct TransactionEditorView: View {
                 .foregroundStyle(.secondary)
                 .padding(.top, 7)
 
-            Spacer(minLength: 8)
-
             TextField("Neobvezno", text: $note, axis: .vertical)
-                .multilineTextAlignment(.trailing)
+                .multilineTextAlignment(.leading)
                 .lineLimit(1...3)
                 .focused($focusedField, equals: .note)
+                .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.top, 6)
         }
         .padding(.horizontal, 14)
