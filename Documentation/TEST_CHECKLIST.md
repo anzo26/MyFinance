@@ -4,7 +4,7 @@
 
 - [ ] `Product → Clean Build Folder`.
 - [ ] `Product → Build` brez opozoril, ki jih je povzročila nova koda.
-- [ ] `Product → Test` — vseh **76 testov** zelenih.
+- [ ] `Product → Test` — vseh **84 testov** zelenih.
 - [ ] Preveri target membership novih app in testnih datotek.
 
 ## 2. Core smoke test
@@ -111,15 +111,15 @@
 - [ ] Če ima povezani investicijski račun cash stanje, UI opozori na možno dvojno štetje.
 - [ ] Hidden amounts prikrije portfolio, P&L in opozorilni znesek brokerskega računa.
 
-## 12. Backup V6
+## 12. Backup V7
 
 - [ ] Izvoz z geslom pod 12 znaki ni dovoljen.
-- [ ] V6 izvoz vključuje assets, liabilities, holdings in investment transactions.
-- [ ] V6 zavrne holding, povezan z računom, ki ni vrste `Investicije`.
-- [ ] V6 zavrne oversold investicijsko zgodovino in odprt arhiviran holding.
+- [ ] V7 izvoz vključuje assets, liabilities, holdings in investment transactions.
+- [ ] V7 zavrne holding, povezan z računom, ki ni vrste `Investicije`.
+- [ ] V7 zavrne oversold investicijsko zgodovino in odprt arhiviran holding.
 - [ ] Restore z napačnim geslom ne spremeni podatkov.
 - [ ] Restore poškodovane datoteke ne spremeni podatkov.
-- [ ] V6 obnovi recurring pravila, cilje, wealth podatke, holdings, buy/sell zgodovino, osnovno valuto in privzeti račun.
+- [ ] V7 obnovi recurring pravila, cilje, wealth podatke, holdings, buy/sell zgodovino, osnovno valuto in privzeti račun.
 - [ ] Face ID, appearance in hidden-amount nastavitev po restore-u ostanejo lokalne.
 - [ ] Stari V1–V5 backup se še vedno obnovi.
 - [ ] V5 replace restore odstrani trenutne holdings/investment transactions.
@@ -137,9 +137,21 @@
 
 ## 14. Milestone gate
 
-- [ ] Vseh **76 unit testov** je uspešnih.
+- [ ] Vseh **84 unit testov** je uspešnih.
 - [ ] Targeted Device Family je iPhone, razen če je iPad posebej testiran.
 - [ ] Commit vključuje `project.pbxproj`, nove `Investments` view/model/service datoteke ter investicijske teste.
-- [ ] V6 backup + restore sta preverjena na fizičnem telefonu.
+- [ ] V7 backup + restore sta preverjena na fizičnem telefonu.
 - [ ] V1–V5 restore kompatibilnost je smoke-testana.
 - [ ] Milestone commit/push na `develop` naredi po uspešnem QA; `develop → main` šele ob končnem V2 release gate-u.
+
+## 13. Investment cash settlement
+
+- [ ] Settled Buy zmanjša brokerski cash za `quantity × price + fee`.
+- [ ] Settled Sell poveča brokerski cash za `quantity × price − fee`.
+- [ ] Buy z nezadostnimi sredstvi je blokiran in pokaže manjkajoči znesek.
+- [ ] Hiter transfer predizpolni ciljni brokerski račun in manjkajoči znesek.
+- [ ] External/legacy Buy/Sell ne vpliva na stanje računa.
+- [ ] Buy/Sell ne spremeni income, expense, savings-rate ali category analytics.
+- [ ] Menjava holdingovega privzetega računa ne spremeni account linka starih poravnav.
+- [ ] Account detail prikaže investicijske poravnave ločeno od običajnih transakcij.
+- [ ] V6 restore ohrani investicijsko zgodovino cash-neutral.

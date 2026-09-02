@@ -56,6 +56,7 @@ enum WealthCalculator {
             let balance = FinanceCalculator.balance(
                 for: account,
                 transactions: transactions,
+                investmentTransactions: investmentTransactions,
                 upTo: date,
                 calendar: calendar
             )

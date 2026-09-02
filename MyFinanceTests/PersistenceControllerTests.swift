@@ -24,11 +24,19 @@ final class PersistenceControllerTests: XCTestCase {
                 currentBalance: 120_000
             )
         )
+        let broker = Account(
+            name: "Broker",
+            type: .investments,
+            openingBalance: 2_000
+        )
+        context.insert(broker)
+
         let holding = Holding(
             name: "Vanguard FTSE All-World",
             symbol: "VWCE",
             type: .etf,
-            currentPrice: 120
+            currentPrice: 120,
+            account: broker
         )
         context.insert(holding)
         context.insert(
@@ -36,7 +44,9 @@ final class PersistenceControllerTests: XCTestCase {
                 type: .buy,
                 quantity: 10,
                 pricePerUnit: 100,
-                holding: holding
+                holding: holding,
+                settlementMode: .cashAccount,
+                account: broker
             )
         )
 
@@ -52,6 +62,8 @@ final class PersistenceControllerTests: XCTestCase {
         XCTAssertEqual(holdings.first?.symbol, "VWCE")
         XCTAssertEqual(investmentTransactions.count, 1)
         XCTAssertEqual(investmentTransactions.first?.holding?.id, holding.id)
+        XCTAssertEqual(investmentTransactions.first?.settlementMode, .cashAccount)
+        XCTAssertEqual(investmentTransactions.first?.account?.id, broker.id)
     }
 
     func testReleasedV1StyleStoreAutomaticallyMigratesAndPreservesData() throws {

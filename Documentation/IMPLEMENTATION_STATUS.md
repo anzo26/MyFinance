@@ -9,7 +9,7 @@ Projekt temelji na stabilni V1.5.4 osnovi in ima zaključene tri V2 razvojne mil
 - `Holding` in `InvestmentTransaction` z auditable buy/sell zgodovino,
 - `InvestmentCalculator` za quantity, moving-average cost basis, realized/unrealized P&L in provizije,
 - current net worth vključuje račune + ročno premoženje + investicije − obveznosti,
-- Backup V6 z restore podporo za payload verzije 1–6.
+- Backup V7 z restore podporo za payload verzije 1–7.
 
 ## Tehnični podatki
 
@@ -18,7 +18,7 @@ Projekt temelji na stabilni V1.5.4 osnovi in ima zaključene tri V2 razvojne mil
 - brez third-party paketov,
 - shared scheme `MyFinance`,
 - test target `MyFinanceTests`,
-- 76 unit test metod,
+- 84 unit test metod,
 - payload backup version 6,
 - SwiftData current schema `MyFinanceSchema` (`Schema.Version(3, 0, 0)`), brez staged migration plana med neizdanimi V2 milestone-i.
 
@@ -57,3 +57,7 @@ Nato izvedi investicijske scenarije v `V2_INVESTMENTS.md` in celoten `TEST_CHECK
 ## Naslednji korak
 
 Valuation/price history in naprednejša portfolio analiza, pri čemer ostaneta buy/sell audit zgodovina in current P&L jedro nespremenjena.
+
+## V2 Milestone 3.1 — Investment Cash Integration
+
+Implementirano: settlement account na Buy/Sell, preverjanje sredstev, projected cash UX, hiter transfer, account-integrity, cash-neutral V6 kompatibilnost in Backup V7.

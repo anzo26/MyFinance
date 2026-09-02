@@ -9,6 +9,7 @@ struct ProgressView: View {
     @Query private var accounts: [Account]
     @Query private var transactions: [FinanceTransaction]
     @Query(sort: \FinancialGoal.sortOrder) private var goals: [FinancialGoal]
+    @Query private var investmentTransactions: [InvestmentTransaction]
 
     @State private var period: ProgressPeriod = .month
     @State private var selectedDate = Date.now
@@ -24,6 +25,7 @@ struct ProgressView: View {
         let analytics = ProgressAnalytics(
             accounts: accounts,
             transactions: transactions,
+            investmentTransactions: investmentTransactions,
             period: period,
             selectedDate: selectedDate,
             baseCurrency: baseCurrency,
@@ -31,7 +33,8 @@ struct ProgressView: View {
         )
         let insights = LocalInsightService.makeInsights(
             analytics: analytics,
-            goals: goals
+            goals: goals,
+            investmentTransactions: investmentTransactions
         )
 
         NavigationStack {
@@ -47,7 +50,8 @@ struct ProgressView: View {
 
                         GoalsSummaryCard(
                             goals: goals,
-                            transactions: transactions
+                            transactions: transactions,
+                            investmentTransactions: investmentTransactions
                         )
                     } else {
                         periodControls(analytics: analytics)
@@ -61,7 +65,8 @@ struct ProgressView: View {
                             )
                             GoalsSummaryCard(
                                 goals: goals,
-                                transactions: transactions
+                                transactions: transactions,
+                                investmentTransactions: investmentTransactions
                             )
                             ProgressNetWorthCard(
                                 analytics: analytics,

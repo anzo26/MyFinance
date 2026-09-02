@@ -7,6 +7,7 @@ struct AccountEditorView: View {
     @AppStorage(AppStorageKeys.baseCurrency) private var baseCurrency = "EUR"
 
     @Query private var holdings: [Holding]
+    @Query private var investmentTransactions: [InvestmentTransaction]
 
     let account: Account?
 
@@ -28,8 +29,13 @@ struct AccountEditorView: View {
         return holdings.filter { $0.account?.id == account.id }.count
     }
 
+    private var linkedSettlementCount: Int {
+        guard let account else { return 0 }
+        return investmentTransactions.filter { $0.account?.id == account.id }.count
+    }
+
     private var accountTypeLockedToInvestments: Bool {
-        account?.type == .investments && linkedHoldingCount > 0
+        account?.type == .investments && (linkedHoldingCount > 0 || linkedSettlementCount > 0)
     }
 
     var body: some View {
@@ -70,7 +76,7 @@ struct AccountEditorView: View {
                     Text("Račun")
                 } footer: {
                     if accountTypeLockedToInvestments {
-                        Text("Ta račun je povezan z \(linkedHoldingCount) investicijskimi pozicijami, zato mora ostati vrste Investicije. Pozicije najprej prestavi na drug račun ali odstrani povezavo.")
+                        Text("Ta račun je povezan z investicijsko zgodovino, zato mora ostati vrste Investicije. Pred spremembo vrste prestavi pozicije in poravnave na drug račun.")
                     }
                 }
 
@@ -146,7 +152,7 @@ struct AccountEditorView: View {
         let trimmedName = name.trimmingCharacters(in: .whitespacesAndNewlines)
 
         if accountTypeLockedToInvestments, type != .investments {
-            saveErrorMessage = "Račun je povezan z investicijskimi pozicijami in mora ostati vrste Investicije."
+            saveErrorMessage = "Račun je povezan z investicijsko zgodovino in mora ostati vrste Investicije."
             return
         }
 

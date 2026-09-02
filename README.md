@@ -122,7 +122,7 @@ Product → Build
 Product → Test (Cmd-U)
 ```
 
-Trenutni V2 milestone vsebuje **76 unit testov**. Poleg obstoječih finančnih pravil pokrivajo avtomatsko migracijo iz V1.5.4 in internega Wealth store-a, izračun količine in moving-average cost basis, realized/unrealized P&L, preprečevanje oversella, vključitev investicij v neto premoženje, data-integrity povezave ter Backup V6/restore.
+Trenutni V2 milestone vsebuje **84 unit testov**. Poleg obstoječih finančnih pravil pokrivajo avtomatsko migracijo iz V1.5.4 in internega Wealth store-a, izračun količine in moving-average cost basis, realized/unrealized P&L, preprečevanje oversella, vključitev investicij v neto premoženje, data-integrity povezave ter Backup V7/restore.
 
 Ročni regresijski scenariji: [`Documentation/TEST_CHECKLIST.md`](Documentation/TEST_CHECKLIST.md).
 
@@ -138,7 +138,7 @@ Backup uporablja:
 - format `.myfinancebackup`,
 - payload version 6 z restore podporo za stare payload verzije 1–5.
 
-V6 backup vsebuje finančne modele, vključno z `Asset`, `Liability`, `Holding` in zgodovino `InvestmentTransaction`, osnovno valuto in veljaven privzeti račun za hiter vnos. Face ID, videz in nastavitev skritih zneskov ostanejo nastavitve posamezne naprave. Payload se validira že pred izvozom in ponovno pred restore-om.
+V7 backup vsebuje finančne modele, vključno z `Asset`, `Liability`, `Holding` in zgodovino `InvestmentTransaction`, osnovno valuto in veljaven privzeti račun za hiter vnos. Face ID, videz in nastavitev skritih zneskov ostanejo nastavitve posamezne naprave. Payload se validira že pred izvozom in ponovno pred restore-om.
 
 Podrobnosti: [`Documentation/SECURITY.md`](Documentation/SECURITY.md).
 
@@ -183,3 +183,7 @@ Ostane:
 - Deployment Target: `iOS 17.0`
 - Bundle Identifier: `com.anzo.MyFinance`
 - Devices: `iPhone`, dokler iPad UI ni posebej preverjen in podprt
+
+### Investment Cash Integration
+
+Buy/Sell se lahko poravna prek investicijskega cash računa. Nakup preveri razpoložljiva sredstva, prodaja pripiše neto izkupiček, oba pa ostaneta izključena iz income/expense analitike. Obstoječa V6 investicijska zgodovina se ob nadgradnji ne odšteje ponovno od casha.

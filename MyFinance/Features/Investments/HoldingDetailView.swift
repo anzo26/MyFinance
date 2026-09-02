@@ -184,7 +184,7 @@ struct HoldingDetailView: View {
                 transactionToDelete = nil
             }
         } message: {
-            Text("Izračun količine, povprečne nabavne cene in P&L se bo po brisanju ponovno izračunal.")
+            Text("Izračun količine, povprečne nabavne cene in P&L se bo ponovno izračunal. Če je bila transakcija poravnana prek investicijskega računa, se bo ustrezno spremenilo tudi njegovo cash stanje.")
         }
         .alert(
             "Spremembe ni mogoče shraniti",
@@ -370,8 +370,11 @@ struct HoldingDetailView: View {
 
     private func transactionSubtitle(_ transaction: InvestmentTransaction) -> String {
         let dateText = transaction.date.formatted(date: .abbreviated, time: .omitted)
-        guard !amountsHidden else { return "\(dateText) · ******" }
-        return "\(dateText) · \(quantityString(transaction.quantity)) × \(MoneyFormatter.string(transaction.pricePerUnit, currencyCode: holding.currencyCode))"
+        let settlementText = transaction.settlementMode == .cashAccount
+            ? (transaction.account?.name ?? "investicijski račun")
+            : "brez vpliva na račun"
+        guard !amountsHidden else { return "\(dateText) · \(settlementText) · ******" }
+        return "\(dateText) · \(quantityString(transaction.quantity)) × \(MoneyFormatter.string(transaction.pricePerUnit, currencyCode: holding.currencyCode)) · \(settlementText)"
     }
 
     private func protectedSignedMoney(_ value: Decimal) -> String {

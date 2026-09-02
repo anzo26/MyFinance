@@ -75,7 +75,7 @@ Features/
 - `GoalService` — napredek, milestones, roki in potreben mesečni prispevek.
 - `LocalInsightService` — lokalni, deterministični vpogledi.
 - `DataIntegrityService` — preverjanje povezav pred brisanjem računov in kategorij.
-- `BackupService` — V1–V6 serializacija, validacija, šifriranje in replace restore.
+- `BackupService` — V1–V7 serializacija, validacija, šifriranje in replace restore.
 - `PersistenceController` — enotna konfiguracija trenutne SwiftData sheme in avtomatske lightweight migracije.
 - `BiometricAuthService` — LocalAuthentication.
 - `SeedService` — privzete kategorije.
@@ -130,7 +130,7 @@ Vpogledi se ne shranjujejo in ne spreminjajo finančnih podatkov.
 
 `DataIntegrityService` centralizira preverjanje povezav:
 
-- račun → transakcije, transferji, snapshots, recurring pravila, cilji in povezane investicijske pozicije,
+- račun → transakcije, transferji, snapshots, recurring pravila, cilji, povezane investicijske pozicije in settlement zgodovina,
 - kategorija → transakcije in recurring pravila.
 
 Računa z vezano investicijsko pozicijo ni mogoče trajno izbrisati. Če gre za račun vrste `Investicije`, vrste ni mogoče spremeniti, dokler povezave ne odstraniš ali pozicije ne prestaviš.
@@ -139,15 +139,16 @@ UI pred destruktivno operacijo uporabi summary in uporabnika usmeri v arhiviranj
 
 ## 9. Backup
 
-V6 payload vsebuje:
+V7 payload vsebuje:
 
 - vse persistentne finančne modele, vključno z `Asset`, `Liability`, `Holding` in `InvestmentTransaction`,
+- settlement mode in settlement account za posamezen Buy/Sell,
 - osnovno valuto,
 - opcijski veljaven privzeti račun.
 
-Pred izvozom in pred restore-om se preverijo ID-ji, vrste, zneski, povezave, valute, datumske meje in struktura transferjev. Restore je replace operacija z enim persistence boundaryjem in rollbackom ob napaki.
+Pred izvozom in pred restore-om se preverijo ID-ji, vrste, zneski, povezave, valute, datumske meje, struktura transferjev ter veljavnost investicijske poravnave. Restore je replace operacija z enim persistence boundaryjem in rollbackom ob napaki.
 
-Stare payload verzije 1–5 ostanejo obnovljive. V6 dodatno validira celotno investicijsko zgodovino, povezan račun in pravilo, da arhivirana pozicija nima odprte količine.
+Stare payload verzije 1–6 ostanejo obnovljive. V6 investicijske transakcije so ob restore-u cash-neutral, V7 pa dodatno validira settlement account in način poravnave.
 
 ## 10. Zasebnost
 
@@ -160,3 +161,9 @@ Stare payload verzije 1–5 ostanejo obnovljive. V6 dodatno validira celotno inv
 3. razširiti investicijsko analitiko brez spreminjanja audit buy/sell jedra,
 4. omejiti polno nalaganje vseh transakcij, ko bo količina podatkov večja,
 5. zamenjati `fatalError` ob odpiranju store-a z uporabniku prijaznim recovery tokom.
+
+## Investment cash settlement
+
+`Holding.account` je privzeti broker za nove posle, medtem ko `InvestmentTransaction.account` shrani dejanski račun posamezne poravnave. `FinanceCalculator.balance` združi običajne `FinanceTransaction` dogodke in samo tiste investicijske transakcije, ki imajo `settlementMode == .cashAccount`. External/legacy posli so cash-neutral.
+
+To prepreči dve napaki: Buy/Sell se ne pojavita med prihodki/odhodki, sprememba privzetega brokerja pa ne spremeni zgodovinskih stanj računov.

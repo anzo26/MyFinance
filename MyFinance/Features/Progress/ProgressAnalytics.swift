@@ -3,6 +3,7 @@ import Foundation
 final class ProgressAnalytics {
     let accounts: [Account]
     let transactions: [FinanceTransaction]
+    let investmentTransactions: [InvestmentTransaction]
     let period: ProgressPeriod
     let selectedDate: Date
     let baseCurrency: String
@@ -12,6 +13,7 @@ final class ProgressAnalytics {
     init(
         accounts: [Account],
         transactions: [FinanceTransaction],
+        investmentTransactions: [InvestmentTransaction] = [],
         period: ProgressPeriod,
         selectedDate: Date,
         baseCurrency: String,
@@ -20,6 +22,7 @@ final class ProgressAnalytics {
     ) {
         self.accounts = accounts
         self.transactions = transactions
+        self.investmentTransactions = investmentTransactions
         self.period = period
         self.selectedDate = selectedDate
         self.baseCurrency = baseCurrency
@@ -56,6 +59,7 @@ final class ProgressAnalytics {
     lazy var netWorth: Decimal = FinanceCalculator.netWorth(
         accounts: accounts,
         transactions: transactions,
+        investmentTransactions: investmentTransactions,
         upTo: periodRange.end,
         calendar: calendar
     )
@@ -64,6 +68,7 @@ final class ProgressAnalytics {
         let startNetWorth = FinanceCalculator.netWorth(
             accounts: accounts,
             transactions: transactions,
+            investmentTransactions: investmentTransactions,
             upTo: periodRange.start.addingTimeInterval(-1),
             calendar: calendar
         )
@@ -209,9 +214,9 @@ final class ProgressAnalytics {
 
     private func makeNetWorthSubtitle() -> String {
         switch period {
-        case .month: return "Gibanje skozi izbrani mesec"
-        case .year: return "Gibanje skozi izbrano leto"
-        case .all: return "Dolgoročni razvoj premoženja"
+        case .month: return "Gibanje denarnih stanj skozi izbrani mesec"
+        case .year: return "Gibanje denarnih stanj skozi izbrano leto"
+        case .all: return "Dolgoročni razvoj stanja računov"
         }
     }
 
@@ -229,7 +234,10 @@ final class ProgressAnalytics {
     private var earliestDataDate: Date {
         let accountDates = accounts.map(\.createdAt)
         let transactionDates = transactions.map(\.date)
-        return (accountDates + transactionDates).min() ?? now
+        let investmentDates = investmentTransactions
+            .filter { $0.settlementMode == .cashAccount }
+            .map(\.date)
+        return (accountDates + transactionDates + investmentDates).min() ?? now
     }
 
     private func makeNetWorthHistory(range: DateInterval) -> [ProgressNetWorthPoint] {
@@ -332,6 +340,7 @@ final class ProgressAnalytics {
             value: FinanceCalculator.netWorth(
                 accounts: accounts,
                 transactions: transactions,
+                investmentTransactions: investmentTransactions,
                 upTo: date,
                 calendar: calendar
             )

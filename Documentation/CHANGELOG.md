@@ -1,3 +1,13 @@
+## V2 Milestone 3.1 — Investment Cash Integration
+
+- Buy/Sell lahko poravnata znesek neposredno prek računa vrste `Investicije`.
+- Buy pred shranjevanjem preveri razpoložljiva sredstva in pokaže stanje po nakupu.
+- Dodan je hiter predizpolnjen transfer za financiranje brokerskega računa.
+- Vsaka poravnava shrani svoj zgodovinski account link; sprememba holdingovega privzetega računa ne prepiše zgodovine.
+- V6 investicijska zgodovina ostane cash-neutral po nadgradnji.
+- Backup V7 shrani settlement mode in settlement account ter še naprej obnavlja V1–V6.
+- Testni paket je razširjen na 84 testnih metod.
+
 # Changelog
 
 ## V2 investments — Unreleased

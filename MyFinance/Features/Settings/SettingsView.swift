@@ -279,13 +279,13 @@ struct SettingsView: View {
                 } header: {
                     Text("Backup in podatki")
                 } footer: {
-                    Text("Backup je zaščiten z geslom. V6 vključuje tudi investicije, njihove nakupe/prodaje ter ročno premoženje in obveznosti. Geslo se ne shrani v aplikacijo; brez njega backupa ni mogoče obnoviti. Face ID, videz in nastavitev skritih zneskov ostanejo vezani na napravo.")
+                    Text("Backup je zaščiten z geslom. V7 vključuje tudi investicije, njihove nakupe/prodaje, povezavo poravnave z investicijskim računom ter ročno premoženje in obveznosti. Geslo se ne shrani v aplikacijo; brez njega backupa ni mogoče obnoviti. Face ID, videz in nastavitev skritih zneskov ostanejo vezani na napravo.")
                 }
 
                 Section("O aplikaciji") {
                     LabeledContent("Različica", value: appVersionText)
                     LabeledContent("Shranjevanje", value: "Lokalno / SwiftData")
-                    LabeledContent("Backup", value: "Šifriran · V6")
+                    LabeledContent("Backup", value: "Šifriran · V7")
                     LabeledContent("Bančne povezave", value: "Ne")
                     LabeledContent("Strežnik", value: "Ne")
                 }

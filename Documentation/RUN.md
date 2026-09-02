@@ -35,17 +35,17 @@ Product → Build
 Product → Test (Cmd-U)
 ```
 
-Po vključitvi V2 investments milestone-a pričakuj **76 unit testov**.
+Po vključitvi V2 investment cash integration milestone-a pričakuj **84 unit testov**.
 
 ## Backup smoke test
 
 1. Ustvari račun, recurring pravilo, cilj, asset, liability in investicijsko pozicijo.
 2. Poziciji dodaj vsaj en nakup in eno delno prodajo ter posodobi trenutno ceno.
 3. Nastavi valuto in privzeti račun.
-4. Izvozi V6 `.myfinancebackup` z najmanj 12-znakovnim geslom.
+4. Izvozi V7 `.myfinancebackup` z najmanj 12-znakovnim geslom.
 5. Spremeni ali izbriši podatke.
 6. Obnovi backup.
-7. Preveri račune, recurring, cilje, asset, liability, holding, buy/sell zgodovino, P&L, valuto in privzeti račun.
+7. Preveri račune, recurring, cilje, asset, liability, holding, buy/sell zgodovino, settlement račune, brokerski cash, P&L, valuto in privzeti račun.
 8. Preveri, da Face ID/appearance/privacy nastavitve niso bile prepisane.
 9. Dodatno preveri restore starega V5 backupa na simulatorju/testni kopiji; replace restore namerno odstrani holdings, ki jih stari backup ne vsebuje.
 

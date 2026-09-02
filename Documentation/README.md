@@ -9,7 +9,8 @@
 | `V1_SCOPE.md` | implementiran V1.5 obseg in meje |
 | `V2_FOUNDATION.md` | prvi V2 podatkovni milestone, migracija in varnostne meje |
 | `V2_WEALTH_MANAGEMENT.md` | Backup V5, asset/liability CRUD in wealth UI |
-| `V2_INVESTMENTS.md` | Holdings, buy/sell audit zgodovina, P&L, Backup V6 in investicijski UX |
+| `V2_INVESTMENTS.md` | Holdings, buy/sell audit zgodovina, P&L in investicijski UX |
+| `V2_INVESTMENT_CASH_INTEGRATION.md` | Settlement account, preverjanje sredstev, cash-neutral legacy podatki in Backup V7 |
 | `SECURITY.md` | app lock, privacy in šifriran backup |
 | `TEST_CHECKLIST.md` | release/regresijski checklist |
 | `BRANCHING.md` | Git workflow |

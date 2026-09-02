@@ -233,6 +233,47 @@ final class WealthCalculatorTests: XCTestCase {
         XCTAssertEqual(liability.currencyCode, "EUR")
     }
 
+    func testSettledInvestmentPurchaseMovesCashIntoHoldingAndOnlyFeeReducesNetWorth() {
+        let broker = Account(
+            name: "Broker",
+            type: .investments,
+            openingBalance: 1_000,
+            createdAt: date(2026, 1, 1)
+        )
+        let holding = Holding(
+            name: "ETF",
+            type: .etf,
+            currentPrice: 90,
+            priceUpdatedAt: date(2026, 1, 10),
+            account: broker
+        )
+        let buy = InvestmentTransaction(
+            type: .buy,
+            quantity: 10,
+            pricePerUnit: 90,
+            fee: 5,
+            date: date(2026, 1, 10),
+            holding: holding,
+            settlementMode: .cashAccount,
+            account: broker
+        )
+
+        let result = WealthCalculator.summary(
+            accounts: [broker],
+            transactions: [],
+            assets: [],
+            liabilities: [],
+            holdings: [holding],
+            investmentTransactions: [buy],
+            asOf: date(2026, 1, 11),
+            calendar: calendar
+        )
+
+        XCTAssertEqual(result.positiveAccountBalances, 95)
+        XCTAssertEqual(result.investmentValue, 900)
+        XCTAssertEqual(result.netWorth, 995)
+    }
+
     private var calendar: Calendar {
         var value = Calendar(identifier: .gregorian)
         value.timeZone = TimeZone(secondsFromGMT: 0)!

@@ -50,7 +50,7 @@ Geslo ni shranjeno. Pozabljenega gesla aplikacija ne more obnoviti.
 
 ## 5. Payload version 6
 
-V6 vsebuje:
+V7 vsebuje:
 
 - račune, kategorije, transakcije in snapshots,
 - recurring pravila,
@@ -118,3 +118,7 @@ Trenutni V2 development build ne zagotavlja:
 - cloud key managementa.
 
 Pred App Store objavo preveri aktualne Apple zahteve za encryption export compliance, privacy disclosure in LocalAuthentication.
+
+## Backup V7 settlement podatki
+
+V7 šifrira tudi način poravnave investicijske transakcije in ID settlement računa. Stari V6 backupi ostanejo obnovljivi in se obravnavajo kot cash-neutral investicijska zgodovina.

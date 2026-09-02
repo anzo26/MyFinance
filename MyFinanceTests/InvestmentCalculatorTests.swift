@@ -306,6 +306,39 @@ final class InvestmentCalculatorTests: XCTestCase {
         XCTAssertEqual(summary.marketValue, 1_200)
     }
 
+    func testInvestmentTransactionCashImpactRespectsSettlementMode() {
+        let account = Account(name: "Broker", type: .investments)
+        let holding = Holding(name: "ETF", type: .etf, currentPrice: 100, account: account)
+        let settledBuy = InvestmentTransaction(
+            type: .buy,
+            quantity: 2,
+            pricePerUnit: 100,
+            fee: 5,
+            holding: holding,
+            settlementMode: .cashAccount,
+            account: account
+        )
+        let settledSell = InvestmentTransaction(
+            type: .sell,
+            quantity: 1,
+            pricePerUnit: 120,
+            fee: 2,
+            holding: holding,
+            settlementMode: .cashAccount,
+            account: account
+        )
+        let externalBuy = InvestmentTransaction(
+            type: .buy,
+            quantity: 1,
+            pricePerUnit: 50,
+            holding: holding
+        )
+
+        XCTAssertEqual(settledBuy.accountCashImpact, -205)
+        XCTAssertEqual(settledSell.accountCashImpact, 118)
+        XCTAssertEqual(externalBuy.accountCashImpact, 0)
+    }
+
     private var calendar: Calendar {
         var value = Calendar(identifier: .gregorian)
         value.timeZone = TimeZone(secondsFromGMT: 0)!

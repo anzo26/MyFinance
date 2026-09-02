@@ -100,9 +100,9 @@ Current V2 schema (10 modelov)
 
 Tako se izognemo nepotrebnim staged schema checksumom med internim V2 razvojem. Ko bo V2 prvič izdan na `main`, se takrat zamrzne njegova release schema kot izhodišče za vse prihodnje V2.x/V3 migracije.
 
-## Backup V6
+## Backup V7
 
-V6 payload vedno vsebuje:
+V7 payload vedno vsebuje:
 
 - `holdings`,
 - `investmentTransactions`.
@@ -116,7 +116,7 @@ Polji sta Codable-optional samo zaradi dekodiranja V1–V5 backupov. Pred izvozo
 - kronološka zgodovina brez oversella,
 - arhiviran holding ima količino 0.
 
-Restore ostaja **replace**, ne merge. Obnovitev V5 backupa zato namerno odstrani V6 investicijske podatke, ker jih zgodovinski backup ni vseboval.
+Restore ostaja **replace**, ne merge. Obnovitev V5 backupa zato namerno odstrani investicijske podatke, ker jih zgodovinski backup ni vseboval. V6 restore ohrani investicijsko zgodovino, vendar jo obravnava kot cash-neutral.
 
 ## Current net worth
 
@@ -157,6 +157,10 @@ Brez price history ni mogoče pošteno rekonstruirati historical market value po
 9. Posodobi samo current price in preveri, da quantity/cost basis ostaneta enaka.
 10. Zapri pozicijo z full sell, nato jo arhiviraj in ponovno aktiviraj.
 11. Preveri current net worth na Dashboardu/Wealth pred in po spremembi cene.
-12. Izvozi V6 backup, spremeni investicijske podatke in restore-aj; holding, account link in celotna buy/sell zgodovina se morajo povrniti.
+12. Izvozi V7 backup, spremeni investicijske podatke in restore-aj; holding, account link in celotna buy/sell zgodovina se morajo povrniti.
 13. Na simulatorju/testni kopiji restore-aj V5 backup in preveri, da se holdings odstranijo kot del replace restore semantike.
-14. Zaženi vseh 76 unit testov.
+14. Zaženi vseh 84 unit testov.
+
+## Milestone 3.1
+
+Povezava Buy/Sell z brokerskim cash stanjem, legacy kompatibilnost in Backup V7 so podrobno opisani v `V2_INVESTMENT_CASH_INTEGRATION.md`.

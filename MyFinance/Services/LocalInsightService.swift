@@ -22,7 +22,8 @@ enum LocalInsightService {
 
     static func makeInsights(
         analytics: ProgressAnalytics,
-        goals: [FinancialGoal]
+        goals: [FinancialGoal],
+        investmentTransactions: [InvestmentTransaction] = []
     ) -> [LocalInsight] {
         let hasCurrentActivity = analytics.cashFlow.income > 0 || analytics.cashFlow.expenses > 0
 
@@ -33,6 +34,7 @@ enum LocalInsightService {
                 let goalInsight = makeGoalInsight(
                     goals: goals,
                     transactions: analytics.transactions,
+                    investmentTransactions: investmentTransactions,
                     asOf: analytics.periodRange.end,
                     calendar: analytics.calendar
                 )
@@ -73,6 +75,7 @@ enum LocalInsightService {
             let goalInsight = makeGoalInsight(
                 goals: goals,
                 transactions: analytics.transactions,
+                investmentTransactions: investmentTransactions,
                 asOf: analytics.periodRange.end,
                 calendar: analytics.calendar
             )
@@ -386,6 +389,7 @@ enum LocalInsightService {
     private static func makeGoalInsight(
         goals: [FinancialGoal],
         transactions: [FinanceTransaction],
+        investmentTransactions: [InvestmentTransaction],
         asOf date: Date,
         calendar: Calendar
     ) -> LocalInsight? {
@@ -398,6 +402,7 @@ enum LocalInsightService {
                 snapshot: GoalService.snapshot(
                     for: goal,
                     transactions: transactions,
+                    investmentTransactions: investmentTransactions,
                     asOf: date,
                     calendar: calendar
                 )
@@ -467,6 +472,7 @@ enum LocalInsightService {
         if let monthly = GoalService.requiredMonthlyContribution(
             for: closest.goal,
             transactions: transactions,
+            investmentTransactions: investmentTransactions,
             asOf: date,
             calendar: calendar
         ), monthly > 0, let targetDate = closest.goal.targetDate {

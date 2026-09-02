@@ -22,13 +22,27 @@ enum InvestmentTransactionType: String, Codable, CaseIterable, Identifiable {
     }
 }
 
+enum InvestmentSettlementMode: String, Codable, CaseIterable, Identifiable {
+    case external
+    case cashAccount
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .external: return "Brez vpliva na račun"
+        case .cashAccount: return "Prek investicijskega računa"
+        }
+    }
+}
+
 /// A buy or sell that changes a `Holding` position.
 ///
-/// Amounts are represented by quantity, price per unit and an optional fee.
-/// Cash movement in a linked investment account is intentionally not generated
-/// as an income/expense transaction, because that would distort cash-flow
-/// analytics. In this milestone the linked account is organizational and its
-/// balance should represent cash only.
+/// Quantity and cost basis are derived from this audit trail. When a trade is
+/// settled through an investment account, the transaction stores that account
+/// directly so changing the holding's default broker later never rewrites
+/// historical cash balances. Legacy V6 transactions have no settlement mode
+/// and therefore remain external (no cash impact) after automatic migration.
 @Model
 final class InvestmentTransaction: Identifiable {
     @Attribute(.unique) var id: UUID
@@ -41,7 +55,11 @@ final class InvestmentTransaction: Identifiable {
     var createdAt: Date
     var updatedAt: Date
 
+    /// Optional for additive migration from V6. `nil` means legacy/external.
+    var settlementModeRawValue: String?
+
     var holding: Holding?
+    @Relationship(deleteRule: .nullify) var account: Account?
 
     init(
         id: UUID = UUID(),
@@ -52,6 +70,8 @@ final class InvestmentTransaction: Identifiable {
         date: Date = .now,
         note: String = "",
         holding: Holding? = nil,
+        settlementMode: InvestmentSettlementMode = .external,
+        account: Account? = nil,
         createdAt: Date = .now,
         updatedAt: Date = .now
     ) {
@@ -63,6 +83,8 @@ final class InvestmentTransaction: Identifiable {
         self.date = date
         self.note = note.trimmingCharacters(in: .whitespacesAndNewlines)
         self.holding = holding
+        self.settlementModeRawValue = settlementMode.rawValue
+        self.account = settlementMode == .cashAccount ? account : nil
         self.createdAt = createdAt
         self.updatedAt = updatedAt
     }
@@ -70,6 +92,14 @@ final class InvestmentTransaction: Identifiable {
     var type: InvestmentTransactionType {
         get { InvestmentTransactionType(rawValue: typeRawValue) ?? .buy }
         set { typeRawValue = newValue.rawValue }
+    }
+
+    var settlementMode: InvestmentSettlementMode {
+        get { InvestmentSettlementMode(rawValue: settlementModeRawValue ?? "") ?? .external }
+        set {
+            settlementModeRawValue = newValue.rawValue
+            if newValue == .external { account = nil }
+        }
     }
 
     var grossAmount: Decimal {
@@ -82,6 +112,19 @@ final class InvestmentTransaction: Identifiable {
             return grossAmount + fee
         case .sell:
             return grossAmount - fee
+        }
+    }
+
+    var affectsAccountBalance: Bool {
+        settlementMode == .cashAccount && account != nil
+    }
+
+    /// Signed movement on the settlement account: buys consume cash, sells add cash.
+    var accountCashImpact: Decimal {
+        guard affectsAccountBalance else { return 0 }
+        switch type {
+        case .buy: return -cashAmount
+        case .sell: return cashAmount
         }
     }
 }

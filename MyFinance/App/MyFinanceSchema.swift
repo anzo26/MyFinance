@@ -8,7 +8,7 @@ import SwiftData
 /// can migrate automatically. Keeping one current schema avoids staged-schema
 /// checksum collisions while V2 is still being developed.
 enum MyFinanceSchema {
-    static let version = Schema.Version(3, 0, 0)
+    static let version = Schema.Version(3, 1, 0)
 
     static var models: [any PersistentModel.Type] {
         [

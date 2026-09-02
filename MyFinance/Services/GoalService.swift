@@ -22,6 +22,7 @@ enum GoalService {
     static func currentAmount(
         for goal: FinancialGoal,
         transactions: [FinanceTransaction],
+        investmentTransactions: [InvestmentTransaction] = [],
         asOf date: Date = .now,
         calendar: Calendar = .current
     ) -> Decimal {
@@ -35,6 +36,7 @@ enum GoalService {
                 FinanceCalculator.balance(
                     for: account,
                     transactions: transactions,
+                    investmentTransactions: investmentTransactions,
                     upTo: date,
                     calendar: calendar
                 ),
@@ -46,12 +48,14 @@ enum GoalService {
     static func snapshot(
         for goal: FinancialGoal,
         transactions: [FinanceTransaction],
+        investmentTransactions: [InvestmentTransaction] = [],
         asOf date: Date = .now,
         calendar: Calendar = .current
     ) -> GoalProgressSnapshot {
         let current = currentAmount(
             for: goal,
             transactions: transactions,
+            investmentTransactions: investmentTransactions,
             asOf: date,
             calendar: calendar
         )
@@ -86,12 +90,14 @@ enum GoalService {
     static func milestones(
         for goal: FinancialGoal,
         transactions: [FinanceTransaction],
+        investmentTransactions: [InvestmentTransaction] = [],
         asOf date: Date = .now,
         calendar: Calendar = .current
     ) -> [GoalMilestone] {
         let current = currentAmount(
             for: goal,
             transactions: transactions,
+            investmentTransactions: investmentTransactions,
             asOf: date,
             calendar: calendar
         )
@@ -109,6 +115,7 @@ enum GoalService {
     static func requiredMonthlyContribution(
         for goal: FinancialGoal,
         transactions: [FinanceTransaction],
+        investmentTransactions: [InvestmentTransaction] = [],
         asOf date: Date = .now,
         calendar: Calendar = .current
     ) -> Decimal? {
@@ -117,6 +124,7 @@ enum GoalService {
         let snapshot = snapshot(
             for: goal,
             transactions: transactions,
+            investmentTransactions: investmentTransactions,
             asOf: date,
             calendar: calendar
         )

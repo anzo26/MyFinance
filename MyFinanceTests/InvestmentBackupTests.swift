@@ -5,11 +5,13 @@ import XCTest
 
 @MainActor
 final class InvestmentBackupTests: XCTestCase {
-    func testVersionSixBackupRoundTripsHoldingAndTransactions() throws {
+    func testVersionSevenBackupRoundTripsSettlementAccountAndTransactions() throws {
         let account = Account(
             name: "Broker",
             type: .investments,
-            currencyCode: "EUR"
+            currencyCode: "EUR",
+            openingBalance: 2_000,
+            createdAt: date(2026, 1, 1)
         )
         let holding = Holding(
             name: "Vanguard FTSE All-World",
@@ -28,7 +30,9 @@ final class InvestmentBackupTests: XCTestCase {
             fee: 2.5,
             date: date(2026, 1, 15),
             note: "Prvi nakup",
-            holding: holding
+            holding: holding,
+            settlementMode: .cashAccount,
+            account: account
         )
         let sell = InvestmentTransaction(
             type: .sell,
@@ -37,7 +41,9 @@ final class InvestmentBackupTests: XCTestCase {
             fee: 1.5,
             date: date(2026, 7, 1),
             note: "Delna prodaja",
-            holding: holding
+            holding: holding,
+            settlementMode: .cashAccount,
+            account: account
         )
 
         let data = try BackupService.makePayloadData(
@@ -51,11 +57,15 @@ final class InvestmentBackupTests: XCTestCase {
         )
         let payload = try BackupService.decodePayloadData(data)
 
-        XCTAssertEqual(payload.version, 6)
+        XCTAssertEqual(payload.version, 7)
         XCTAssertEqual(payload.holdings?.count, 1)
         XCTAssertEqual(payload.holdings?.first?.symbol, "VWCE")
         XCTAssertEqual(payload.holdings?.first?.accountID, account.id)
         XCTAssertEqual(payload.investmentTransactions?.count, 2)
+        XCTAssertTrue(payload.investmentTransactions?.allSatisfy {
+            $0.settlementModeRawValue == InvestmentSettlementMode.cashAccount.rawValue
+                && $0.accountID == account.id
+        } ?? false)
 
         let container = try PersistenceController.makeContainer(inMemory: true)
         let context = container.mainContext
@@ -68,6 +78,18 @@ final class InvestmentBackupTests: XCTestCase {
         XCTAssertEqual(restoredHolding.symbol, "VWCE")
         XCTAssertEqual(restoredHolding.account?.name, "Broker")
         XCTAssertEqual(restoredTransactions.count, 2)
+        XCTAssertTrue(restoredTransactions.allSatisfy {
+            $0.settlementMode == .cashAccount && $0.account?.id == account.id
+        })
+        XCTAssertEqual(
+            FinanceCalculator.balance(
+                for: try XCTUnwrap(restoredHolding.account),
+                transactions: [],
+                investmentTransactions: restoredTransactions,
+                upTo: date(2026, 8, 30)
+            ),
+            1_046
+        )
 
         let summary = try InvestmentCalculator.positionSummary(
             for: restoredHolding,
@@ -75,6 +97,92 @@ final class InvestmentBackupTests: XCTestCase {
         )
         XCTAssertEqual(summary.quantity, 10)
         XCTAssertEqual(summary.marketValue, 1_285)
+    }
+
+    func testVersionSixRestoreKeepsLegacyInvestmentTransactionsCashNeutral() throws {
+        let accountID = UUID()
+        let holdingID = UUID()
+        let transactionID = UUID()
+        let payload = BackupPayload(
+            version: 6,
+            exportedAt: .now,
+            accounts: [
+                BackupAccount(
+                    id: accountID,
+                    name: "Broker",
+                    typeRawValue: AccountType.investments.rawValue,
+                    currencyCode: "EUR",
+                    openingBalance: 1_000,
+                    createdAt: date(2026, 1, 1),
+                    sortOrder: 0,
+                    isArchived: false
+                )
+            ],
+            categories: [],
+            transactions: [],
+            snapshots: [],
+            recurringTransactions: [],
+            goals: [],
+            assets: [],
+            liabilities: [],
+            holdings: [
+                BackupHolding(
+                    id: holdingID,
+                    name: "ETF",
+                    symbol: "ETF",
+                    typeRawValue: HoldingType.etf.rawValue,
+                    currentPrice: 100,
+                    priceUpdatedAt: date(2026, 2, 1),
+                    currencyCode: "EUR",
+                    accountID: accountID,
+                    note: "",
+                    isIncludedInNetWorth: true,
+                    sortOrder: 0,
+                    isArchived: false,
+                    createdAt: date(2026, 1, 1),
+                    updatedAt: date(2026, 2, 1)
+                )
+            ],
+            investmentTransactions: [
+                BackupInvestmentTransaction(
+                    id: transactionID,
+                    typeRawValue: InvestmentTransactionType.buy.rawValue,
+                    quantity: 5,
+                    pricePerUnit: 90,
+                    fee: 0,
+                    date: date(2026, 1, 10),
+                    note: "Legacy",
+                    holdingID: holdingID,
+                    createdAt: date(2026, 1, 10),
+                    updatedAt: date(2026, 1, 10)
+                )
+            ],
+            settings: BackupSettings(
+                baseCurrency: "EUR",
+                defaultTransactionAccountID: nil
+            )
+        )
+
+        let container = try PersistenceController.makeContainer(inMemory: true)
+        let context = container.mainContext
+        try BackupService.restore(payload: payload, context: context)
+
+        let accounts = try context.fetch(FetchDescriptor<Account>())
+        let investmentTransactions = try context.fetch(FetchDescriptor<InvestmentTransaction>())
+        let account = try XCTUnwrap(accounts.first)
+        let restored = try XCTUnwrap(investmentTransactions.first)
+
+        XCTAssertEqual(restored.settlementMode, .external)
+        XCTAssertNil(restored.account)
+        XCTAssertEqual(
+            FinanceCalculator.balance(
+                for: account,
+                transactions: [],
+                investmentTransactions: investmentTransactions,
+                upTo: date(2026, 2, 1)
+            ),
+            1_000
+        )
     }
 
     func testVersionSixRejectsOversoldInvestmentHistory() {
@@ -188,6 +296,74 @@ final class InvestmentBackupTests: XCTestCase {
                 )
             ],
             investmentTransactions: [],
+            settings: BackupSettings(
+                baseCurrency: "EUR",
+                defaultTransactionAccountID: nil
+            )
+        )
+
+        XCTAssertThrowsError(try BackupService.validate(payload: payload))
+    }
+
+    func testVersionSevenRejectsCashSettlementLinkedToNonInvestmentAccount() {
+        let accountID = UUID()
+        let holdingID = UUID()
+        let payload = BackupPayload(
+            version: 7,
+            exportedAt: .now,
+            accounts: [
+                BackupAccount(
+                    id: accountID,
+                    name: "TRR",
+                    typeRawValue: AccountType.checking.rawValue,
+                    currencyCode: "EUR",
+                    openingBalance: 1_000,
+                    createdAt: date(2026, 1, 1),
+                    sortOrder: 0,
+                    isArchived: false
+                )
+            ],
+            categories: [],
+            transactions: [],
+            snapshots: [],
+            recurringTransactions: [],
+            goals: [],
+            assets: [],
+            liabilities: [],
+            holdings: [
+                BackupHolding(
+                    id: holdingID,
+                    name: "ETF",
+                    symbol: "ETF",
+                    typeRawValue: HoldingType.etf.rawValue,
+                    currentPrice: 100,
+                    priceUpdatedAt: date(2026, 2, 1),
+                    currencyCode: "EUR",
+                    accountID: nil,
+                    note: "",
+                    isIncludedInNetWorth: true,
+                    sortOrder: 0,
+                    isArchived: false,
+                    createdAt: date(2026, 1, 1),
+                    updatedAt: date(2026, 2, 1)
+                )
+            ],
+            investmentTransactions: [
+                BackupInvestmentTransaction(
+                    id: UUID(),
+                    typeRawValue: InvestmentTransactionType.buy.rawValue,
+                    quantity: 1,
+                    pricePerUnit: 100,
+                    fee: 0,
+                    date: date(2026, 1, 10),
+                    note: "",
+                    holdingID: holdingID,
+                    settlementModeRawValue: InvestmentSettlementMode.cashAccount.rawValue,
+                    accountID: accountID,
+                    createdAt: date(2026, 1, 10),
+                    updatedAt: date(2026, 1, 10)
+                )
+            ],
             settings: BackupSettings(
                 baseCurrency: "EUR",
                 defaultTransactionAccountID: nil

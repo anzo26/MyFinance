@@ -207,7 +207,7 @@ final class RecurringTransactionServiceTests: XCTestCase {
         )
         let payload = try BackupService.decodePayloadData(data)
 
-        XCTAssertEqual(payload.version, 6)
+        XCTAssertEqual(payload.version, 7)
         XCTAssertEqual(payload.recurringTransactions?.count, 1)
         XCTAssertEqual(payload.recurringTransactions?.first?.id, rule.id)
         XCTAssertEqual(payload.recurringTransactions?.first?.frequencyRawValue, RecurrenceFrequency.monthly.rawValue)

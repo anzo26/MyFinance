@@ -143,8 +143,39 @@ struct BackupInvestmentTransaction: Codable {
     let date: Date
     let note: String
     let holdingID: UUID
+    // Optional for decoding V6 backups. V7 always writes both fields.
+    let settlementModeRawValue: String?
+    let accountID: UUID?
     let createdAt: Date
     let updatedAt: Date
+
+    init(
+        id: UUID,
+        typeRawValue: String,
+        quantity: Decimal,
+        pricePerUnit: Decimal,
+        fee: Decimal,
+        date: Date,
+        note: String,
+        holdingID: UUID,
+        settlementModeRawValue: String? = nil,
+        accountID: UUID? = nil,
+        createdAt: Date,
+        updatedAt: Date
+    ) {
+        self.id = id
+        self.typeRawValue = typeRawValue
+        self.quantity = quantity
+        self.pricePerUnit = pricePerUnit
+        self.fee = fee
+        self.date = date
+        self.note = note
+        self.holdingID = holdingID
+        self.settlementModeRawValue = settlementModeRawValue
+        self.accountID = accountID
+        self.createdAt = createdAt
+        self.updatedAt = updatedAt
+    }
 }
 
 struct BackupSettings: Codable, Equatable {
@@ -285,7 +316,7 @@ struct BackupDocument: FileDocument {
 enum BackupService {
     static let minimumBackupPasswordLength = 12
 
-    private static let payloadVersion = 6
+    private static let payloadVersion = 7
     private static let minimumSupportedPayloadVersion = 1
     private static let envelopeFormat = "com.myfinance.encrypted-backup"
     private static let envelopeVersion = 1
@@ -474,6 +505,8 @@ enum BackupService {
                     date: $0.date,
                     note: $0.note,
                     holdingID: holdingID,
+                    settlementModeRawValue: $0.settlementMode.rawValue,
+                    accountID: $0.account?.id,
                     createdAt: $0.createdAt,
                     updatedAt: $0.updatedAt
                 )
@@ -898,6 +931,37 @@ enum BackupService {
             guard holdingByID[transaction.holdingID] != nil else {
                 throw BackupError.invalidPayload("Backup vsebuje investicijsko transakcijo brez veljavne pozicije.")
             }
+
+            let settlementMode: InvestmentSettlementMode
+            if let rawValue = transaction.settlementModeRawValue {
+                guard let decodedMode = InvestmentSettlementMode(rawValue: rawValue) else {
+                    throw BackupError.invalidPayload("Backup vsebuje neveljaven način poravnave investicijske transakcije.")
+                }
+                settlementMode = decodedMode
+            } else {
+                // V6 transactions predate cash settlement and must remain cash-neutral.
+                guard payload.version < 7 else {
+                    throw BackupError.invalidPayload("Backup V7 ne vsebuje načina poravnave investicijske transakcije.")
+                }
+                settlementMode = .external
+            }
+
+            switch settlementMode {
+            case .external:
+                if payload.version >= 7, transaction.accountID != nil {
+                    throw BackupError.invalidPayload("Backup vsebuje zunanjo investicijsko transakcijo z nepričakovanim računom.")
+                }
+            case .cashAccount:
+                guard let accountID = transaction.accountID,
+                      let account = accountByID[accountID],
+                      account.typeRawValue == AccountType.investments.rawValue else {
+                    throw BackupError.invalidPayload("Backup vsebuje investicijsko poravnavo brez veljavnega investicijskega računa.")
+                }
+                guard isOnOrAfterAccountStart(transaction.date, account: account) else {
+                    throw BackupError.invalidPayload("Backup vsebuje investicijsko poravnavo pred začetnim datumom računa.")
+                }
+            }
+
             investmentTransactionsByHolding[transaction.holdingID, default: []].append(transaction)
         }
 
@@ -1179,6 +1243,12 @@ enum BackupService {
                     throw BackupError.invalidPayload("Backup vsebuje neveljavno investicijsko transakcijo.")
                 }
 
+                let settlementMode = item.settlementModeRawValue
+                    .flatMap(InvestmentSettlementMode.init(rawValue:)) ?? .external
+                let settlementAccount = settlementMode == .cashAccount
+                    ? item.accountID.flatMap { accountMap[$0] }
+                    : nil
+
                 if let existing = oldInvestmentTransactionMap[item.id] {
                     existing.type = transactionType
                     existing.quantity = item.quantity.magnitude
@@ -1187,6 +1257,8 @@ enum BackupService {
                     existing.date = item.date
                     existing.note = item.note.trimmingCharacters(in: .whitespacesAndNewlines)
                     existing.holding = holding
+                    existing.settlementMode = settlementMode
+                    existing.account = settlementAccount
                     existing.createdAt = item.createdAt
                     existing.updatedAt = item.updatedAt
                 } else {
@@ -1200,6 +1272,8 @@ enum BackupService {
                             date: item.date,
                             note: item.note,
                             holding: holding,
+                            settlementMode: settlementMode,
+                            account: settlementAccount,
                             createdAt: item.createdAt,
                             updatedAt: item.updatedAt
                         )

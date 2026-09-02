@@ -59,11 +59,13 @@ struct DashboardView: View {
         let start = Calendar.current.startOfMonth(for: .now)
         let currentAccountNetWorth = FinanceCalculator.netWorth(
             accounts: accounts,
-            transactions: transactions
+            transactions: transactions,
+            investmentTransactions: investmentTransactions
         )
         let previousAccountNetWorth = FinanceCalculator.netWorth(
             accounts: accounts,
             transactions: transactions,
+            investmentTransactions: investmentTransactions,
             upTo: start.addingTimeInterval(-1)
         )
         return currentAccountNetWorth - previousAccountNetWorth
@@ -163,7 +165,11 @@ struct DashboardView: View {
                                     NavigationLink {
                                         AccountDetailView(account: account)
                                     } label: {
-                                        AccountRow(account: account, transactions: transactions)
+                                        AccountRow(
+                                            account: account,
+                                            transactions: transactions,
+                                            investmentTransactions: investmentTransactions
+                                        )
                                             .padding(.horizontal)
                                             .padding(.vertical, 8)
                                     }

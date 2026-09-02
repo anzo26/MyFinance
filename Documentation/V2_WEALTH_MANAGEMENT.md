@@ -49,4 +49,4 @@ Restore ostaja replace operacija. Ob obnovi starega V1–V4 backupa se trenutne 
 
 ## Naslednji milestone
 
-Investicijski milestone je implementiran in dokumentiran v `V2_INVESTMENTS.md`: `Holding`, auditable `InvestmentTransaction`, moving-average cost basis, realized/unrealized P&L, current wealth integracija in Backup V6.
+Investicijski milestone je implementiran in dokumentiran v `V2_INVESTMENTS.md`: `Holding`, auditable `InvestmentTransaction`, moving-average cost basis, realized/unrealized P&L, current wealth integracija; cash settlement in Backup V7 sta dokumentirana v `V2_INVESTMENT_CASH_INTEGRATION.md`.

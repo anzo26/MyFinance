@@ -6,6 +6,7 @@ struct GoalsView: View {
 
     @Query(sort: \FinancialGoal.sortOrder) private var goals: [FinancialGoal]
     @Query private var transactions: [FinanceTransaction]
+    @Query private var investmentTransactions: [InvestmentTransaction]
 
     @State private var showNewGoal = false
     @State private var goalToDelete: FinancialGoal?
@@ -13,13 +14,13 @@ struct GoalsView: View {
 
     private var activeGoals: [FinancialGoal] {
         goals.filter {
-            !$0.isArchived && !GoalService.snapshot(for: $0, transactions: transactions).isCompleted
+            !$0.isArchived && !GoalService.snapshot(for: $0, transactions: transactions, investmentTransactions: investmentTransactions).isCompleted
         }
     }
 
     private var completedGoals: [FinancialGoal] {
         goals.filter {
-            !$0.isArchived && GoalService.snapshot(for: $0, transactions: transactions).isCompleted
+            !$0.isArchived && GoalService.snapshot(for: $0, transactions: transactions, investmentTransactions: investmentTransactions).isCompleted
         }
     }
 
@@ -118,6 +119,7 @@ struct GoalsView: View {
             GoalProgressCard(
                 goal: goal,
                 transactions: transactions,
+                investmentTransactions: investmentTransactions,
                 showsDetails: true
             )
             .padding(.vertical, 4)
