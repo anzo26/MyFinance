@@ -2,7 +2,7 @@
 
 ## Namen
 
-Ta milestone prvič izpostavi V2 `Asset` in `Liability` modela uporabniku. Predhodni V2 foundation ostane nespremenjen: schema verzija je še vedno `MyFinanceSchemaV2`, zato ta korak ne potrebuje nove SwiftData migracije.
+Ta milestone prvič izpostavi V2 `Asset` in `Liability` modela uporabniku. V času tega milestone-a je uporabljal foundation V2 shemo. Investments milestone pozneje poenostavi še neizdane razvojne schema korake v eno trenutno shemo z avtomatsko lightweight migracijo; podatkovni model `Asset`/`Liability` pri tem ostane nespremenjen.
 
 ## Dodano
 
@@ -24,7 +24,7 @@ Ta milestone prvič izpostavi V2 `Asset` in `Liability` modela uporabniku. Predh
 - Postavka z `isIncludedInNetWorth == false` se vodi v aplikaciji, vendar se ne všteva v neto premoženje.
 - Arhivirana postavka se privzeto ne všteva v current wealth summary.
 - Vse V2 wealth postavke morajo biti v osnovni valuti aplikacije. FX pretvorbe še niso podprte.
-- Investicije, ETF-ji, delnice in kriptovalute še ne uporabljajo `Asset`; dobijo ločene `Holding` modele v naslednjem milestone-u.
+- Investicije, ETF-ji, delnice in kriptovalute ne uporabljajo `Asset`; ločeni `Holding` modeli so implementirani v naslednjem milestone-u `V2_INVESTMENTS.md`.
 
 ## Pomembna omejitev zgodovine
 
@@ -49,10 +49,4 @@ Restore ostaja replace operacija. Ob obnovi starega V1–V4 backupa se trenutne 
 
 ## Naslednji milestone
 
-Naslednji V2 sklop naj uvede investicijske pozicije:
-
-1. `Holding` in `PositionTransaction`,
-2. nakup/prodajo ter količino in povprečno nabavno ceno,
-3. ročni current price oziroma valuation,
-4. osnovni unrealized/realized P&L,
-5. vključitev holdings v `WealthCalculator` in Backup V6.
+Investicijski milestone je implementiran in dokumentiran v `V2_INVESTMENTS.md`: `Holding`, auditable `InvestmentTransaction`, moving-average cost basis, realized/unrealized P&L, current wealth integracija in Backup V6.

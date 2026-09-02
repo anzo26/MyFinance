@@ -1,5 +1,18 @@
 # Changelog
 
+## V2 investments — Unreleased
+
+- trenutna V2 SwiftData schema razširjena z `Holding` in `InvestmentTransaction`; uporabljen je avtomatski lightweight migration brez staged V3 plana,
+- dodana modela `Holding` in `InvestmentTransaction` z audit-first buy/sell zgodovino,
+- dodan `InvestmentCalculator` z moving-average cost basis, provizijami, realized/unrealized P&L in zaščito pred oversellom,
+- dodani zasloni za portfelj, pozicijo, nakup/prodajo, urejanje investicije in hitro posodobitev trenutne cene,
+- trenutna vrednost investicij je vključena v `WealthCalculator`, Dashboard in Wealth pregled,
+- povezani investicijski račun je organizacijski cash račun; UI opozori pred dvojnim štetjem portfelja,
+- brisanje računa je blokirano, kadar je nanj vezana pozicija; vrste takega računa ni mogoče spremeniti stran od `Investicije`,
+- dodan Backup payload V6 z holdings in investicijskimi transakcijami ter restore podporo za V1–V6,
+- dodana validacija celotne investicijske zgodovine, povezanega investicijskega računa in arhiviranih zaprtih pozicij,
+- testni paket razširjen na 76 unit testov.
+
 ## V2 wealth management — Unreleased
 
 - dodan `WealthView` z bruto sredstvi, obveznostmi in neto premoženjem,

@@ -13,6 +13,7 @@ struct AccountListView: View {
     @Query private var snapshots: [BalanceSnapshot]
     @Query private var recurringTransactions: [RecurringTransaction]
     @Query private var goals: [FinancialGoal]
+    @Query private var holdings: [Holding]
 
     @State private var showEditor = false
     @State private var editingAccount: Account?
@@ -184,7 +185,8 @@ struct AccountListView: View {
             transactions: transactions,
             snapshots: snapshots,
             recurringTransactions: recurringTransactions,
-            goals: goals
+            goals: goals,
+            holdings: holdings
         )
 
         guard !dependencies.hasDependencies else {
@@ -217,6 +219,9 @@ struct AccountListView: View {
         }
         if dependencies.goalCount > 0 {
             reasons.append("finančne cilje")
+        }
+        if dependencies.holdingCount > 0 {
+            reasons.append("investicijske pozicije")
         }
 
         let reasonText = reasons.joined(separator: ", ")

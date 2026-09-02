@@ -1,15 +1,15 @@
-# Implementation status — V2 wealth management
+# Implementation status — V2 investments
 
 ## Trenutno stanje
 
-Projekt temelji na stabilni V1.5.4 osnovi in ima zaključena prva dva V2 razvojna milestone-a:
+Projekt temelji na stabilni V1.5.4 osnovi in ima zaključene tri V2 razvojne milestone-e:
 
-- eksplicitni `VersionedSchema` in migracijski plan V1 → V2,
-- modela `Asset` in `Liability`,
-- `WealthCalculator`,
-- Backup V5 z restore podporo za payload verzije 1–5,
-- asset/liability CRUD vmesnik z arhiviranjem in brisanjem,
-- Dashboard net worth vključuje ročno premoženje in obveznosti.
+- ena trenutna SwiftData schema z avtomatsko lightweight migracijo iz V1.5.4 in internega Wealth store-a,
+- `Asset` in `Liability` z wealth management UI,
+- `Holding` in `InvestmentTransaction` z auditable buy/sell zgodovino,
+- `InvestmentCalculator` za quantity, moving-average cost basis, realized/unrealized P&L in provizije,
+- current net worth vključuje račune + ročno premoženje + investicije − obveznosti,
+- Backup V6 z restore podporo za payload verzije 1–6.
 
 ## Tehnični podatki
 
@@ -18,9 +18,20 @@ Projekt temelji na stabilni V1.5.4 osnovi in ima zaključena prva dva V2 razvojn
 - brez third-party paketov,
 - shared scheme `MyFinance`,
 - test target `MyFinanceTests`,
-- 60 unit test metod,
-- payload backup version 5,
-- SwiftData current schema `MyFinanceSchemaV2`.
+- 76 unit test metod,
+- payload backup version 6,
+- SwiftData current schema `MyFinanceSchema` (`Schema.Version(3, 0, 0)`), brez staged migration plana med neizdanimi V2 milestone-i.
+
+## Ključni investicijski invarianti
+
+- količina in cost basis se ne shranjujeta kot ročno popravljiv povzetek, temveč se izračunata iz buy/sell zgodovine,
+- prodaja ne sme preseči količine, razpoložljive na datum transakcije,
+- buy fee je del nabavne vrednosti; sell fee zmanjša realized izkupiček,
+- odprte pozicije ni mogoče arhivirati,
+- arhiviranje zaprte pozicije ne izbriše realized P&L zgodovine,
+- povezan račun mora biti vrste `Investicije`,
+- stanje povezanega računa predstavlja brokerski cash in se šteje ločeno od tržne vrednosti pozicij,
+- tržna cena je ročno vnesena v osnovni valuti aplikacije.
 
 ## Release gate za ta milestone
 
@@ -32,16 +43,17 @@ Product → Build
 Product → Test
 ```
 
-Nato preveri `V2_WEALTH_MANAGEMENT.md` QA scenarije in celoten `TEST_CHECKLIST.md` na simulatorju ter fizičnem iPhonu.
+Nato izvedi investicijske scenarije v `V2_INVESTMENTS.md` in celoten `TEST_CHECKLIST.md` na simulatorju ter fizičnem iPhonu.
 
 ## Znane omejitve
 
-- ni backenda, bank synca ali iCloud synca,
-- ni večvalutnega izračuna in menjalnih tečajev,
-- investicijske pozicije/holdings še niso modelirane,
-- ročno premoženje nima zgodovine cenitev,
-- obseg podatkov se trenutno analizira in filtrira predvsem v pomnilniku.
+- ni market-data API-ja ali samodejnega osveževanja cen,
+- ni FX pretvorb in multi-currency portfelja,
+- ni zgodovine cen oziroma valuation snapshots za holdings,
+- historical Progress net-worth trend zato še ne more pravilno prikazati pretekle tržne vrednosti portfelja,
+- buy/sell dogodki ne ustvarjajo `FinanceTransaction`; brokerski račun je v tem milestone-u cash-only organizacijska povezava,
+- ni dividend, splitov, davčnih lotov ali FIFO-specifične davčne analitike.
 
 ## Naslednji korak
 
-Holding model, pozicijske transakcije, osnovni P&L in Backup V6.
+Valuation/price history in naprednejša portfolio analiza, pri čemer ostaneta buy/sell audit zgodovina in current P&L jedro nespremenjena.

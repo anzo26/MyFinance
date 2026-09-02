@@ -2,7 +2,7 @@
 
 Local-first iOS aplikacija za osebne finance, denarni tok, ponavljajoče transakcije, finančne cilje in razvoj premoženja.
 
-**Status:** V2 wealth management — development on top of V1.5.4
+**Status:** V2 investments — development on top of V1.5.4
 **Platforma:** iPhone, iOS 17+
 **UI:** SwiftUI
 **Persistenca:** SwiftData
@@ -24,6 +24,7 @@ Local-first iOS aplikacija za osebne finance, denarni tok, ponavljajoče transak
 - Face ID / Touch ID / geslo naprave,
 - skrivanje finančnih zneskov,
 - ročno premoženje in obveznosti z vključitvijo v neto premoženje,
+- investicijske pozicije z nakupi, prodajami, ročno trenutno ceno ter realized/unrealized P&L,
 - šifriran, verzioniran backup in restore.
 
 Vsi finančni podatki ostanejo v lokalnem SwiftData store-u. Aplikacija nima uporabniških računov, strežnika, bančnega synca ali iCloud sinhronizacije.
@@ -71,6 +72,7 @@ SwiftData Models
       ├── DataIntegrityService
       ├── PersistenceController
       ├── WealthCalculator
+      ├── InvestmentCalculator
       ├── BackupService
       └── BiometricAuthService
       │
@@ -92,6 +94,8 @@ Podrobnosti: [`Documentation/ARCHITECTURE.md`](Documentation/ARCHITECTURE.md).
 | `FinancialGoal` | finančni cilj z ročnim ali account-based napredkom |
 | `Asset` | ročno vrednoteno nefinančno premoženje za V2 |
 | `Liability` | dolg oziroma druga finančna obveznost za V2 |
+| `Holding` | investicijska pozicija z ročnim trenutnim vrednotenjem |
+| `InvestmentTransaction` | audit zgodovina nakupov in prodaj pozicije |
 
 `LocalInsight` je presentation model in ni SwiftData entiteta. Vpogledi se vedno izračunajo sproti.
 
@@ -118,7 +122,7 @@ Product → Build
 Product → Test (Cmd-U)
 ```
 
-Trenutni V2 milestone vsebuje **60 unit testov**: 55 iz potrjenega V2 foundation koraka ter 5 novih testov za Backup V5 in restore wealth podatkov. Pokriti ostajajo tudi finančni izračuni, prenosi, migracija, recurring schedule, cilji, lokalni vpogledi, data-integrity povezave ter backup/restore.
+Trenutni V2 milestone vsebuje **76 unit testov**. Poleg obstoječih finančnih pravil pokrivajo avtomatsko migracijo iz V1.5.4 in internega Wealth store-a, izračun količine in moving-average cost basis, realized/unrealized P&L, preprečevanje oversella, vključitev investicij v neto premoženje, data-integrity povezave ter Backup V6/restore.
 
 Ročni regresijski scenariji: [`Documentation/TEST_CHECKLIST.md`](Documentation/TEST_CHECKLIST.md).
 
@@ -132,9 +136,9 @@ Backup uporablja:
 - 256-bitni ključ,
 - AES-256-GCM,
 - format `.myfinancebackup`,
-- payload version 5 z združljivostjo za stare payload verzije 1–4.
+- payload version 6 z restore podporo za stare payload verzije 1–5.
 
-V5 backup vsebuje finančne modele, vključno z `Asset` in `Liability`, osnovno valuto in veljaven privzeti račun za hiter vnos. Face ID, videz in nastavitev skritih zneskov ostanejo nastavitve posamezne naprave. Payload se validira že pred izvozom in ponovno pred restore-om.
+V6 backup vsebuje finančne modele, vključno z `Asset`, `Liability`, `Holding` in zgodovino `InvestmentTransaction`, osnovno valuto in veljaven privzeti račun za hiter vnos. Face ID, videz in nastavitev skritih zneskov ostanejo nastavitve posamezne naprave. Payload se validira že pred izvozom in ponovno pred restore-om.
 
 Podrobnosti: [`Documentation/SECURITY.md`](Documentation/SECURITY.md).
 
@@ -145,10 +149,12 @@ Podrobnosti: [`Documentation/SECURITY.md`](Documentation/SECURITY.md).
 - brez backenda in uporabniških računov,
 - brez iCloud synca,
 - brez menjalnih tečajev in večvalutnega net worth izračuna,
-- investicijski račun je še navaden račun; holdings in donosnost niso modelirani,
+- tržne cene investicij se vnašajo ročno; ni market-data API-ja,
+- investicijski račun predstavlja brokerski cash, nakupi/prodaje pa trenutno ne ustvarjajo ločenega cash-ledger dogodka,
+- brez zgodovine tržnih cen, zato historical net-worth trend še ne vključuje zgodovinskega vrednotenja portfelja,
 - brez widgetov in Apple Watch podpore.
 
-Naslednji V2 sklop so holdings in transakcije investicijskih pozicij, osnovni P&L ter vključitev teh podatkov v wealth summary in naslednjo verzijo backupa.
+Naslednji V2 sklop je naprednejša investicijska analitika: valuation/price history, portfolio trend in izboljšana zgodovinska donosnost brez spreminjanja audit zgodovine nakupov/prodaj.
 
 ## Projektna struktura
 

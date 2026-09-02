@@ -1,0 +1,2712 @@
+diff --git a/Documentation/ARCHITECTURE.md b/Documentation/ARCHITECTURE.md
+index 1f61116..9a5797d 100644
+--- a/Documentation/ARCHITECTURE.md
++++ b/Documentation/ARCHITECTURE.md
+@@ -75,7 +75,7 @@ Features/
+ - `GoalService` — napredek, milestones, roki in potreben mesečni prispevek.
+ - `LocalInsightService` — lokalni, deterministični vpogledi.
+ - `DataIntegrityService` — preverjanje povezav pred brisanjem računov in kategorij.
+-- `BackupService` — V1–V6 serializacija, validacija, šifriranje in replace restore.
++- `BackupService` — V1–V7 serializacija, validacija, šifriranje in replace restore.
+ - `PersistenceController` — enotna konfiguracija trenutne SwiftData sheme in avtomatske lightweight migracije.
+ - `BiometricAuthService` — LocalAuthentication.
+ - `SeedService` — privzete kategorije.
+@@ -130,7 +130,7 @@ Vpogledi se ne shranjujejo in ne spreminjajo finančnih podatkov.
+ 
+ `DataIntegrityService` centralizira preverjanje povezav:
+ 
+-- račun → transakcije, transferji, snapshots, recurring pravila, cilji in povezane investicijske pozicije,
++- račun → transakcije, transferji, snapshots, recurring pravila, cilji, povezane investicijske pozicije in settlement zgodovina,
+ - kategorija → transakcije in recurring pravila.
+ 
+ Računa z vezano investicijsko pozicijo ni mogoče trajno izbrisati. Če gre za račun vrste `Investicije`, vrste ni mogoče spremeniti, dokler povezave ne odstraniš ali pozicije ne prestaviš.
+@@ -139,15 +139,16 @@ UI pred destruktivno operacijo uporabi summary in uporabnika usmeri v arhiviranj
+ 
+ ## 9. Backup
+ 
+-V6 payload vsebuje:
++V7 payload vsebuje:
+ 
+ - vse persistentne finančne modele, vključno z `Asset`, `Liability`, `Holding` in `InvestmentTransaction`,
++- settlement mode in settlement account za posamezen Buy/Sell,
+ - osnovno valuto,
+ - opcijski veljaven privzeti račun.
+ 
+-Pred izvozom in pred restore-om se preverijo ID-ji, vrste, zneski, povezave, valute, datumske meje in struktura transferjev. Restore je replace operacija z enim persistence boundaryjem in rollbackom ob napaki.
++Pred izvozom in pred restore-om se preverijo ID-ji, vrste, zneski, povezave, valute, datumske meje, struktura transferjev ter veljavnost investicijske poravnave. Restore je replace operacija z enim persistence boundaryjem in rollbackom ob napaki.
+ 
+-Stare payload verzije 1–5 ostanejo obnovljive. V6 dodatno validira celotno investicijsko zgodovino, povezan račun in pravilo, da arhivirana pozicija nima odprte količine.
++Stare payload verzije 1–6 ostanejo obnovljive. V6 investicijske transakcije so ob restore-u cash-neutral, V7 pa dodatno validira settlement account in način poravnave.
+ 
+ ## 10. Zasebnost
+ 
+@@ -160,3 +161,9 @@ Stare payload verzije 1–5 ostanejo obnovljive. V6 dodatno validira celotno inv
+ 3. razširiti investicijsko analitiko brez spreminjanja audit buy/sell jedra,
+ 4. omejiti polno nalaganje vseh transakcij, ko bo količina podatkov večja,
+ 5. zamenjati `fatalError` ob odpiranju store-a z uporabniku prijaznim recovery tokom.
++
++## Investment cash settlement
++
++`Holding.account` je privzeti broker za nove posle, medtem ko `InvestmentTransaction.account` shrani dejanski račun posamezne poravnave. `FinanceCalculator.balance` združi običajne `FinanceTransaction` dogodke in samo tiste investicijske transakcije, ki imajo `settlementMode == .cashAccount`. External/legacy posli so cash-neutral.
++
++To prepreči dve napaki: Buy/Sell se ne pojavita med prihodki/odhodki, sprememba privzetega brokerja pa ne spremeni zgodovinskih stanj računov.
+diff --git a/Documentation/CHANGELOG.md b/Documentation/CHANGELOG.md
+index f761849..baf3880 100644
+--- a/Documentation/CHANGELOG.md
++++ b/Documentation/CHANGELOG.md
+@@ -1,3 +1,13 @@
++## V2 Milestone 3.1 — Investment Cash Integration
++
++- Buy/Sell lahko poravnata znesek neposredno prek računa vrste `Investicije`.
++- Buy pred shranjevanjem preveri razpoložljiva sredstva in pokaže stanje po nakupu.
++- Dodan je hiter predizpolnjen transfer za financiranje brokerskega računa.
++- Vsaka poravnava shrani svoj zgodovinski account link; sprememba holdingovega privzetega računa ne prepiše zgodovine.
++- V6 investicijska zgodovina ostane cash-neutral po nadgradnji.
++- Backup V7 shrani settlement mode in settlement account ter še naprej obnavlja V1–V6.
++- Testni paket je razširjen na 84 testnih metod.
++
+ # Changelog
+ 
+ ## V2 investments — Unreleased
+diff --git a/Documentation/IMPLEMENTATION_STATUS.md b/Documentation/IMPLEMENTATION_STATUS.md
+index 0790405..2b8581e 100644
+--- a/Documentation/IMPLEMENTATION_STATUS.md
++++ b/Documentation/IMPLEMENTATION_STATUS.md
+@@ -9,7 +9,7 @@ Projekt temelji na stabilni V1.5.4 osnovi in ima zaključene tri V2 razvojne mil
+ - `Holding` in `InvestmentTransaction` z auditable buy/sell zgodovino,
+ - `InvestmentCalculator` za quantity, moving-average cost basis, realized/unrealized P&L in provizije,
+ - current net worth vključuje račune + ročno premoženje + investicije − obveznosti,
+-- Backup V6 z restore podporo za payload verzije 1–6.
++- Backup V7 z restore podporo za payload verzije 1–7.
+ 
+ ## Tehnični podatki
+ 
+@@ -18,7 +18,7 @@ Projekt temelji na stabilni V1.5.4 osnovi in ima zaključene tri V2 razvojne mil
+ - brez third-party paketov,
+ - shared scheme `MyFinance`,
+ - test target `MyFinanceTests`,
+-- 76 unit test metod,
++- 84 unit test metod,
+ - payload backup version 6,
+ - SwiftData current schema `MyFinanceSchema` (`Schema.Version(3, 0, 0)`), brez staged migration plana med neizdanimi V2 milestone-i.
+ 
+@@ -57,3 +57,7 @@ Nato izvedi investicijske scenarije v `V2_INVESTMENTS.md` in celoten `TEST_CHECK
+ ## Naslednji korak
+ 
+ Valuation/price history in naprednejša portfolio analiza, pri čemer ostaneta buy/sell audit zgodovina in current P&L jedro nespremenjena.
++
++## V2 Milestone 3.1 — Investment Cash Integration
++
++Implementirano: settlement account na Buy/Sell, preverjanje sredstev, projected cash UX, hiter transfer, account-integrity, cash-neutral V6 kompatibilnost in Backup V7.
+diff --git a/Documentation/README.md b/Documentation/README.md
+index 6f966ae..77ad958 100644
+--- a/Documentation/README.md
++++ b/Documentation/README.md
+@@ -9,7 +9,8 @@
+ | `V1_SCOPE.md` | implementiran V1.5 obseg in meje |
+ | `V2_FOUNDATION.md` | prvi V2 podatkovni milestone, migracija in varnostne meje |
+ | `V2_WEALTH_MANAGEMENT.md` | Backup V5, asset/liability CRUD in wealth UI |
+-| `V2_INVESTMENTS.md` | Holdings, buy/sell audit zgodovina, P&L, Backup V6 in investicijski UX |
++| `V2_INVESTMENTS.md` | Holdings, buy/sell audit zgodovina, P&L in investicijski UX |
++| `V2_INVESTMENT_CASH_INTEGRATION.md` | Settlement account, preverjanje sredstev, cash-neutral legacy podatki in Backup V7 |
+ | `SECURITY.md` | app lock, privacy in šifriran backup |
+ | `TEST_CHECKLIST.md` | release/regresijski checklist |
+ | `BRANCHING.md` | Git workflow |
+diff --git a/Documentation/RUN.md b/Documentation/RUN.md
+index cc0af79..c08b552 100644
+--- a/Documentation/RUN.md
++++ b/Documentation/RUN.md
+@@ -35,17 +35,17 @@ Product → Build
+ Product → Test (Cmd-U)
+ ```
+ 
+-Po vključitvi V2 investments milestone-a pričakuj **76 unit testov**.
++Po vključitvi V2 investment cash integration milestone-a pričakuj **84 unit testov**.
+ 
+ ## Backup smoke test
+ 
+ 1. Ustvari račun, recurring pravilo, cilj, asset, liability in investicijsko pozicijo.
+ 2. Poziciji dodaj vsaj en nakup in eno delno prodajo ter posodobi trenutno ceno.
+ 3. Nastavi valuto in privzeti račun.
+-4. Izvozi V6 `.myfinancebackup` z najmanj 12-znakovnim geslom.
++4. Izvozi V7 `.myfinancebackup` z najmanj 12-znakovnim geslom.
+ 5. Spremeni ali izbriši podatke.
+ 6. Obnovi backup.
+-7. Preveri račune, recurring, cilje, asset, liability, holding, buy/sell zgodovino, P&L, valuto in privzeti račun.
++7. Preveri račune, recurring, cilje, asset, liability, holding, buy/sell zgodovino, settlement račune, brokerski cash, P&L, valuto in privzeti račun.
+ 8. Preveri, da Face ID/appearance/privacy nastavitve niso bile prepisane.
+ 9. Dodatno preveri restore starega V5 backupa na simulatorju/testni kopiji; replace restore namerno odstrani holdings, ki jih stari backup ne vsebuje.
+ 
+diff --git a/Documentation/SECURITY.md b/Documentation/SECURITY.md
+index a367122..509805b 100644
+--- a/Documentation/SECURITY.md
++++ b/Documentation/SECURITY.md
+@@ -50,7 +50,7 @@ Geslo ni shranjeno. Pozabljenega gesla aplikacija ne more obnoviti.
+ 
+ ## 5. Payload version 6
+ 
+-V6 vsebuje:
++V7 vsebuje:
+ 
+ - račune, kategorije, transakcije in snapshots,
+ - recurring pravila,
+@@ -118,3 +118,7 @@ Trenutni V2 development build ne zagotavlja:
+ - cloud key managementa.
+ 
+ Pred App Store objavo preveri aktualne Apple zahteve za encryption export compliance, privacy disclosure in LocalAuthentication.
++
++## Backup V7 settlement podatki
++
++V7 šifrira tudi način poravnave investicijske transakcije in ID settlement računa. Stari V6 backupi ostanejo obnovljivi in se obravnavajo kot cash-neutral investicijska zgodovina.
+diff --git a/Documentation/TEST_CHECKLIST.md b/Documentation/TEST_CHECKLIST.md
+index a832c9c..bfcc0e9 100644
+--- a/Documentation/TEST_CHECKLIST.md
++++ b/Documentation/TEST_CHECKLIST.md
+@@ -4,7 +4,7 @@
+ 
+ - [ ] `Product → Clean Build Folder`.
+ - [ ] `Product → Build` brez opozoril, ki jih je povzročila nova koda.
+-- [ ] `Product → Test` — vseh **76 testov** zelenih.
++- [ ] `Product → Test` — vseh **84 testov** zelenih.
+ - [ ] Preveri target membership novih app in testnih datotek.
+ 
+ ## 2. Core smoke test
+@@ -111,15 +111,15 @@
+ - [ ] Če ima povezani investicijski račun cash stanje, UI opozori na možno dvojno štetje.
+ - [ ] Hidden amounts prikrije portfolio, P&L in opozorilni znesek brokerskega računa.
+ 
+-## 12. Backup V6
++## 12. Backup V7
+ 
+ - [ ] Izvoz z geslom pod 12 znaki ni dovoljen.
+-- [ ] V6 izvoz vključuje assets, liabilities, holdings in investment transactions.
+-- [ ] V6 zavrne holding, povezan z računom, ki ni vrste `Investicije`.
+-- [ ] V6 zavrne oversold investicijsko zgodovino in odprt arhiviran holding.
++- [ ] V7 izvoz vključuje assets, liabilities, holdings in investment transactions.
++- [ ] V7 zavrne holding, povezan z računom, ki ni vrste `Investicije`.
++- [ ] V7 zavrne oversold investicijsko zgodovino in odprt arhiviran holding.
+ - [ ] Restore z napačnim geslom ne spremeni podatkov.
+ - [ ] Restore poškodovane datoteke ne spremeni podatkov.
+-- [ ] V6 obnovi recurring pravila, cilje, wealth podatke, holdings, buy/sell zgodovino, osnovno valuto in privzeti račun.
++- [ ] V7 obnovi recurring pravila, cilje, wealth podatke, holdings, buy/sell zgodovino, osnovno valuto in privzeti račun.
+ - [ ] Face ID, appearance in hidden-amount nastavitev po restore-u ostanejo lokalne.
+ - [ ] Stari V1–V5 backup se še vedno obnovi.
+ - [ ] V5 replace restore odstrani trenutne holdings/investment transactions.
+@@ -137,9 +137,21 @@
+ 
+ ## 14. Milestone gate
+ 
+-- [ ] Vseh **76 unit testov** je uspešnih.
++- [ ] Vseh **84 unit testov** je uspešnih.
+ - [ ] Targeted Device Family je iPhone, razen če je iPad posebej testiran.
+ - [ ] Commit vključuje `project.pbxproj`, nove `Investments` view/model/service datoteke ter investicijske teste.
+-- [ ] V6 backup + restore sta preverjena na fizičnem telefonu.
++- [ ] V7 backup + restore sta preverjena na fizičnem telefonu.
+ - [ ] V1–V5 restore kompatibilnost je smoke-testana.
+ - [ ] Milestone commit/push na `develop` naredi po uspešnem QA; `develop → main` šele ob končnem V2 release gate-u.
++
++## 13. Investment cash settlement
++
++- [ ] Settled Buy zmanjša brokerski cash za `quantity × price + fee`.
++- [ ] Settled Sell poveča brokerski cash za `quantity × price − fee`.
++- [ ] Buy z nezadostnimi sredstvi je blokiran in pokaže manjkajoči znesek.
++- [ ] Hiter transfer predizpolni ciljni brokerski račun in manjkajoči znesek.
++- [ ] External/legacy Buy/Sell ne vpliva na stanje računa.
++- [ ] Buy/Sell ne spremeni income, expense, savings-rate ali category analytics.
++- [ ] Menjava holdingovega privzetega računa ne spremeni account linka starih poravnav.
++- [ ] Account detail prikaže investicijske poravnave ločeno od običajnih transakcij.
++- [ ] V6 restore ohrani investicijsko zgodovino cash-neutral.
+diff --git a/Documentation/V2_INVESTMENTS.md b/Documentation/V2_INVESTMENTS.md
+index c0138eb..0432a04 100644
+--- a/Documentation/V2_INVESTMENTS.md
++++ b/Documentation/V2_INVESTMENTS.md
+@@ -100,9 +100,9 @@ Current V2 schema (10 modelov)
+ 
+ Tako se izognemo nepotrebnim staged schema checksumom med internim V2 razvojem. Ko bo V2 prvič izdan na `main`, se takrat zamrzne njegova release schema kot izhodišče za vse prihodnje V2.x/V3 migracije.
+ 
+-## Backup V6
++## Backup V7
+ 
+-V6 payload vedno vsebuje:
++V7 payload vedno vsebuje:
+ 
+ - `holdings`,
+ - `investmentTransactions`.
+@@ -116,7 +116,7 @@ Polji sta Codable-optional samo zaradi dekodiranja V1–V5 backupov. Pred izvozo
+ - kronološka zgodovina brez oversella,
+ - arhiviran holding ima količino 0.
+ 
+-Restore ostaja **replace**, ne merge. Obnovitev V5 backupa zato namerno odstrani V6 investicijske podatke, ker jih zgodovinski backup ni vseboval.
++Restore ostaja **replace**, ne merge. Obnovitev V5 backupa zato namerno odstrani investicijske podatke, ker jih zgodovinski backup ni vseboval. V6 restore ohrani investicijsko zgodovino, vendar jo obravnava kot cash-neutral.
+ 
+ ## Current net worth
+ 
+@@ -157,6 +157,10 @@ Brez price history ni mogoče pošteno rekonstruirati historical market value po
+ 9. Posodobi samo current price in preveri, da quantity/cost basis ostaneta enaka.
+ 10. Zapri pozicijo z full sell, nato jo arhiviraj in ponovno aktiviraj.
+ 11. Preveri current net worth na Dashboardu/Wealth pred in po spremembi cene.
+-12. Izvozi V6 backup, spremeni investicijske podatke in restore-aj; holding, account link in celotna buy/sell zgodovina se morajo povrniti.
++12. Izvozi V7 backup, spremeni investicijske podatke in restore-aj; holding, account link in celotna buy/sell zgodovina se morajo povrniti.
+ 13. Na simulatorju/testni kopiji restore-aj V5 backup in preveri, da se holdings odstranijo kot del replace restore semantike.
+-14. Zaženi vseh 76 unit testov.
++14. Zaženi vseh 84 unit testov.
++
++## Milestone 3.1
++
++Povezava Buy/Sell z brokerskim cash stanjem, legacy kompatibilnost in Backup V7 so podrobno opisani v `V2_INVESTMENT_CASH_INTEGRATION.md`.
+diff --git a/Documentation/V2_INVESTMENT_CASH_INTEGRATION.md b/Documentation/V2_INVESTMENT_CASH_INTEGRATION.md
+new file mode 100644
+index 0000000..ceb310e
+--- /dev/null
++++ b/Documentation/V2_INVESTMENT_CASH_INTEGRATION.md
+@@ -0,0 +1,54 @@
++# V2 Milestone 3.1 — Investment Cash Integration
++
++Ta milestone poveže investicijske nakupe in prodaje z denarnim stanjem brokerskega računa, ne da bi jih napačno obravnaval kot prihodek ali odhodek.
++
++## Finančno pravilo
++
++- `Holding.account` je privzeti brokerski račun za nove posle.
++- Vsak `InvestmentTransaction` lahko shrani svoj settlement account.
++- **Buy**: cash račun se zmanjša za `quantity × price + fee`.
++- **Sell**: cash račun se poveča za `quantity × price − fee`.
++- Buy/Sell nikoli ne vstopata v income/expense ali category analytics.
++- Sprememba privzetega računa na holdingu ne spremeni zgodovinskih settlement računov.
++
++## Obstoječe pozicije in kompatibilnost
++
++Transakcije, ustvarjene pred tem milestone-om (Backup V6 / schema 3.0), nimajo settlement načina. Po avtomatski migraciji se obravnavajo kot **external** in zato ne spremenijo cash stanja. S tem nadgradnja ne odšteje obstoječih nakupov še enkrat.
++
++Pri novi poziciji sta na voljo dve poti:
++
++1. **Obstoječa pozicija** — priporočeno pri prvem uvozu portfelja; shrani cost basis, ne spremeni cash računa.
++2. **Nov nakup** — zahteva aktivni račun vrste `Investicije`, preveri razpoložljiva sredstva in spremeni cash stanje.
++
++## UX pravila
++
++- Buy editor pokaže skupni strošek, razpoložljivo stanje in stanje po nakupu.
++- Če sredstev ni dovolj, je `Shrani` onemogočen in prikazan je manjkajoči znesek.
++- Ponujen je hiter prehod v predizpolnjen prenos sredstev na brokerski račun.
++- Sell editor pokaže neto izkupiček in stanje po prodaji.
++- Možno je izbrati `Brez vpliva na račun` za uvoženo zgodovino.
++- Podrobnosti investicijskega računa imajo ločeno sekcijo `Investicijske poravnave`.
++- Arhiviran račun ostane veljaven za zgodovinsko transakcijo, novih poravnav pa nanj ni mogoče ustvariti.
++- `Skrij zneske` skrije tudi strošek posla, razpoložljivi cash, projected cash in manjkajoča sredstva.
++
++## Backup V7
++
++Backup V7 poleg V6 investicijskih podatkov shrani še:
++
++- `settlementModeRawValue`,
++- `accountID` za posamezen Buy/Sell.
++
++Restore ostaja združljiv z V1–V6. V6 investicijske transakcije se ob restore-u obravnavajo kot external/cash-neutral.
++
++## QA scenarij
++
++1. Broker račun: 1.000 EUR cash.
++2. Buy: 10 × 90 EUR + 5 EUR fee.
++3. Po nakupu mora biti cash 95 EUR in market value pri ceni 90 EUR = 900 EUR.
++4. Neto premoženje mora biti 995 EUR; izguba 5 EUR je samo fee.
++5. Poskus novega Buy > 95 EUR mora biti blokiran.
++6. Prenesi sredstva na Broker iz drugega računa in preveri, da Buy postane dovoljen.
++7. Sell 2 × 120 EUR − 5 EUR fee mora cash povečati za 235 EUR.
++8. Income/expense analytics se zaradi Buy/Sell ne smejo spremeniti.
++9. Spremeni holdingov privzeti broker in preveri, da stare poravnave ostanejo na originalnem računu.
++10. Naredi Backup V7, restore in preveri settlement account ter cash balance.
+diff --git a/Documentation/V2_WEALTH_MANAGEMENT.md b/Documentation/V2_WEALTH_MANAGEMENT.md
+index 92d8c14..19a4411 100644
+--- a/Documentation/V2_WEALTH_MANAGEMENT.md
++++ b/Documentation/V2_WEALTH_MANAGEMENT.md
+@@ -49,4 +49,4 @@ Restore ostaja replace operacija. Ob obnovi starega V1–V4 backupa se trenutne
+ 
+ ## Naslednji milestone
+ 
+-Investicijski milestone je implementiran in dokumentiran v `V2_INVESTMENTS.md`: `Holding`, auditable `InvestmentTransaction`, moving-average cost basis, realized/unrealized P&L, current wealth integracija in Backup V6.
++Investicijski milestone je implementiran in dokumentiran v `V2_INVESTMENTS.md`: `Holding`, auditable `InvestmentTransaction`, moving-average cost basis, realized/unrealized P&L, current wealth integracija; cash settlement in Backup V7 sta dokumentirana v `V2_INVESTMENT_CASH_INTEGRATION.md`.
+diff --git a/MyFinance/App/MyFinanceSchema.swift b/MyFinance/App/MyFinanceSchema.swift
+index d7d5e31..19e59e0 100644
+--- a/MyFinance/App/MyFinanceSchema.swift
++++ b/MyFinance/App/MyFinanceSchema.swift
+@@ -8,7 +8,7 @@ import SwiftData
+ /// can migrate automatically. Keeping one current schema avoids staged-schema
+ /// checksum collisions while V2 is still being developed.
+ enum MyFinanceSchema {
+-    static let version = Schema.Version(3, 0, 0)
++    static let version = Schema.Version(3, 1, 0)
+ 
+     static var models: [any PersistentModel.Type] {
+         [
+diff --git a/MyFinance/Features/Accounts/AccountDetailView.swift b/MyFinance/Features/Accounts/AccountDetailView.swift
+index 4bfa279..5cb7de5 100644
+--- a/MyFinance/Features/Accounts/AccountDetailView.swift
++++ b/MyFinance/Features/Accounts/AccountDetailView.swift
+@@ -1,10 +1,11 @@
+-import SwiftUI
+ import SwiftData
++import SwiftUI
+ 
+ struct AccountDetailView: View {
+     let account: Account
+     @AppStorage(AppStorageKeys.amountsHidden) private var amountsHidden = false
+     @Query(sort: \FinanceTransaction.date, order: .reverse) private var allTransactions: [FinanceTransaction]
++    @Query(sort: \InvestmentTransaction.date, order: .reverse) private var allInvestmentTransactions: [InvestmentTransaction]
+ 
+     private var accountTransactions: [FinanceTransaction] {
+         allTransactions.filter {
+@@ -12,8 +13,18 @@ struct AccountDetailView: View {
+         }
+     }
+ 
++    private var investmentSettlements: [InvestmentTransaction] {
++        allInvestmentTransactions.filter {
++            $0.account?.id == account.id && $0.settlementMode == .cashAccount
++        }
++    }
++
+     private var balance: Decimal {
+-        FinanceCalculator.balance(for: account, transactions: allTransactions)
++        FinanceCalculator.balance(
++            for: account,
++            transactions: allTransactions,
++            investmentTransactions: allInvestmentTransactions
++        )
+     }
+ 
+     var body: some View {
+@@ -34,7 +45,7 @@ struct AccountDetailView: View {
+ 
+             Section("Transakcije") {
+                 if accountTransactions.isEmpty {
+-                    Text("Na tem računu še ni transakcij.")
++                    Text("Na tem računu še ni običajnih transakcij.")
+                         .foregroundStyle(.secondary)
+                 } else {
+                     ForEach(accountTransactions) { transaction in
+@@ -42,8 +53,66 @@ struct AccountDetailView: View {
+                     }
+                 }
+             }
++
++            if account.type == .investments || !investmentSettlements.isEmpty {
++                Section {
++                    if investmentSettlements.isEmpty {
++                        Text("Na tem računu še ni poravnanih investicijskih nakupov ali prodaj.")
++                            .foregroundStyle(.secondary)
++                    } else {
++                        ForEach(investmentSettlements) { transaction in
++                            if let holding = transaction.holding {
++                                NavigationLink {
++                                    HoldingDetailView(holding: holding)
++                                } label: {
++                                    settlementRow(transaction)
++                                }
++                            } else {
++                                settlementRow(transaction)
++                            }
++                        }
++                    }
++                } header: {
++                    Text("Investicijske poravnave")
++                } footer: {
++                    Text("Nakupi zmanjšajo cash stanje, prodaje ga povečajo. Ti dogodki niso prihodki ali odhodki in zato ne vplivajo na cash-flow analitiko.")
++                }
++            }
+         }
+         .navigationTitle(account.name)
+         .navigationBarTitleDisplayMode(.inline)
+     }
++
++    private func settlementRow(_ transaction: InvestmentTransaction) -> some View {
++        HStack(spacing: 12) {
++            Image(systemName: transaction.type.systemImage)
++                .foregroundStyle(transaction.type == .buy ? Color.orange : Color.green)
++                .frame(width: 34, height: 34)
++                .background(
++                    (transaction.type == .buy ? Color.orange : Color.green).opacity(0.12),
++                    in: RoundedRectangle(cornerRadius: 10, style: .continuous)
++                )
++
++            VStack(alignment: .leading, spacing: 3) {
++                Text(transaction.holding?.symbol.isEmpty == false
++                    ? transaction.holding?.symbol ?? transaction.type.title
++                    : transaction.holding?.name ?? transaction.type.title)
++                    .font(.body.weight(.medium))
++                Text("\(transaction.type.title) · \(transaction.date.formatted(date: .abbreviated, time: .omitted))")
++                    .font(.caption)
++                    .foregroundStyle(.secondary)
++            }
++
++            Spacer(minLength: 12)
++
++            Text(amountsHidden ? "******" : MoneyFormatter.signedString(
++                transaction.accountCashImpact,
++                currencyCode: account.currencyCode
++            ))
++            .font(.subheadline.weight(.semibold))
++            .foregroundStyle(transaction.accountCashImpact < 0 ? Color.orange : Color.green)
++            .monospacedDigit()
++        }
++        .padding(.vertical, 3)
++    }
+ }
+diff --git a/MyFinance/Features/Accounts/AccountEditorView.swift b/MyFinance/Features/Accounts/AccountEditorView.swift
+index 45b729f..caf1afc 100644
+--- a/MyFinance/Features/Accounts/AccountEditorView.swift
++++ b/MyFinance/Features/Accounts/AccountEditorView.swift
+@@ -7,6 +7,7 @@ struct AccountEditorView: View {
+     @AppStorage(AppStorageKeys.baseCurrency) private var baseCurrency = "EUR"
+ 
+     @Query private var holdings: [Holding]
++    @Query private var investmentTransactions: [InvestmentTransaction]
+ 
+     let account: Account?
+ 
+@@ -28,8 +29,13 @@ struct AccountEditorView: View {
+         return holdings.filter { $0.account?.id == account.id }.count
+     }
+ 
++    private var linkedSettlementCount: Int {
++        guard let account else { return 0 }
++        return investmentTransactions.filter { $0.account?.id == account.id }.count
++    }
++
+     private var accountTypeLockedToInvestments: Bool {
+-        account?.type == .investments && linkedHoldingCount > 0
++        account?.type == .investments && (linkedHoldingCount > 0 || linkedSettlementCount > 0)
+     }
+ 
+     var body: some View {
+@@ -70,7 +76,7 @@ struct AccountEditorView: View {
+                     Text("Račun")
+                 } footer: {
+                     if accountTypeLockedToInvestments {
+-                        Text("Ta račun je povezan z \(linkedHoldingCount) investicijskimi pozicijami, zato mora ostati vrste Investicije. Pozicije najprej prestavi na drug račun ali odstrani povezavo.")
++                        Text("Ta račun je povezan z investicijsko zgodovino, zato mora ostati vrste Investicije. Pred spremembo vrste prestavi pozicije in poravnave na drug račun.")
+                     }
+                 }
+ 
+@@ -146,7 +152,7 @@ struct AccountEditorView: View {
+         let trimmedName = name.trimmingCharacters(in: .whitespacesAndNewlines)
+ 
+         if accountTypeLockedToInvestments, type != .investments {
+-            saveErrorMessage = "Račun je povezan z investicijskimi pozicijami in mora ostati vrste Investicije."
++            saveErrorMessage = "Račun je povezan z investicijsko zgodovino in mora ostati vrste Investicije."
+             return
+         }
+ 
+diff --git a/MyFinance/Features/Accounts/AccountListView.swift b/MyFinance/Features/Accounts/AccountListView.swift
+index 4a64407..bfeef7d 100644
+--- a/MyFinance/Features/Accounts/AccountListView.swift
++++ b/MyFinance/Features/Accounts/AccountListView.swift
+@@ -14,6 +14,7 @@ struct AccountListView: View {
+     @Query private var recurringTransactions: [RecurringTransaction]
+     @Query private var goals: [FinancialGoal]
+     @Query private var holdings: [Holding]
++    @Query private var investmentTransactions: [InvestmentTransaction]
+ 
+     @State private var showEditor = false
+     @State private var editingAccount: Account?
+@@ -33,7 +34,11 @@ struct AccountListView: View {
+ 
+     private var activeAccountsTotal: Decimal {
+         visibleAccounts.reduce(Decimal.zero) { partial, account in
+-            partial + FinanceCalculator.balance(for: account, transactions: transactions)
++            partial + FinanceCalculator.balance(
++                for: account,
++                transactions: transactions,
++                investmentTransactions: investmentTransactions
++            )
+         }
+     }
+ 
+@@ -68,7 +73,11 @@ struct AccountListView: View {
+                     NavigationLink {
+                         AccountDetailView(account: account)
+                     } label: {
+-                        AccountRow(account: account, transactions: transactions)
++                        AccountRow(
++                            account: account,
++                            transactions: transactions,
++                            investmentTransactions: investmentTransactions
++                        )
+                     }
+                     .swipeActions(edge: .trailing) {
+                         Button("Arhiviraj") {
+@@ -93,7 +102,11 @@ struct AccountListView: View {
+                         NavigationLink {
+                             AccountDetailView(account: account)
+                         } label: {
+-                            AccountRow(account: account, transactions: transactions)
++                            AccountRow(
++                            account: account,
++                            transactions: transactions,
++                            investmentTransactions: investmentTransactions
++                        )
+                         }
+                         .swipeActions(edge: .trailing) {
+                             Button("Aktiviraj") {
+@@ -186,7 +199,8 @@ struct AccountListView: View {
+             snapshots: snapshots,
+             recurringTransactions: recurringTransactions,
+             goals: goals,
+-            holdings: holdings
++            holdings: holdings,
++            investmentTransactions: investmentTransactions
+         )
+ 
+         guard !dependencies.hasDependencies else {
+@@ -223,6 +237,9 @@ struct AccountListView: View {
+         if dependencies.holdingCount > 0 {
+             reasons.append("investicijske pozicije")
+         }
++        if dependencies.investmentTransactionCount > 0 {
++            reasons.append("investicijske poravnave")
++        }
+ 
+         let reasonText = reasons.joined(separator: ", ")
+         return "Račun \"\(accountName)\" vsebuje povezane podatke (\(reasonText)). Arhiviraj ga, da ohraniš pravilno finančno zgodovino in povezave."
+@@ -254,8 +271,19 @@ struct AccountListView: View {
+ struct AccountRow: View {
+     let account: Account
+     let transactions: [FinanceTransaction]
++    let investmentTransactions: [InvestmentTransaction]
+     @AppStorage(AppStorageKeys.amountsHidden) private var amountsHidden = false
+ 
++    init(
++        account: Account,
++        transactions: [FinanceTransaction],
++        investmentTransactions: [InvestmentTransaction] = []
++    ) {
++        self.account = account
++        self.transactions = transactions
++        self.investmentTransactions = investmentTransactions
++    }
++
+     var body: some View {
+         HStack(spacing: 12) {
+             AccountIconBadge(
+@@ -276,7 +304,11 @@ struct AccountRow: View {
+             Spacer()
+ 
+             Text(amountsHidden ? "******" : MoneyFormatter.string(
+-                FinanceCalculator.balance(for: account, transactions: transactions),
++                FinanceCalculator.balance(
++                    for: account,
++                    transactions: transactions,
++                    investmentTransactions: investmentTransactions
++                ),
+                 currencyCode: account.currencyCode
+             ))
+             .font(.body.weight(.semibold))
+diff --git a/MyFinance/Features/Dashboard/DashboardView.swift b/MyFinance/Features/Dashboard/DashboardView.swift
+index d6ec3f0..1eb2558 100644
+--- a/MyFinance/Features/Dashboard/DashboardView.swift
++++ b/MyFinance/Features/Dashboard/DashboardView.swift
+@@ -59,11 +59,13 @@ struct DashboardView: View {
+         let start = Calendar.current.startOfMonth(for: .now)
+         let currentAccountNetWorth = FinanceCalculator.netWorth(
+             accounts: accounts,
+-            transactions: transactions
++            transactions: transactions,
++            investmentTransactions: investmentTransactions
+         )
+         let previousAccountNetWorth = FinanceCalculator.netWorth(
+             accounts: accounts,
+             transactions: transactions,
++            investmentTransactions: investmentTransactions,
+             upTo: start.addingTimeInterval(-1)
+         )
+         return currentAccountNetWorth - previousAccountNetWorth
+@@ -163,7 +165,11 @@ struct DashboardView: View {
+                                     NavigationLink {
+                                         AccountDetailView(account: account)
+                                     } label: {
+-                                        AccountRow(account: account, transactions: transactions)
++                                        AccountRow(
++                                            account: account,
++                                            transactions: transactions,
++                                            investmentTransactions: investmentTransactions
++                                        )
+                                             .padding(.horizontal)
+                                             .padding(.vertical, 8)
+                                     }
+diff --git a/MyFinance/Features/Investments/HoldingDetailView.swift b/MyFinance/Features/Investments/HoldingDetailView.swift
+index 12efbbe..f9f77f2 100644
+--- a/MyFinance/Features/Investments/HoldingDetailView.swift
++++ b/MyFinance/Features/Investments/HoldingDetailView.swift
+@@ -184,7 +184,7 @@ struct HoldingDetailView: View {
+                 transactionToDelete = nil
+             }
+         } message: {
+-            Text("Izračun količine, povprečne nabavne cene in P&L se bo po brisanju ponovno izračunal.")
++            Text("Izračun količine, povprečne nabavne cene in P&L se bo ponovno izračunal. Če je bila transakcija poravnana prek investicijskega računa, se bo ustrezno spremenilo tudi njegovo cash stanje.")
+         }
+         .alert(
+             "Spremembe ni mogoče shraniti",
+@@ -370,8 +370,11 @@ struct HoldingDetailView: View {
+ 
+     private func transactionSubtitle(_ transaction: InvestmentTransaction) -> String {
+         let dateText = transaction.date.formatted(date: .abbreviated, time: .omitted)
+-        guard !amountsHidden else { return "\(dateText) · ******" }
+-        return "\(dateText) · \(quantityString(transaction.quantity)) × \(MoneyFormatter.string(transaction.pricePerUnit, currencyCode: holding.currencyCode))"
++        let settlementText = transaction.settlementMode == .cashAccount
++            ? (transaction.account?.name ?? "investicijski račun")
++            : "brez vpliva na račun"
++        guard !amountsHidden else { return "\(dateText) · \(settlementText) · ******" }
++        return "\(dateText) · \(quantityString(transaction.quantity)) × \(MoneyFormatter.string(transaction.pricePerUnit, currencyCode: holding.currencyCode)) · \(settlementText)"
+     }
+ 
+     private func protectedSignedMoney(_ value: Decimal) -> String {
+diff --git a/MyFinance/Features/Investments/HoldingEditorView.swift b/MyFinance/Features/Investments/HoldingEditorView.swift
+index 7ed7e25..c8a2148 100644
+--- a/MyFinance/Features/Investments/HoldingEditorView.swift
++++ b/MyFinance/Features/Investments/HoldingEditorView.swift
+@@ -2,6 +2,20 @@ import Foundation
+ import SwiftData
+ import SwiftUI
+ 
++private enum InitialPositionEntryMode: String, CaseIterable, Identifiable {
++    case existing
++    case purchase
++
++    var id: String { rawValue }
++
++    var title: String {
++        switch self {
++        case .existing: return "Obstoječa"
++        case .purchase: return "Nov nakup"
++        }
++    }
++}
++
+ struct HoldingEditorView: View {
+     @Environment(\.dismiss) private var dismiss
+     @Environment(\.modelContext) private var modelContext
+@@ -14,6 +28,7 @@ struct HoldingEditorView: View {
+     @Query(sort: [SortDescriptor(\Holding.sortOrder), SortDescriptor(\Holding.createdAt)])
+     private var holdings: [Holding]
+     @Query private var financeTransactions: [FinanceTransaction]
++    @Query private var investmentTransactions: [InvestmentTransaction]
+ 
+     let holding: Holding?
+ 
+@@ -26,14 +41,14 @@ struct HoldingEditorView: View {
+     @State private var note: String
+     @State private var isIncludedInNetWorth: Bool
+ 
+-    // Initial buy is only shown when creating a new holding. Existing quantity
+-    // is always changed through explicit investment transactions.
++    @State private var initialEntryMode: InitialPositionEntryMode = .existing
+     @State private var initialQuantity: Decimal
+     @State private var initialPrice: Decimal
+     @State private var initialFee: Decimal
+     @State private var initialDate: Date
+ 
+     @State private var saveErrorMessage: String?
++    @State private var showFundingTransfer = false
+ 
+     init(holding: Holding? = nil) {
+         self.holding = holding
+@@ -67,10 +82,28 @@ struct HoldingEditorView: View {
+         guard let selectedAccount else { return nil }
+         return FinanceCalculator.balance(
+             for: selectedAccount,
+-            transactions: financeTransactions
++            transactions: financeTransactions,
++            investmentTransactions: investmentTransactions,
++            upTo: holding == nil && initialEntryMode == .purchase ? initialDate : .now
+         )
+     }
+ 
++    private var initialCashAmount: Decimal {
++        initialQuantity * initialPrice + initialFee
++    }
++
++    private var initialCashShortfall: Decimal {
++        guard holding == nil,
++              initialEntryMode == .purchase,
++              let selectedAccountBalance else { return 0 }
++        return max(initialCashAmount - selectedAccountBalance, 0)
++    }
++
++    private var projectedInitialCash: Decimal? {
++        guard initialEntryMode == .purchase, let selectedAccountBalance else { return nil }
++        return selectedAccountBalance - initialCashAmount
++    }
++
+     var body: some View {
+         NavigationStack {
+             Form {
+@@ -100,30 +133,38 @@ struct HoldingEditorView: View {
+                                 .tag(account.id as UUID?)
+                         }
+                     }
++
++                    if let selectedAccount, let balance = selectedAccountBalance {
++                        LabeledContent("Cash stanje") {
++                            Text(amountsHidden ? "******" : MoneyFormatter.string(balance, currencyCode: selectedAccount.currencyCode))
++                                .monospacedDigit()
++                        }
++                    }
++
++                    if investmentAccounts.isEmpty {
++                        NavigationLink("Upravljaj račune") {
++                            AccountListView()
++                        }
++                    }
+                 } header: {
+-                    Text("Račun · neobvezno")
++                    Text("Privzeti brokerski račun")
+                 } footer: {
+                     if let selectedAccount {
+-                        let balance = selectedAccountBalance ?? 0
+-                        if balance != 0 {
+-                            let balanceText = amountsHidden
+-                                ? "denarno stanje"
+-                                : "stanje \(MoneyFormatter.string(balance, currencyCode: selectedAccount.currencyCode))"
+-                            Text("Račun \(selectedAccount.name) ima \(balanceText). To bo v neto premoženju prišteto poleg vrednosti pozicij. Poveži ga samo, če predstavlja denarna sredstva pri brokerju, ne celotne vrednosti portfelja.")
+-                        } else if selectedAccount.isArchived {
+-                            Text("Pozicija ostaja povezana z arhiviranim investicijskim računom. Nakupi in prodaje ne spreminjajo njegovega denarnega stanja.")
+-                        } else {
+-                            Text("Povezava je organizacijska. Nakupi in prodaje ne ustvarjajo prihodkov ali odhodkov; stanje računa naj predstavlja samo denarna sredstva pri brokerju.")
+-                        }
+-                    } else if investmentAccounts.isEmpty {
+-                        Text("Če želiš pozicijo povezati z brokerjem, najprej ustvari račun vrste Investicije. Povezava ni obvezna.")
++                        Text("Novi nakupi in prodaje bodo privzeto uporabljali račun \(selectedAccount.name). Stare transakcije vedno ohranijo račun, prek katerega so bile dejansko poravnane.")
+                     } else {
+-                        Text("Povezava z investicijskim računom ni obvezna. Če jo uporabiš, naj stanje računa predstavlja samo denarna sredstva pri brokerju.")
++                        Text("Račun ni obvezen za uvoz obstoječe pozicije. Za nove nakupe s preverjanjem razpoložljivih sredstev izberi račun vrste Investicije.")
+                     }
+                 }
+ 
+                 if holding == nil {
+                     Section {
++                        Picker("Začetek spremljanja", selection: $initialEntryMode) {
++                            ForEach(InitialPositionEntryMode.allCases) { mode in
++                                Text(mode.title).tag(mode)
++                            }
++                        }
++                        .pickerStyle(.segmented)
++
+                         TextField("Količina", value: $initialQuantity, format: .number)
+                             .keyboardType(.decimalPad)
+ 
+@@ -134,15 +175,68 @@ struct HoldingEditorView: View {
+                             .keyboardType(.decimalPad)
+ 
+                         DatePicker(
+-                            "Datum nakupa",
++                            initialEntryMode == .purchase ? "Datum nakupa" : "Datum pozicije",
+                             selection: $initialDate,
+                             in: ...Date.now,
+                             displayedComponents: .date
+                         )
++
++                        if initialEntryMode == .purchase {
++                            LabeledContent("Skupni strošek") {
++                                Text(amountsHidden ? "******" : MoneyFormatter.string(initialCashAmount, currencyCode: baseCurrency))
++                                    .fontWeight(.semibold)
++                                    .monospacedDigit()
++                            }
++
++                            if let selectedAccount, let balance = selectedAccountBalance {
++                                LabeledContent("Razpoložljivo") {
++                                    Text(amountsHidden ? "******" : MoneyFormatter.string(balance, currencyCode: selectedAccount.currencyCode))
++                                        .monospacedDigit()
++                                }
++
++                                if let projectedInitialCash {
++                                    LabeledContent("Po nakupu") {
++                                        Text(amountsHidden ? "******" : MoneyFormatter.string(projectedInitialCash, currencyCode: selectedAccount.currencyCode))
++                                            .fontWeight(.semibold)
++                                            .foregroundStyle(projectedInitialCash < 0 ? Color.red : Color.primary)
++                                            .monospacedDigit()
++                                    }
++                                }
++
++                                if initialDate < Calendar.current.startOfDay(for: selectedAccount.createdAt) {
++                                    Label("Datum nakupa je pred začetkom izbranega računa.", systemImage: "calendar.badge.exclamationmark")
++                                        .font(.caption)
++                                        .foregroundStyle(.orange)
++                                } else if initialCashShortfall > 0 {
++                                    Label(
++                                        amountsHidden
++                                            ? "Na računu ni dovolj sredstev."
++                                            : "Manjka \(MoneyFormatter.string(initialCashShortfall, currencyCode: selectedAccount.currencyCode)).",
++                                        systemImage: "exclamationmark.triangle.fill"
++                                    )
++                                    .font(.caption.weight(.semibold))
++                                    .foregroundStyle(.red)
++
++                                    Button {
++                                        showFundingTransfer = true
++                                    } label: {
++                                        Label("Prenesi sredstva na \(selectedAccount.name)", systemImage: "arrow.left.arrow.right")
++                                    }
++                                }
++                            } else {
++                                Label("Za nov nakup izberi investicijski račun.", systemImage: "exclamationmark.triangle")
++                                    .font(.caption)
++                                    .foregroundStyle(.orange)
++                            }
++                        }
+                     } header: {
+-                        Text("Začetni nakup")
++                        Text("Začetna pozicija")
+                     } footer: {
+-                        Text("Začetna količina se shrani kot pravi nakup. Kasnejše spremembe količine vedno vnašaj kot nov nakup ali prodajo.")
++                        if initialEntryMode == .existing {
++                            Text("Obstoječa pozicija shrani količino in nabavno vrednost, ne da bi ponovno zmanjšala današnje stanje brokerskega računa. To je priporočeno pri prvem uvozu portfelja v My Finance.")
++                        } else {
++                            Text("Nov nakup zmanjša cash na izbranem investicijskem računu za vrednost nakupa in provizijo. Ne šteje se med odhodke.")
++                        }
+                     }
+                 }
+ 
+@@ -186,6 +280,13 @@ struct HoldingEditorView: View {
+                         .disabled(!canSave)
+                 }
+             }
++            .sheet(isPresented: $showFundingTransfer) {
++                TransactionEditorView(
++                    initialType: .transfer,
++                    initialTransferAccountID: selectedAccount?.id,
++                    initialAmount: initialCashShortfall > 0 ? initialCashShortfall : nil
++                )
++            }
+             .alert(
+                 "Investicije ni mogoče shraniti",
+                 isPresented: Binding(
+@@ -205,11 +306,23 @@ struct HoldingEditorView: View {
+         guard hasName, currentPrice > 0, priceUpdatedAt <= .now else { return false }
+ 
+         if holding == nil {
+-            return initialQuantity > 0
+-                && initialPrice > 0
+-                && initialFee >= 0
+-                && initialDate <= .now
+-                && priceUpdatedAt >= Calendar.current.startOfDay(for: initialDate)
++            guard initialQuantity > 0,
++                  initialPrice > 0,
++                  initialFee >= 0,
++                  initialDate <= .now,
++                  priceUpdatedAt >= Calendar.current.startOfDay(for: initialDate) else {
++                return false
++            }
++
++            if initialEntryMode == .purchase {
++                guard let selectedAccount,
++                      !selectedAccount.isArchived,
++                      selectedAccount.type == .investments,
++                      initialDate >= Calendar.current.startOfDay(for: selectedAccount.createdAt),
++                      initialCashShortfall == 0 else {
++                    return false
++                }
++            }
+         }
+         return true
+     }
+@@ -218,8 +331,10 @@ struct HoldingEditorView: View {
+         let trimmedName = name.trimmingCharacters(in: .whitespacesAndNewlines)
+         let normalizedSymbol = symbol.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+ 
+-        guard !trimmedName.isEmpty, currentPrice > 0 else {
+-            saveErrorMessage = "Vnesi naziv in veljavno trenutno ceno."
++        guard canSave else {
++            saveErrorMessage = initialCashShortfall > 0
++                ? "Na izbranem investicijskem računu ni dovolj razpoložljivih sredstev za začetni nakup."
++                : "Preveri obvezna polja, datum in izbrani investicijski račun."
+             return
+         }
+ 
+@@ -235,15 +350,6 @@ struct HoldingEditorView: View {
+             holding.isIncludedInNetWorth = isIncludedInNetWorth
+             holding.updatedAt = .now
+         } else {
+-            guard initialQuantity > 0, initialPrice > 0, initialFee >= 0 else {
+-                saveErrorMessage = "Za novo investicijo vnesi veljavno začetno količino in nakupno ceno."
+-                return
+-            }
+-            guard priceUpdatedAt >= Calendar.current.startOfDay(for: initialDate) else {
+-                saveErrorMessage = "Datum trenutne cene ne more biti pred datumom začetnega nakupa."
+-                return
+-            }
+-
+             let nextSortOrder = (holdings.map(\.sortOrder).max() ?? -1) + 1
+             let newHolding = Holding(
+                 name: trimmedName,
+@@ -258,6 +364,8 @@ struct HoldingEditorView: View {
+                 sortOrder: nextSortOrder
+             )
+             modelContext.insert(newHolding)
++
++            let isSettledPurchase = initialEntryMode == .purchase
+             modelContext.insert(
+                 InvestmentTransaction(
+                     type: .buy,
+@@ -265,7 +373,9 @@ struct HoldingEditorView: View {
+                     pricePerUnit: initialPrice,
+                     fee: initialFee,
+                     date: min(initialDate, .now),
+-                    holding: newHolding
++                    holding: newHolding,
++                    settlementMode: isSettledPurchase ? .cashAccount : .external,
++                    account: isSettledPurchase ? selectedAccount : nil
+                 )
+             )
+         }
+diff --git a/MyFinance/Features/Investments/InvestmentTransactionEditorView.swift b/MyFinance/Features/Investments/InvestmentTransactionEditorView.swift
+index 5a932d4..4bb62ef 100644
+--- a/MyFinance/Features/Investments/InvestmentTransactionEditorView.swift
++++ b/MyFinance/Features/Investments/InvestmentTransactionEditorView.swift
+@@ -5,7 +5,11 @@ import SwiftUI
+ struct InvestmentTransactionEditorView: View {
+     @Environment(\.dismiss) private var dismiss
+     @Environment(\.modelContext) private var modelContext
++    @AppStorage(AppStorageKeys.amountsHidden) private var amountsHidden = false
+ 
++    @Query(sort: [SortDescriptor(\Account.sortOrder), SortDescriptor(\Account.createdAt)])
++    private var accounts: [Account]
++    @Query private var financeTransactions: [FinanceTransaction]
+     @Query private var allTransactions: [InvestmentTransaction]
+ 
+     let holding: Holding
+@@ -17,7 +21,10 @@ struct InvestmentTransactionEditorView: View {
+     @State private var fee: Decimal
+     @State private var date: Date
+     @State private var note: String
++    @State private var settlementMode: InvestmentSettlementMode
++    @State private var selectedAccountID: UUID?
+     @State private var saveErrorMessage: String?
++    @State private var showFundingTransfer = false
+ 
+     init(
+         holding: Holding,
+@@ -26,12 +33,41 @@ struct InvestmentTransactionEditorView: View {
+     ) {
+         self.holding = holding
+         self.transaction = transaction
++
++        let defaultAccount = holding.account.flatMap { $0.isArchived ? nil : $0 }
++        let initialSettlementMode: InvestmentSettlementMode
++        let initialAccountID: UUID?
++        if let transaction {
++            initialSettlementMode = transaction.settlementMode
++            initialAccountID = transaction.account?.id
++        } else if let defaultAccount {
++            initialSettlementMode = .cashAccount
++            initialAccountID = defaultAccount.id
++        } else {
++            initialSettlementMode = .external
++            initialAccountID = nil
++        }
++
+         _type = State(initialValue: transaction?.type ?? initialType)
+         _quantity = State(initialValue: transaction?.quantity ?? 0)
+         _pricePerUnit = State(initialValue: transaction?.pricePerUnit ?? holding.currentPrice)
+         _fee = State(initialValue: transaction?.fee ?? 0)
+         _date = State(initialValue: transaction?.date ?? .now)
+         _note = State(initialValue: transaction?.note ?? "")
++        _settlementMode = State(initialValue: initialSettlementMode)
++        _selectedAccountID = State(initialValue: initialAccountID)
++    }
++
++    private var investmentAccounts: [Account] {
++        accounts.filter { account in
++            guard account.type == .investments else { return false }
++            return !account.isArchived || account.id == transaction?.account?.id
++        }
++    }
++
++    private var selectedAccount: Account? {
++        guard let selectedAccountID else { return nil }
++        return investmentAccounts.first { $0.id == selectedAccountID }
+     }
+ 
+     private var availableQuantity: Decimal {
+@@ -54,6 +90,59 @@ struct InvestmentTransactionEditorView: View {
+         }
+     }
+ 
++    private var availableCash: Decimal? {
++        guard settlementMode == .cashAccount, let selectedAccount else { return nil }
++        return FinanceCalculator.balance(
++            for: selectedAccount,
++            transactions: financeTransactions,
++            investmentTransactions: allTransactions,
++            upTo: date,
++            excludingInvestmentTransactionID: transaction?.id
++        )
++    }
++
++    private var projectedCash: Decimal? {
++        guard let availableCash else { return nil }
++        switch type {
++        case .buy: return availableCash - cashAmount
++        case .sell: return availableCash + cashAmount
++        }
++    }
++
++    private var cashShortfall: Decimal {
++        guard type == .buy, let availableCash else { return 0 }
++        return max(cashAmount - availableCash, 0)
++    }
++
++    private var settlesThroughAccount: Binding<Bool> {
++        Binding(
++            get: { settlementMode == .cashAccount },
++            set: { enabled in
++                settlementMode = enabled ? .cashAccount : .external
++                if enabled, selectedAccountID == nil {
++                    selectedAccountID = preferredSettlementAccount?.id
++                }
++                if !enabled { selectedAccountID = nil }
++            }
++        )
++    }
++
++    private var preferredSettlementAccount: Account? {
++        if let holdingAccount = holding.account,
++           !holdingAccount.isArchived,
++           holdingAccount.type == .investments {
++            return holdingAccount
++        }
++        return investmentAccounts.first { !$0.isArchived }
++    }
++
++    private var selectedSettlementAccountIsUsable: Bool {
++        guard let selectedAccount else { return false }
++        if !selectedAccount.isArchived { return true }
++        return transaction?.account?.id == selectedAccount.id
++            && transaction?.settlementMode == .cashAccount
++    }
++
+     var body: some View {
+         NavigationStack {
+             Form {
+@@ -94,12 +183,80 @@ struct InvestmentTransactionEditorView: View {
+ 
+                 Section {
+                     LabeledContent(type == .buy ? "Skupni strošek" : "Neto izkupiček") {
+-                        Text(MoneyFormatter.string(cashAmount, currencyCode: holding.currencyCode))
++                        Text(amountsHidden ? "******" : MoneyFormatter.string(cashAmount, currencyCode: holding.currencyCode))
+                             .fontWeight(.semibold)
+                             .monospacedDigit()
+                     }
+                 }
+ 
++                Section {
++                    Toggle("Posodobi stanje investicijskega računa", isOn: settlesThroughAccount)
++
++                    if settlementMode == .cashAccount {
++                        if investmentAccounts.isEmpty {
++                            Label("Ni aktivnega investicijskega računa.", systemImage: "exclamationmark.triangle.fill")
++                                .foregroundStyle(.orange)
++                            NavigationLink("Upravljaj račune") {
++                                AccountListView()
++                            }
++                        } else {
++                            Picker("Račun", selection: $selectedAccountID) {
++                                Text("Izberi račun")
++                                    .tag(nil as UUID?)
++                                ForEach(investmentAccounts) { account in
++                                    Text(account.isArchived ? "\(account.name) · arhiviran" : account.name)
++                                        .tag(account.id as UUID?)
++                                }
++                            }
++
++                            if let selectedAccount, let availableCash {
++                                LabeledContent("Razpoložljivo") {
++                                    Text(amountsHidden ? "******" : MoneyFormatter.string(availableCash, currencyCode: selectedAccount.currencyCode))
++                                        .monospacedDigit()
++                                }
++
++                                if let projectedCash {
++                                    LabeledContent(type == .buy ? "Po nakupu" : "Po prodaji") {
++                                        Text(amountsHidden ? "******" : MoneyFormatter.string(projectedCash, currencyCode: selectedAccount.currencyCode))
++                                            .fontWeight(.semibold)
++                                            .foregroundStyle(projectedCash < 0 ? Color.red : Color.primary)
++                                            .monospacedDigit()
++                                    }
++                                }
++
++                                if date < Calendar.current.startOfDay(for: selectedAccount.createdAt) {
++                                    Label("Datum je pred začetkom izbranega računa.", systemImage: "calendar.badge.exclamationmark")
++                                        .font(.caption)
++                                        .foregroundStyle(.orange)
++                                } else if cashShortfall > 0 {
++                                    Label(
++                                        amountsHidden
++                                            ? "Na računu ni dovolj sredstev."
++                                            : "Manjka \(MoneyFormatter.string(cashShortfall, currencyCode: selectedAccount.currencyCode)).",
++                                        systemImage: "exclamationmark.triangle.fill"
++                                    )
++                                    .font(.caption.weight(.semibold))
++                                    .foregroundStyle(.red)
++
++                                    Button {
++                                        showFundingTransfer = true
++                                    } label: {
++                                        Label("Prenesi sredstva na \(selectedAccount.name)", systemImage: "arrow.left.arrow.right")
++                                    }
++                                }
++                            }
++                        }
++                    }
++                } header: {
++                    Text("Poravnava")
++                } footer: {
++                    if settlementMode == .cashAccount {
++                        Text("Nakup zmanjša cash na izbranem investicijskem računu, prodaja ga poveča. Nakup in prodaja se ne štejeta med prihodke ali odhodke.")
++                    } else {
++                        Text("Uporabi za obstoječo oziroma uvoženo zgodovino, ki je ne želiš ponovno odšteti od trenutnega stanja računa.")
++                    }
++                }
++
+                 Section("Opomba") {
+                     TextField("Neobvezno", text: $note, axis: .vertical)
+                         .multilineTextAlignment(.leading)
+@@ -117,6 +274,13 @@ struct InvestmentTransactionEditorView: View {
+                         .disabled(!canSave)
+                 }
+             }
++            .sheet(isPresented: $showFundingTransfer) {
++                TransactionEditorView(
++                    initialType: .transfer,
++                    initialTransferAccountID: selectedAccount?.id,
++                    initialAmount: cashShortfall > 0 ? cashShortfall : nil
++                )
++            }
+             .alert(
+                 "Transakcije ni mogoče shraniti",
+                 isPresented: Binding(
+@@ -134,15 +298,28 @@ struct InvestmentTransactionEditorView: View {
+     private var canSave: Bool {
+         guard quantity > 0, pricePerUnit > 0, fee >= 0, date <= .now else { return false }
+         if type == .sell, quantity > availableQuantity || fee > grossAmount { return false }
++
++        if settlementMode == .cashAccount {
++            guard let selectedAccount,
++                  selectedSettlementAccountIsUsable,
++                  selectedAccount.type == .investments,
++                  date >= Calendar.current.startOfDay(for: selectedAccount.createdAt) else {
++                return false
++            }
++            if type == .buy, cashShortfall > 0 { return false }
++        }
+         return true
+     }
+ 
+     private func save() {
+-        guard quantity > 0, pricePerUnit > 0, fee >= 0 else {
+-            saveErrorMessage = "Vnesi veljavno količino, ceno in strošek."
++        guard canSave else {
++            saveErrorMessage = cashShortfall > 0
++                ? "Na izbranem investicijskem računu ni dovolj razpoložljivih sredstev za ta nakup."
++                : "Preveri količino, ceno, datum in način poravnave."
+             return
+         }
+ 
++        let settlementAccount = settlementMode == .cashAccount ? selectedAccount : nil
+         let candidate = InvestmentTransaction(
+             id: transaction?.id ?? UUID(),
+             type: type,
+@@ -152,6 +329,8 @@ struct InvestmentTransactionEditorView: View {
+             date: min(date, .now),
+             note: note,
+             holding: holding,
++            settlementMode: settlementMode,
++            account: settlementAccount,
+             createdAt: transaction?.createdAt ?? .now,
+             updatedAt: .now
+         )
+@@ -172,6 +351,8 @@ struct InvestmentTransactionEditorView: View {
+             transaction.fee = fee.magnitude
+             transaction.date = min(date, .now)
+             transaction.note = note.trimmingCharacters(in: .whitespacesAndNewlines)
++            transaction.settlementMode = settlementMode
++            transaction.account = settlementAccount
+             transaction.updatedAt = .now
+         } else {
+             modelContext.insert(candidate)
+diff --git a/MyFinance/Features/Progress/GoalDetailView.swift b/MyFinance/Features/Progress/GoalDetailView.swift
+index 0e3be34..9fb62a5 100644
+--- a/MyFinance/Features/Progress/GoalDetailView.swift
++++ b/MyFinance/Features/Progress/GoalDetailView.swift
+@@ -5,6 +5,7 @@ struct GoalDetailView: View {
+     @AppStorage(AppStorageKeys.amountsHidden) private var amountsHidden = false
+     @Environment(\.modelContext) private var modelContext
+     @Query private var transactions: [FinanceTransaction]
++    @Query private var investmentTransactions: [InvestmentTransaction]
+ 
+     let goal: FinancialGoal
+ 
+@@ -13,11 +14,11 @@ struct GoalDetailView: View {
+     @State private var persistenceErrorMessage: String?
+ 
+     private var snapshot: GoalProgressSnapshot {
+-        GoalService.snapshot(for: goal, transactions: transactions)
++        GoalService.snapshot(for: goal, transactions: transactions, investmentTransactions: investmentTransactions)
+     }
+ 
+     private var monthlyContribution: Decimal? {
+-        GoalService.requiredMonthlyContribution(for: goal, transactions: transactions)
++        GoalService.requiredMonthlyContribution(for: goal, transactions: transactions, investmentTransactions: investmentTransactions)
+     }
+ 
+     var body: some View {
+@@ -152,7 +153,7 @@ struct GoalDetailView: View {
+             )
+ 
+             HStack(spacing: 8) {
+-                ForEach(GoalService.milestones(for: goal, transactions: transactions)) { milestone in
++                ForEach(GoalService.milestones(for: goal, transactions: transactions, investmentTransactions: investmentTransactions)) { milestone in
+                     VStack(spacing: 6) {
+                         Image(systemName: milestone.isReached ? "checkmark.circle.fill" : "circle")
+                             .font(.title3)
+diff --git a/MyFinance/Features/Progress/GoalProgressCard.swift b/MyFinance/Features/Progress/GoalProgressCard.swift
+index 22254af..dde6ed0 100644
+--- a/MyFinance/Features/Progress/GoalProgressCard.swift
++++ b/MyFinance/Features/Progress/GoalProgressCard.swift
+@@ -5,10 +5,27 @@ struct GoalProgressCard: View {
+ 
+     let goal: FinancialGoal
+     let transactions: [FinanceTransaction]
+-    var showsDetails = true
++    let investmentTransactions: [InvestmentTransaction]
++    var showsDetails: Bool
++
++    init(
++        goal: FinancialGoal,
++        transactions: [FinanceTransaction],
++        investmentTransactions: [InvestmentTransaction] = [],
++        showsDetails: Bool = true
++    ) {
++        self.goal = goal
++        self.transactions = transactions
++        self.investmentTransactions = investmentTransactions
++        self.showsDetails = showsDetails
++    }
+ 
+     private var snapshot: GoalProgressSnapshot {
+-        GoalService.snapshot(for: goal, transactions: transactions)
++        GoalService.snapshot(
++            for: goal,
++            transactions: transactions,
++            investmentTransactions: investmentTransactions
++        )
+     }
+ 
+     var body: some View {
+diff --git a/MyFinance/Features/Progress/GoalsSummaryCard.swift b/MyFinance/Features/Progress/GoalsSummaryCard.swift
+index a9ae9f6..375a9de 100644
+--- a/MyFinance/Features/Progress/GoalsSummaryCard.swift
++++ b/MyFinance/Features/Progress/GoalsSummaryCard.swift
+@@ -3,13 +3,24 @@ import SwiftUI
+ struct GoalsSummaryCard: View {
+     let goals: [FinancialGoal]
+     let transactions: [FinanceTransaction]
++    let investmentTransactions: [InvestmentTransaction]
++
++    init(
++        goals: [FinancialGoal],
++        transactions: [FinanceTransaction],
++        investmentTransactions: [InvestmentTransaction] = []
++    ) {
++        self.goals = goals
++        self.transactions = transactions
++        self.investmentTransactions = investmentTransactions
++    }
+ 
+     private var visibleGoals: [FinancialGoal] {
+         goals
+             .filter { !$0.isArchived }
+             .sorted { lhs, rhs in
+-                let lhsCompleted = GoalService.snapshot(for: lhs, transactions: transactions).isCompleted
+-                let rhsCompleted = GoalService.snapshot(for: rhs, transactions: transactions).isCompleted
++                let lhsCompleted = GoalService.snapshot(for: lhs, transactions: transactions, investmentTransactions: investmentTransactions).isCompleted
++                let rhsCompleted = GoalService.snapshot(for: rhs, transactions: transactions, investmentTransactions: investmentTransactions).isCompleted
+ 
+                 if lhsCompleted != rhsCompleted {
+                     return !lhsCompleted
+@@ -82,6 +93,7 @@ struct GoalsSummaryCard: View {
+                         GoalProgressCard(
+                             goal: goal,
+                             transactions: transactions,
++                            investmentTransactions: investmentTransactions,
+                             showsDetails: true
+                         )
+                     }
+diff --git a/MyFinance/Features/Progress/GoalsView.swift b/MyFinance/Features/Progress/GoalsView.swift
+index 0d51d88..9b92bd0 100644
+--- a/MyFinance/Features/Progress/GoalsView.swift
++++ b/MyFinance/Features/Progress/GoalsView.swift
+@@ -6,6 +6,7 @@ struct GoalsView: View {
+ 
+     @Query(sort: \FinancialGoal.sortOrder) private var goals: [FinancialGoal]
+     @Query private var transactions: [FinanceTransaction]
++    @Query private var investmentTransactions: [InvestmentTransaction]
+ 
+     @State private var showNewGoal = false
+     @State private var goalToDelete: FinancialGoal?
+@@ -13,13 +14,13 @@ struct GoalsView: View {
+ 
+     private var activeGoals: [FinancialGoal] {
+         goals.filter {
+-            !$0.isArchived && !GoalService.snapshot(for: $0, transactions: transactions).isCompleted
++            !$0.isArchived && !GoalService.snapshot(for: $0, transactions: transactions, investmentTransactions: investmentTransactions).isCompleted
+         }
+     }
+ 
+     private var completedGoals: [FinancialGoal] {
+         goals.filter {
+-            !$0.isArchived && GoalService.snapshot(for: $0, transactions: transactions).isCompleted
++            !$0.isArchived && GoalService.snapshot(for: $0, transactions: transactions, investmentTransactions: investmentTransactions).isCompleted
+         }
+     }
+ 
+@@ -118,6 +119,7 @@ struct GoalsView: View {
+             GoalProgressCard(
+                 goal: goal,
+                 transactions: transactions,
++                investmentTransactions: investmentTransactions,
+                 showsDetails: true
+             )
+             .padding(.vertical, 4)
+diff --git a/MyFinance/Features/Progress/ProgressAnalytics.swift b/MyFinance/Features/Progress/ProgressAnalytics.swift
+index add6fae..b235b54 100644
+--- a/MyFinance/Features/Progress/ProgressAnalytics.swift
++++ b/MyFinance/Features/Progress/ProgressAnalytics.swift
+@@ -3,6 +3,7 @@ import Foundation
+ final class ProgressAnalytics {
+     let accounts: [Account]
+     let transactions: [FinanceTransaction]
++    let investmentTransactions: [InvestmentTransaction]
+     let period: ProgressPeriod
+     let selectedDate: Date
+     let baseCurrency: String
+@@ -12,6 +13,7 @@ final class ProgressAnalytics {
+     init(
+         accounts: [Account],
+         transactions: [FinanceTransaction],
++        investmentTransactions: [InvestmentTransaction] = [],
+         period: ProgressPeriod,
+         selectedDate: Date,
+         baseCurrency: String,
+@@ -20,6 +22,7 @@ final class ProgressAnalytics {
+     ) {
+         self.accounts = accounts
+         self.transactions = transactions
++        self.investmentTransactions = investmentTransactions
+         self.period = period
+         self.selectedDate = selectedDate
+         self.baseCurrency = baseCurrency
+@@ -56,6 +59,7 @@ final class ProgressAnalytics {
+     lazy var netWorth: Decimal = FinanceCalculator.netWorth(
+         accounts: accounts,
+         transactions: transactions,
++        investmentTransactions: investmentTransactions,
+         upTo: periodRange.end,
+         calendar: calendar
+     )
+@@ -64,6 +68,7 @@ final class ProgressAnalytics {
+         let startNetWorth = FinanceCalculator.netWorth(
+             accounts: accounts,
+             transactions: transactions,
++            investmentTransactions: investmentTransactions,
+             upTo: periodRange.start.addingTimeInterval(-1),
+             calendar: calendar
+         )
+@@ -209,9 +214,9 @@ final class ProgressAnalytics {
+ 
+     private func makeNetWorthSubtitle() -> String {
+         switch period {
+-        case .month: return "Gibanje skozi izbrani mesec"
+-        case .year: return "Gibanje skozi izbrano leto"
+-        case .all: return "Dolgoročni razvoj premoženja"
++        case .month: return "Gibanje denarnih stanj skozi izbrani mesec"
++        case .year: return "Gibanje denarnih stanj skozi izbrano leto"
++        case .all: return "Dolgoročni razvoj stanja računov"
+         }
+     }
+ 
+@@ -229,7 +234,10 @@ final class ProgressAnalytics {
+     private var earliestDataDate: Date {
+         let accountDates = accounts.map(\.createdAt)
+         let transactionDates = transactions.map(\.date)
+-        return (accountDates + transactionDates).min() ?? now
++        let investmentDates = investmentTransactions
++            .filter { $0.settlementMode == .cashAccount }
++            .map(\.date)
++        return (accountDates + transactionDates + investmentDates).min() ?? now
+     }
+ 
+     private func makeNetWorthHistory(range: DateInterval) -> [ProgressNetWorthPoint] {
+@@ -332,6 +340,7 @@ final class ProgressAnalytics {
+             value: FinanceCalculator.netWorth(
+                 accounts: accounts,
+                 transactions: transactions,
++                investmentTransactions: investmentTransactions,
+                 upTo: date,
+                 calendar: calendar
+             )
+diff --git a/MyFinance/Features/Progress/ProgressOverviewCard.swift b/MyFinance/Features/Progress/ProgressOverviewCard.swift
+index b543845..e2812f8 100644
+--- a/MyFinance/Features/Progress/ProgressOverviewCard.swift
++++ b/MyFinance/Features/Progress/ProgressOverviewCard.swift
+@@ -10,7 +10,7 @@ struct ProgressNetWorthCard: View {
+     var body: some View {
+         VStack(alignment: .leading, spacing: 16) {
+             ProgressCardHeader(
+-                title: "Neto premoženje",
++                title: "Stanje računov",
+                 subtitle: analytics.netWorthSubtitle
+             )
+ 
+diff --git a/MyFinance/Features/Progress/ProgressView.swift b/MyFinance/Features/Progress/ProgressView.swift
+index bb51387..31ebed7 100644
+--- a/MyFinance/Features/Progress/ProgressView.swift
++++ b/MyFinance/Features/Progress/ProgressView.swift
+@@ -9,6 +9,7 @@ struct ProgressView: View {
+     @Query private var accounts: [Account]
+     @Query private var transactions: [FinanceTransaction]
+     @Query(sort: \FinancialGoal.sortOrder) private var goals: [FinancialGoal]
++    @Query private var investmentTransactions: [InvestmentTransaction]
+ 
+     @State private var period: ProgressPeriod = .month
+     @State private var selectedDate = Date.now
+@@ -24,6 +25,7 @@ struct ProgressView: View {
+         let analytics = ProgressAnalytics(
+             accounts: accounts,
+             transactions: transactions,
++            investmentTransactions: investmentTransactions,
+             period: period,
+             selectedDate: selectedDate,
+             baseCurrency: baseCurrency,
+@@ -31,7 +33,8 @@ struct ProgressView: View {
+         )
+         let insights = LocalInsightService.makeInsights(
+             analytics: analytics,
+-            goals: goals
++            goals: goals,
++            investmentTransactions: investmentTransactions
+         )
+ 
+         NavigationStack {
+@@ -47,7 +50,8 @@ struct ProgressView: View {
+ 
+                         GoalsSummaryCard(
+                             goals: goals,
+-                            transactions: transactions
++                            transactions: transactions,
++                            investmentTransactions: investmentTransactions
+                         )
+                     } else {
+                         periodControls(analytics: analytics)
+@@ -61,7 +65,8 @@ struct ProgressView: View {
+                             )
+                             GoalsSummaryCard(
+                                 goals: goals,
+-                                transactions: transactions
++                                transactions: transactions,
++                                investmentTransactions: investmentTransactions
+                             )
+                             ProgressNetWorthCard(
+                                 analytics: analytics,
+diff --git a/MyFinance/Features/Settings/SettingsView.swift b/MyFinance/Features/Settings/SettingsView.swift
+index 5448f04..a220c30 100644
+--- a/MyFinance/Features/Settings/SettingsView.swift
++++ b/MyFinance/Features/Settings/SettingsView.swift
+@@ -279,13 +279,13 @@ struct SettingsView: View {
+                 } header: {
+                     Text("Backup in podatki")
+                 } footer: {
+-                    Text("Backup je zaščiten z geslom. V6 vključuje tudi investicije, njihove nakupe/prodaje ter ročno premoženje in obveznosti. Geslo se ne shrani v aplikacijo; brez njega backupa ni mogoče obnoviti. Face ID, videz in nastavitev skritih zneskov ostanejo vezani na napravo.")
++                    Text("Backup je zaščiten z geslom. V7 vključuje tudi investicije, njihove nakupe/prodaje, povezavo poravnave z investicijskim računom ter ročno premoženje in obveznosti. Geslo se ne shrani v aplikacijo; brez njega backupa ni mogoče obnoviti. Face ID, videz in nastavitev skritih zneskov ostanejo vezani na napravo.")
+                 }
+ 
+                 Section("O aplikaciji") {
+                     LabeledContent("Različica", value: appVersionText)
+                     LabeledContent("Shranjevanje", value: "Lokalno / SwiftData")
+-                    LabeledContent("Backup", value: "Šifriran · V6")
++                    LabeledContent("Backup", value: "Šifriran · V7")
+                     LabeledContent("Bančne povezave", value: "Ne")
+                     LabeledContent("Strežnik", value: "Ne")
+                 }
+diff --git a/MyFinance/Features/Transactions/TransactionEditorView.swift b/MyFinance/Features/Transactions/TransactionEditorView.swift
+index c9f8396..87e5023 100644
+--- a/MyFinance/Features/Transactions/TransactionEditorView.swift
++++ b/MyFinance/Features/Transactions/TransactionEditorView.swift
+@@ -28,14 +28,20 @@ struct TransactionEditorView: View {
+         case note
+     }
+ 
+-    init(transaction: FinanceTransaction? = nil) {
++    init(
++        transaction: FinanceTransaction? = nil,
++        initialType: TransactionType? = nil,
++        initialAccountID: UUID? = nil,
++        initialTransferAccountID: UUID? = nil,
++        initialAmount: Decimal? = nil
++    ) {
+         self.transaction = transaction
+-        _type = State(initialValue: transaction?.type ?? .expense)
+-        _amountText = State(initialValue: Self.formatAmount(transaction?.amount))
++        _type = State(initialValue: transaction?.type ?? initialType ?? .expense)
++        _amountText = State(initialValue: Self.formatAmount(transaction?.amount ?? initialAmount))
+         _date = State(initialValue: min(transaction?.date ?? .now, .now))
+         _note = State(initialValue: transaction?.note ?? "")
+-        _accountID = State(initialValue: transaction?.account?.id)
+-        _transferAccountID = State(initialValue: transaction?.transferAccount?.id)
++        _accountID = State(initialValue: transaction?.account?.id ?? initialAccountID)
++        _transferAccountID = State(initialValue: transaction?.transferAccount?.id ?? initialTransferAccountID)
+         _categoryID = State(initialValue: transaction?.category?.id)
+     }
+ 
+@@ -583,20 +589,26 @@ struct TransactionEditorView: View {
+     private func selectDefaultAccountIfNeeded() {
+         guard transaction == nil, accountID == nil else { return }
+ 
++        // For a prefilled transfer (for example, funding a broker account),
++        // never auto-select the destination as the source account.
++        let eligibleAccounts = activeAccounts.filter { account in
++            type != .transfer || account.id != transferAccountID
++        }
++
+         if !defaultTransactionAccountID.isEmpty,
+-           let configuredAccount = activeAccounts.first(where: {
++           let configuredAccount = eligibleAccounts.first(where: {
+                $0.id.uuidString == defaultTransactionAccountID
+            }) {
+             accountID = configuredAccount.id
+             return
+         }
+ 
+-        if let checkingAccount = activeAccounts.first(where: { $0.type == .checking }) {
++        if let checkingAccount = eligibleAccounts.first(where: { $0.type == .checking }) {
+             accountID = checkingAccount.id
+             return
+         }
+ 
+-        accountID = activeAccounts.first?.id
++        accountID = eligibleAccounts.first?.id
+     }
+ 
+     private static func formatAmount(_ amount: Decimal?) -> String {
+diff --git a/MyFinance/Models/InvestmentTransaction.swift b/MyFinance/Models/InvestmentTransaction.swift
+index 371e336..58c6cfc 100644
+--- a/MyFinance/Models/InvestmentTransaction.swift
++++ b/MyFinance/Models/InvestmentTransaction.swift
+@@ -22,13 +22,27 @@ enum InvestmentTransactionType: String, Codable, CaseIterable, Identifiable {
+     }
+ }
+ 
++enum InvestmentSettlementMode: String, Codable, CaseIterable, Identifiable {
++    case external
++    case cashAccount
++
++    var id: String { rawValue }
++
++    var title: String {
++        switch self {
++        case .external: return "Brez vpliva na račun"
++        case .cashAccount: return "Prek investicijskega računa"
++        }
++    }
++}
++
+ /// A buy or sell that changes a `Holding` position.
+ ///
+-/// Amounts are represented by quantity, price per unit and an optional fee.
+-/// Cash movement in a linked investment account is intentionally not generated
+-/// as an income/expense transaction, because that would distort cash-flow
+-/// analytics. In this milestone the linked account is organizational and its
+-/// balance should represent cash only.
++/// Quantity and cost basis are derived from this audit trail. When a trade is
++/// settled through an investment account, the transaction stores that account
++/// directly so changing the holding's default broker later never rewrites
++/// historical cash balances. Legacy V6 transactions have no settlement mode
++/// and therefore remain external (no cash impact) after automatic migration.
+ @Model
+ final class InvestmentTransaction: Identifiable {
+     @Attribute(.unique) var id: UUID
+@@ -41,7 +55,11 @@ final class InvestmentTransaction: Identifiable {
+     var createdAt: Date
+     var updatedAt: Date
+ 
++    /// Optional for additive migration from V6. `nil` means legacy/external.
++    var settlementModeRawValue: String?
++
+     var holding: Holding?
++    @Relationship(deleteRule: .nullify) var account: Account?
+ 
+     init(
+         id: UUID = UUID(),
+@@ -52,6 +70,8 @@ final class InvestmentTransaction: Identifiable {
+         date: Date = .now,
+         note: String = "",
+         holding: Holding? = nil,
++        settlementMode: InvestmentSettlementMode = .external,
++        account: Account? = nil,
+         createdAt: Date = .now,
+         updatedAt: Date = .now
+     ) {
+@@ -63,6 +83,8 @@ final class InvestmentTransaction: Identifiable {
+         self.date = date
+         self.note = note.trimmingCharacters(in: .whitespacesAndNewlines)
+         self.holding = holding
++        self.settlementModeRawValue = settlementMode.rawValue
++        self.account = settlementMode == .cashAccount ? account : nil
+         self.createdAt = createdAt
+         self.updatedAt = updatedAt
+     }
+@@ -72,6 +94,14 @@ final class InvestmentTransaction: Identifiable {
+         set { typeRawValue = newValue.rawValue }
+     }
+ 
++    var settlementMode: InvestmentSettlementMode {
++        get { InvestmentSettlementMode(rawValue: settlementModeRawValue ?? "") ?? .external }
++        set {
++            settlementModeRawValue = newValue.rawValue
++            if newValue == .external { account = nil }
++        }
++    }
++
+     var grossAmount: Decimal {
+         quantity * pricePerUnit
+     }
+@@ -84,4 +114,17 @@ final class InvestmentTransaction: Identifiable {
+             return grossAmount - fee
+         }
+     }
++
++    var affectsAccountBalance: Bool {
++        settlementMode == .cashAccount && account != nil
++    }
++
++    /// Signed movement on the settlement account: buys consume cash, sells add cash.
++    var accountCashImpact: Decimal {
++        guard affectsAccountBalance else { return 0 }
++        switch type {
++        case .buy: return -cashAmount
++        case .sell: return cashAmount
++        }
++    }
+ }
+diff --git a/MyFinance/Services/BackupService.swift b/MyFinance/Services/BackupService.swift
+index 9df1e6a..8ba2ea3 100644
+--- a/MyFinance/Services/BackupService.swift
++++ b/MyFinance/Services/BackupService.swift
+@@ -143,8 +143,39 @@ struct BackupInvestmentTransaction: Codable {
+     let date: Date
+     let note: String
+     let holdingID: UUID
++    // Optional for decoding V6 backups. V7 always writes both fields.
++    let settlementModeRawValue: String?
++    let accountID: UUID?
+     let createdAt: Date
+     let updatedAt: Date
++
++    init(
++        id: UUID,
++        typeRawValue: String,
++        quantity: Decimal,
++        pricePerUnit: Decimal,
++        fee: Decimal,
++        date: Date,
++        note: String,
++        holdingID: UUID,
++        settlementModeRawValue: String? = nil,
++        accountID: UUID? = nil,
++        createdAt: Date,
++        updatedAt: Date
++    ) {
++        self.id = id
++        self.typeRawValue = typeRawValue
++        self.quantity = quantity
++        self.pricePerUnit = pricePerUnit
++        self.fee = fee
++        self.date = date
++        self.note = note
++        self.holdingID = holdingID
++        self.settlementModeRawValue = settlementModeRawValue
++        self.accountID = accountID
++        self.createdAt = createdAt
++        self.updatedAt = updatedAt
++    }
+ }
+ 
+ struct BackupSettings: Codable, Equatable {
+@@ -285,7 +316,7 @@ struct BackupDocument: FileDocument {
+ enum BackupService {
+     static let minimumBackupPasswordLength = 12
+ 
+-    private static let payloadVersion = 6
++    private static let payloadVersion = 7
+     private static let minimumSupportedPayloadVersion = 1
+     private static let envelopeFormat = "com.myfinance.encrypted-backup"
+     private static let envelopeVersion = 1
+@@ -474,6 +505,8 @@ enum BackupService {
+                     date: $0.date,
+                     note: $0.note,
+                     holdingID: holdingID,
++                    settlementModeRawValue: $0.settlementMode.rawValue,
++                    accountID: $0.account?.id,
+                     createdAt: $0.createdAt,
+                     updatedAt: $0.updatedAt
+                 )
+@@ -898,6 +931,37 @@ enum BackupService {
+             guard holdingByID[transaction.holdingID] != nil else {
+                 throw BackupError.invalidPayload("Backup vsebuje investicijsko transakcijo brez veljavne pozicije.")
+             }
++
++            let settlementMode: InvestmentSettlementMode
++            if let rawValue = transaction.settlementModeRawValue {
++                guard let decodedMode = InvestmentSettlementMode(rawValue: rawValue) else {
++                    throw BackupError.invalidPayload("Backup vsebuje neveljaven način poravnave investicijske transakcije.")
++                }
++                settlementMode = decodedMode
++            } else {
++                // V6 transactions predate cash settlement and must remain cash-neutral.
++                guard payload.version < 7 else {
++                    throw BackupError.invalidPayload("Backup V7 ne vsebuje načina poravnave investicijske transakcije.")
++                }
++                settlementMode = .external
++            }
++
++            switch settlementMode {
++            case .external:
++                if payload.version >= 7, transaction.accountID != nil {
++                    throw BackupError.invalidPayload("Backup vsebuje zunanjo investicijsko transakcijo z nepričakovanim računom.")
++                }
++            case .cashAccount:
++                guard let accountID = transaction.accountID,
++                      let account = accountByID[accountID],
++                      account.typeRawValue == AccountType.investments.rawValue else {
++                    throw BackupError.invalidPayload("Backup vsebuje investicijsko poravnavo brez veljavnega investicijskega računa.")
++                }
++                guard isOnOrAfterAccountStart(transaction.date, account: account) else {
++                    throw BackupError.invalidPayload("Backup vsebuje investicijsko poravnavo pred začetnim datumom računa.")
++                }
++            }
++
+             investmentTransactionsByHolding[transaction.holdingID, default: []].append(transaction)
+         }
+ 
+@@ -1179,6 +1243,12 @@ enum BackupService {
+                     throw BackupError.invalidPayload("Backup vsebuje neveljavno investicijsko transakcijo.")
+                 }
+ 
++                let settlementMode = item.settlementModeRawValue
++                    .flatMap(InvestmentSettlementMode.init(rawValue:)) ?? .external
++                let settlementAccount = settlementMode == .cashAccount
++                    ? item.accountID.flatMap { accountMap[$0] }
++                    : nil
++
+                 if let existing = oldInvestmentTransactionMap[item.id] {
+                     existing.type = transactionType
+                     existing.quantity = item.quantity.magnitude
+@@ -1187,6 +1257,8 @@ enum BackupService {
+                     existing.date = item.date
+                     existing.note = item.note.trimmingCharacters(in: .whitespacesAndNewlines)
+                     existing.holding = holding
++                    existing.settlementMode = settlementMode
++                    existing.account = settlementAccount
+                     existing.createdAt = item.createdAt
+                     existing.updatedAt = item.updatedAt
+                 } else {
+@@ -1200,6 +1272,8 @@ enum BackupService {
+                             date: item.date,
+                             note: item.note,
+                             holding: holding,
++                            settlementMode: settlementMode,
++                            account: settlementAccount,
+                             createdAt: item.createdAt,
+                             updatedAt: item.updatedAt
+                         )
+diff --git a/MyFinance/Services/DataIntegrityService.swift b/MyFinance/Services/DataIntegrityService.swift
+index 4dabb88..d4c93d1 100644
+--- a/MyFinance/Services/DataIntegrityService.swift
++++ b/MyFinance/Services/DataIntegrityService.swift
+@@ -6,6 +6,7 @@ struct AccountDependencySummary: Equatable {
+     let recurringTransactionCount: Int
+     let goalCount: Int
+     let holdingCount: Int
++    let investmentTransactionCount: Int
+ 
+     var hasDependencies: Bool {
+         transactionCount > 0
+@@ -13,6 +14,7 @@ struct AccountDependencySummary: Equatable {
+             || recurringTransactionCount > 0
+             || goalCount > 0
+             || holdingCount > 0
++            || investmentTransactionCount > 0
+     }
+ }
+ 
+@@ -32,7 +34,8 @@ enum DataIntegrityService {
+         snapshots: [BalanceSnapshot],
+         recurringTransactions: [RecurringTransaction],
+         goals: [FinancialGoal],
+-        holdings: [Holding] = []
++        holdings: [Holding] = [],
++        investmentTransactions: [InvestmentTransaction] = []
+     ) -> AccountDependencySummary {
+         AccountDependencySummary(
+             transactionCount: transactions.filter {
+@@ -43,7 +46,10 @@ enum DataIntegrityService {
+                 $0.account?.id == account.id || $0.transferAccount?.id == account.id
+             }.count,
+             goalCount: goals.filter { $0.linkedAccount?.id == account.id }.count,
+-            holdingCount: holdings.filter { $0.account?.id == account.id }.count
++            holdingCount: holdings.filter { $0.account?.id == account.id }.count,
++            investmentTransactionCount: investmentTransactions.filter {
++                $0.account?.id == account.id
++            }.count
+         )
+     }
+ 
+diff --git a/MyFinance/Services/FinanceCalculator.swift b/MyFinance/Services/FinanceCalculator.swift
+index 5fe2c85..52015cd 100644
+--- a/MyFinance/Services/FinanceCalculator.swift
++++ b/MyFinance/Services/FinanceCalculator.swift
+@@ -30,7 +30,9 @@ enum FinanceCalculator {
+     static func balance(
+         for account: Account,
+         transactions: [FinanceTransaction],
++        investmentTransactions: [InvestmentTransaction] = [],
+         upTo date: Date? = nil,
++        excludingInvestmentTransactionID: UUID? = nil,
+         calendar: Calendar = .current
+     ) -> Decimal {
+         let cutoff = date ?? .now
+@@ -60,12 +62,23 @@ enum FinanceCalculator {
+             }
+         }
+ 
++        for transaction in investmentTransactions where
++            transaction.id != excludingInvestmentTransactionID
++                && transaction.date >= accountStart
++                && transaction.date <= cutoff
++                && transaction.account?.id == account.id
++                && transaction.settlementMode == .cashAccount
++        {
++            result += transaction.accountCashImpact
++        }
++
+         return result
+     }
+ 
+     static func netWorth(
+         accounts: [Account],
+         transactions: [FinanceTransaction],
++        investmentTransactions: [InvestmentTransaction] = [],
+         upTo date: Date? = nil,
+         includeArchived: Bool = true,
+         calendar: Calendar = .current
+@@ -76,6 +89,7 @@ enum FinanceCalculator {
+                 partial + balance(
+                     for: account,
+                     transactions: transactions,
++                    investmentTransactions: investmentTransactions,
+                     upTo: date,
+                     calendar: calendar
+                 )
+@@ -162,6 +176,7 @@ enum FinanceCalculator {
+     static func netWorthHistory(
+         accounts: [Account],
+         transactions: [FinanceTransaction],
++        investmentTransactions: [InvestmentTransaction] = [],
+         months: Int = 6,
+         endingAt endDate: Date = .now,
+         calendar: Calendar = .current
+@@ -182,6 +197,7 @@ enum FinanceCalculator {
+                 value: netWorth(
+                     accounts: accounts,
+                     transactions: transactions,
++                    investmentTransactions: investmentTransactions,
+                     upTo: pointDate,
+                     calendar: calendar
+                 )
+diff --git a/MyFinance/Services/GoalService.swift b/MyFinance/Services/GoalService.swift
+index 4bc1a2e..0e847e8 100644
+--- a/MyFinance/Services/GoalService.swift
++++ b/MyFinance/Services/GoalService.swift
+@@ -22,6 +22,7 @@ enum GoalService {
+     static func currentAmount(
+         for goal: FinancialGoal,
+         transactions: [FinanceTransaction],
++        investmentTransactions: [InvestmentTransaction] = [],
+         asOf date: Date = .now,
+         calendar: Calendar = .current
+     ) -> Decimal {
+@@ -35,6 +36,7 @@ enum GoalService {
+                 FinanceCalculator.balance(
+                     for: account,
+                     transactions: transactions,
++                    investmentTransactions: investmentTransactions,
+                     upTo: date,
+                     calendar: calendar
+                 ),
+@@ -46,12 +48,14 @@ enum GoalService {
+     static func snapshot(
+         for goal: FinancialGoal,
+         transactions: [FinanceTransaction],
++        investmentTransactions: [InvestmentTransaction] = [],
+         asOf date: Date = .now,
+         calendar: Calendar = .current
+     ) -> GoalProgressSnapshot {
+         let current = currentAmount(
+             for: goal,
+             transactions: transactions,
++            investmentTransactions: investmentTransactions,
+             asOf: date,
+             calendar: calendar
+         )
+@@ -86,12 +90,14 @@ enum GoalService {
+     static func milestones(
+         for goal: FinancialGoal,
+         transactions: [FinanceTransaction],
++        investmentTransactions: [InvestmentTransaction] = [],
+         asOf date: Date = .now,
+         calendar: Calendar = .current
+     ) -> [GoalMilestone] {
+         let current = currentAmount(
+             for: goal,
+             transactions: transactions,
++            investmentTransactions: investmentTransactions,
+             asOf: date,
+             calendar: calendar
+         )
+@@ -109,6 +115,7 @@ enum GoalService {
+     static func requiredMonthlyContribution(
+         for goal: FinancialGoal,
+         transactions: [FinanceTransaction],
++        investmentTransactions: [InvestmentTransaction] = [],
+         asOf date: Date = .now,
+         calendar: Calendar = .current
+     ) -> Decimal? {
+@@ -117,6 +124,7 @@ enum GoalService {
+         let snapshot = snapshot(
+             for: goal,
+             transactions: transactions,
++            investmentTransactions: investmentTransactions,
+             asOf: date,
+             calendar: calendar
+         )
+diff --git a/MyFinance/Services/LocalInsightService.swift b/MyFinance/Services/LocalInsightService.swift
+index d1f5fa3..5198133 100644
+--- a/MyFinance/Services/LocalInsightService.swift
++++ b/MyFinance/Services/LocalInsightService.swift
+@@ -22,7 +22,8 @@ enum LocalInsightService {
+ 
+     static func makeInsights(
+         analytics: ProgressAnalytics,
+-        goals: [FinancialGoal]
++        goals: [FinancialGoal],
++        investmentTransactions: [InvestmentTransaction] = []
+     ) -> [LocalInsight] {
+         let hasCurrentActivity = analytics.cashFlow.income > 0 || analytics.cashFlow.expenses > 0
+ 
+@@ -33,6 +34,7 @@ enum LocalInsightService {
+                 let goalInsight = makeGoalInsight(
+                     goals: goals,
+                     transactions: analytics.transactions,
++                    investmentTransactions: investmentTransactions,
+                     asOf: analytics.periodRange.end,
+                     calendar: analytics.calendar
+                 )
+@@ -73,6 +75,7 @@ enum LocalInsightService {
+             let goalInsight = makeGoalInsight(
+                 goals: goals,
+                 transactions: analytics.transactions,
++                investmentTransactions: investmentTransactions,
+                 asOf: analytics.periodRange.end,
+                 calendar: analytics.calendar
+             )
+@@ -386,6 +389,7 @@ enum LocalInsightService {
+     private static func makeGoalInsight(
+         goals: [FinancialGoal],
+         transactions: [FinanceTransaction],
++        investmentTransactions: [InvestmentTransaction],
+         asOf date: Date,
+         calendar: Calendar
+     ) -> LocalInsight? {
+@@ -398,6 +402,7 @@ enum LocalInsightService {
+                 snapshot: GoalService.snapshot(
+                     for: goal,
+                     transactions: transactions,
++                    investmentTransactions: investmentTransactions,
+                     asOf: date,
+                     calendar: calendar
+                 )
+@@ -467,6 +472,7 @@ enum LocalInsightService {
+         if let monthly = GoalService.requiredMonthlyContribution(
+             for: closest.goal,
+             transactions: transactions,
++            investmentTransactions: investmentTransactions,
+             asOf: date,
+             calendar: calendar
+         ), monthly > 0, let targetDate = closest.goal.targetDate {
+diff --git a/MyFinance/Services/PersistenceController.swift b/MyFinance/Services/PersistenceController.swift
+index 9bcd789..29d6d6c 100644
+--- a/MyFinance/Services/PersistenceController.swift
++++ b/MyFinance/Services/PersistenceController.swift
+@@ -8,9 +8,9 @@ enum PersistenceController {
+             isStoredInMemoryOnly: inMemory
+         )
+ 
+-        // Holdings and investment transactions are additive entities. SwiftData
+-        // performs the required lightweight migration automatically, so no staged
+-        // SchemaMigrationPlan is needed while V2 remains unreleased.
++        // V2 model additions, including optional investment settlement metadata,
++        // use automatic lightweight migration. No staged SchemaMigrationPlan is
++        // needed while V2 remains unreleased on main.
+         return try ModelContainer(
+             for: schema,
+             configurations: [configuration]
+diff --git a/MyFinance/Services/WealthCalculator.swift b/MyFinance/Services/WealthCalculator.swift
+index c8573f2..dd83b36 100644
+--- a/MyFinance/Services/WealthCalculator.swift
++++ b/MyFinance/Services/WealthCalculator.swift
+@@ -56,6 +56,7 @@ enum WealthCalculator {
+             let balance = FinanceCalculator.balance(
+                 for: account,
+                 transactions: transactions,
++                investmentTransactions: investmentTransactions,
+                 upTo: date,
+                 calendar: calendar
+             )
+diff --git a/MyFinanceTests/BackupSettingsTests.swift b/MyFinanceTests/BackupSettingsTests.swift
+index 7ba73ac..a58288e 100644
+--- a/MyFinanceTests/BackupSettingsTests.swift
++++ b/MyFinanceTests/BackupSettingsTests.swift
+@@ -23,7 +23,7 @@ final class BackupSettingsTests: XCTestCase {
+         )
+         let payload = try BackupService.decodePayloadData(data)
+ 
+-        XCTAssertEqual(payload.version, 6)
++        XCTAssertEqual(payload.version, 7)
+         XCTAssertEqual(payload.settings?.baseCurrency, "USD")
+         XCTAssertEqual(payload.settings?.defaultTransactionAccountID, account.id)
+         XCTAssertEqual(BackupService.preferredBaseCurrency(from: payload), "USD")
+diff --git a/MyFinanceTests/DataIntegrityServiceTests.swift b/MyFinanceTests/DataIntegrityServiceTests.swift
+index 4496dde..c4701d3 100644
+--- a/MyFinanceTests/DataIntegrityServiceTests.swift
++++ b/MyFinanceTests/DataIntegrityServiceTests.swift
+@@ -78,6 +78,32 @@ final class DataIntegrityServiceTests: XCTestCase {
+         XCTAssertTrue(result.hasDependencies)
+     }
+ 
++    func testAccountDependenciesIncludeInvestmentSettlementHistory() {
++        let account = Account(name: "Broker", type: .investments)
++        let holding = Holding(name: "ETF", type: .etf, currentPrice: 100, account: account)
++        let settlement = InvestmentTransaction(
++            type: .buy,
++            quantity: 1,
++            pricePerUnit: 100,
++            holding: holding,
++            settlementMode: .cashAccount,
++            account: account
++        )
++
++        let result = DataIntegrityService.dependencies(
++            for: account,
++            transactions: [],
++            snapshots: [],
++            recurringTransactions: [],
++            goals: [],
++            holdings: [],
++            investmentTransactions: [settlement]
++        )
++
++        XCTAssertEqual(result.investmentTransactionCount, 1)
++        XCTAssertTrue(result.hasDependencies)
++    }
++
+     func testEmptyAccountHasNoDependencies() {
+         let account = Account(name: "Prazen", type: .cash)
+         XCTAssertFalse(summary(for: account).hasDependencies)
+diff --git a/MyFinanceTests/FinanceCalculatorTests.swift b/MyFinanceTests/FinanceCalculatorTests.swift
+index 89d7338..ad2f2ce 100644
+--- a/MyFinanceTests/FinanceCalculatorTests.swift
++++ b/MyFinanceTests/FinanceCalculatorTests.swift
+@@ -394,6 +394,121 @@ final class FinanceCalculatorTests: XCTestCase {
+         XCTAssertEqual(transaction.amount, Decimal(string: "42.75")!)
+     }
+ 
++    func testSettledInvestmentTradesChangeBrokerCashButNotIncomeOrExpenses() {
++        let broker = Account(
++            name: "Broker",
++            type: .investments,
++            openingBalance: 1_000,
++            createdAt: date(2026, 1, 1, 0)
++        )
++        let holding = Holding(
++            name: "ETF",
++            type: .etf,
++            currentPrice: 120,
++            account: broker
++        )
++        let buy = InvestmentTransaction(
++            type: .buy,
++            quantity: 10,
++            pricePerUnit: 90,
++            fee: 5,
++            date: date(2026, 1, 10, 12),
++            holding: holding,
++            settlementMode: .cashAccount,
++            account: broker
++        )
++        let sell = InvestmentTransaction(
++            type: .sell,
++            quantity: 2,
++            pricePerUnit: 120,
++            fee: 5,
++            date: date(2026, 2, 10, 12),
++            holding: holding,
++            settlementMode: .cashAccount,
++            account: broker
++        )
++
++        XCTAssertEqual(
++            FinanceCalculator.balance(
++                for: broker,
++                transactions: [],
++                investmentTransactions: [buy, sell],
++                upTo: date(2026, 3, 1, 12),
++                calendar: calendar
++            ),
++            330
++        )
++
++        let cashFlow = FinanceCalculator.incomeAndExpenses(
++            transactions: [],
++            from: date(2026, 1, 1, 0),
++            to: date(2026, 3, 1, 12)
++        )
++        XCTAssertEqual(cashFlow.income, 0)
++        XCTAssertEqual(cashFlow.expenses, 0)
++    }
++
++    func testExternalInvestmentTradeDoesNotChangeBrokerCash() {
++        let broker = Account(
++            name: "Broker",
++            type: .investments,
++            openingBalance: 1_000,
++            createdAt: date(2026, 1, 1, 0)
++        )
++        let holding = Holding(name: "ETF", type: .etf, currentPrice: 100, account: broker)
++        let importedBuy = InvestmentTransaction(
++            type: .buy,
++            quantity: 10,
++            pricePerUnit: 90,
++            date: date(2026, 1, 10, 12),
++            holding: holding,
++            settlementMode: .external
++        )
++
++        XCTAssertEqual(
++            FinanceCalculator.balance(
++                for: broker,
++                transactions: [],
++                investmentTransactions: [importedBuy],
++                upTo: date(2026, 2, 1, 12),
++                calendar: calendar
++            ),
++            1_000
++        )
++    }
++
++    func testExcludingEditedInvestmentTradeReturnsPreTradeCashBalance() {
++        let broker = Account(
++            name: "Broker",
++            type: .investments,
++            openingBalance: 1_000,
++            createdAt: date(2026, 1, 1, 0)
++        )
++        let holding = Holding(name: "ETF", type: .etf, currentPrice: 100, account: broker)
++        let buy = InvestmentTransaction(
++            type: .buy,
++            quantity: 10,
++            pricePerUnit: 90,
++            fee: 5,
++            date: date(2026, 1, 10, 12),
++            holding: holding,
++            settlementMode: .cashAccount,
++            account: broker
++        )
++
++        XCTAssertEqual(
++            FinanceCalculator.balance(
++                for: broker,
++                transactions: [],
++                investmentTransactions: [buy],
++                upTo: date(2026, 1, 10, 12),
++                excludingInvestmentTransactionID: buy.id,
++                calendar: calendar
++            ),
++            1_000
++        )
++    }
++
+     private func date(
+         _ year: Int,
+         _ month: Int,
+diff --git a/MyFinanceTests/FinancialGoalBackupTests.swift b/MyFinanceTests/FinancialGoalBackupTests.swift
+index 9bf4048..b87762c 100644
+--- a/MyFinanceTests/FinancialGoalBackupTests.swift
++++ b/MyFinanceTests/FinancialGoalBackupTests.swift
+@@ -35,7 +35,7 @@ final class FinancialGoalBackupTests: XCTestCase {
+         )
+         let payload = try BackupService.decodePayloadData(data)
+ 
+-        XCTAssertEqual(payload.version, 6)
++        XCTAssertEqual(payload.version, 7)
+         XCTAssertEqual(payload.goals?.count, 1)
+         XCTAssertEqual(payload.goals?.first?.id, goal.id)
+         XCTAssertEqual(payload.goals?.first?.linkedAccountID, account.id)
+diff --git a/MyFinanceTests/InvestmentBackupTests.swift b/MyFinanceTests/InvestmentBackupTests.swift
+index e7bb671..0c389e0 100644
+--- a/MyFinanceTests/InvestmentBackupTests.swift
++++ b/MyFinanceTests/InvestmentBackupTests.swift
+@@ -5,11 +5,13 @@ import XCTest
+ 
+ @MainActor
+ final class InvestmentBackupTests: XCTestCase {
+-    func testVersionSixBackupRoundTripsHoldingAndTransactions() throws {
++    func testVersionSevenBackupRoundTripsSettlementAccountAndTransactions() throws {
+         let account = Account(
+             name: "Broker",
+             type: .investments,
+-            currencyCode: "EUR"
++            currencyCode: "EUR",
++            openingBalance: 2_000,
++            createdAt: date(2026, 1, 1)
+         )
+         let holding = Holding(
+             name: "Vanguard FTSE All-World",
+@@ -28,7 +30,9 @@ final class InvestmentBackupTests: XCTestCase {
+             fee: 2.5,
+             date: date(2026, 1, 15),
+             note: "Prvi nakup",
+-            holding: holding
++            holding: holding,
++            settlementMode: .cashAccount,
++            account: account
+         )
+         let sell = InvestmentTransaction(
+             type: .sell,
+@@ -37,7 +41,9 @@ final class InvestmentBackupTests: XCTestCase {
+             fee: 1.5,
+             date: date(2026, 7, 1),
+             note: "Delna prodaja",
+-            holding: holding
++            holding: holding,
++            settlementMode: .cashAccount,
++            account: account
+         )
+ 
+         let data = try BackupService.makePayloadData(
+@@ -51,11 +57,15 @@ final class InvestmentBackupTests: XCTestCase {
+         )
+         let payload = try BackupService.decodePayloadData(data)
+ 
+-        XCTAssertEqual(payload.version, 6)
++        XCTAssertEqual(payload.version, 7)
+         XCTAssertEqual(payload.holdings?.count, 1)
+         XCTAssertEqual(payload.holdings?.first?.symbol, "VWCE")
+         XCTAssertEqual(payload.holdings?.first?.accountID, account.id)
+         XCTAssertEqual(payload.investmentTransactions?.count, 2)
++        XCTAssertTrue(payload.investmentTransactions?.allSatisfy {
++            $0.settlementModeRawValue == InvestmentSettlementMode.cashAccount.rawValue
++                && $0.accountID == account.id
++        } ?? false)
+ 
+         let container = try PersistenceController.makeContainer(inMemory: true)
+         let context = container.mainContext
+@@ -68,6 +78,18 @@ final class InvestmentBackupTests: XCTestCase {
+         XCTAssertEqual(restoredHolding.symbol, "VWCE")
+         XCTAssertEqual(restoredHolding.account?.name, "Broker")
+         XCTAssertEqual(restoredTransactions.count, 2)
++        XCTAssertTrue(restoredTransactions.allSatisfy {
++            $0.settlementMode == .cashAccount && $0.account?.id == account.id
++        })
++        XCTAssertEqual(
++            FinanceCalculator.balance(
++                for: try XCTUnwrap(restoredHolding.account),
++                transactions: [],
++                investmentTransactions: restoredTransactions,
++                upTo: date(2026, 8, 30)
++            ),
++            1_046
++        )
+ 
+         let summary = try InvestmentCalculator.positionSummary(
+             for: restoredHolding,
+@@ -77,6 +99,92 @@ final class InvestmentBackupTests: XCTestCase {
+         XCTAssertEqual(summary.marketValue, 1_285)
+     }
+ 
++    func testVersionSixRestoreKeepsLegacyInvestmentTransactionsCashNeutral() throws {
++        let accountID = UUID()
++        let holdingID = UUID()
++        let transactionID = UUID()
++        let payload = BackupPayload(
++            version: 6,
++            exportedAt: .now,
++            accounts: [
++                BackupAccount(
++                    id: accountID,
++                    name: "Broker",
++                    typeRawValue: AccountType.investments.rawValue,
++                    currencyCode: "EUR",
++                    openingBalance: 1_000,
++                    createdAt: date(2026, 1, 1),
++                    sortOrder: 0,
++                    isArchived: false
++                )
++            ],
++            categories: [],
++            transactions: [],
++            snapshots: [],
++            recurringTransactions: [],
++            goals: [],
++            assets: [],
++            liabilities: [],
++            holdings: [
++                BackupHolding(
++                    id: holdingID,
++                    name: "ETF",
++                    symbol: "ETF",
++                    typeRawValue: HoldingType.etf.rawValue,
++                    currentPrice: 100,
++                    priceUpdatedAt: date(2026, 2, 1),
++                    currencyCode: "EUR",
++                    accountID: accountID,
++                    note: "",
++                    isIncludedInNetWorth: true,
++                    sortOrder: 0,
++                    isArchived: false,
++                    createdAt: date(2026, 1, 1),
++                    updatedAt: date(2026, 2, 1)
++                )
++            ],
++            investmentTransactions: [
++                BackupInvestmentTransaction(
++                    id: transactionID,
++                    typeRawValue: InvestmentTransactionType.buy.rawValue,
++                    quantity: 5,
++                    pricePerUnit: 90,
++                    fee: 0,
++                    date: date(2026, 1, 10),
++                    note: "Legacy",
++                    holdingID: holdingID,
++                    createdAt: date(2026, 1, 10),
++                    updatedAt: date(2026, 1, 10)
++                )
++            ],
++            settings: BackupSettings(
++                baseCurrency: "EUR",
++                defaultTransactionAccountID: nil
++            )
++        )
++
++        let container = try PersistenceController.makeContainer(inMemory: true)
++        let context = container.mainContext
++        try BackupService.restore(payload: payload, context: context)
++
++        let accounts = try context.fetch(FetchDescriptor<Account>())
++        let investmentTransactions = try context.fetch(FetchDescriptor<InvestmentTransaction>())
++        let account = try XCTUnwrap(accounts.first)
++        let restored = try XCTUnwrap(investmentTransactions.first)
++
++        XCTAssertEqual(restored.settlementMode, .external)
++        XCTAssertNil(restored.account)
++        XCTAssertEqual(
++            FinanceCalculator.balance(
++                for: account,
++                transactions: [],
++                investmentTransactions: investmentTransactions,
++                upTo: date(2026, 2, 1)
++            ),
++            1_000
++        )
++    }
++
+     func testVersionSixRejectsOversoldInvestmentHistory() {
+         let holdingID = UUID()
+         let payload = BackupPayload(
+@@ -197,6 +305,74 @@ final class InvestmentBackupTests: XCTestCase {
+         XCTAssertThrowsError(try BackupService.validate(payload: payload))
+     }
+ 
++    func testVersionSevenRejectsCashSettlementLinkedToNonInvestmentAccount() {
++        let accountID = UUID()
++        let holdingID = UUID()
++        let payload = BackupPayload(
++            version: 7,
++            exportedAt: .now,
++            accounts: [
++                BackupAccount(
++                    id: accountID,
++                    name: "TRR",
++                    typeRawValue: AccountType.checking.rawValue,
++                    currencyCode: "EUR",
++                    openingBalance: 1_000,
++                    createdAt: date(2026, 1, 1),
++                    sortOrder: 0,
++                    isArchived: false
++                )
++            ],
++            categories: [],
++            transactions: [],
++            snapshots: [],
++            recurringTransactions: [],
++            goals: [],
++            assets: [],
++            liabilities: [],
++            holdings: [
++                BackupHolding(
++                    id: holdingID,
++                    name: "ETF",
++                    symbol: "ETF",
++                    typeRawValue: HoldingType.etf.rawValue,
++                    currentPrice: 100,
++                    priceUpdatedAt: date(2026, 2, 1),
++                    currencyCode: "EUR",
++                    accountID: nil,
++                    note: "",
++                    isIncludedInNetWorth: true,
++                    sortOrder: 0,
++                    isArchived: false,
++                    createdAt: date(2026, 1, 1),
++                    updatedAt: date(2026, 2, 1)
++                )
++            ],
++            investmentTransactions: [
++                BackupInvestmentTransaction(
++                    id: UUID(),
++                    typeRawValue: InvestmentTransactionType.buy.rawValue,
++                    quantity: 1,
++                    pricePerUnit: 100,
++                    fee: 0,
++                    date: date(2026, 1, 10),
++                    note: "",
++                    holdingID: holdingID,
++                    settlementModeRawValue: InvestmentSettlementMode.cashAccount.rawValue,
++                    accountID: accountID,
++                    createdAt: date(2026, 1, 10),
++                    updatedAt: date(2026, 1, 10)
++                )
++            ],
++            settings: BackupSettings(
++                baseCurrency: "EUR",
++                defaultTransactionAccountID: nil
++            )
++        )
++
++        XCTAssertThrowsError(try BackupService.validate(payload: payload))
++    }
++
+     func testVersionFiveRestoreClearsCurrentInvestmentData() throws {
+         let container = try PersistenceController.makeContainer(inMemory: true)
+         let context = container.mainContext
+diff --git a/MyFinanceTests/InvestmentCalculatorTests.swift b/MyFinanceTests/InvestmentCalculatorTests.swift
+index 0b6e6a3..d88030f 100644
+--- a/MyFinanceTests/InvestmentCalculatorTests.swift
++++ b/MyFinanceTests/InvestmentCalculatorTests.swift
+@@ -306,6 +306,39 @@ final class InvestmentCalculatorTests: XCTestCase {
+         XCTAssertEqual(summary.marketValue, 1_200)
+     }
+ 
++    func testInvestmentTransactionCashImpactRespectsSettlementMode() {
++        let account = Account(name: "Broker", type: .investments)
++        let holding = Holding(name: "ETF", type: .etf, currentPrice: 100, account: account)
++        let settledBuy = InvestmentTransaction(
++            type: .buy,
++            quantity: 2,
++            pricePerUnit: 100,
++            fee: 5,
++            holding: holding,
++            settlementMode: .cashAccount,
++            account: account
++        )
++        let settledSell = InvestmentTransaction(
++            type: .sell,
++            quantity: 1,
++            pricePerUnit: 120,
++            fee: 2,
++            holding: holding,
++            settlementMode: .cashAccount,
++            account: account
++        )
++        let externalBuy = InvestmentTransaction(
++            type: .buy,
++            quantity: 1,
++            pricePerUnit: 50,
++            holding: holding
++        )
++
++        XCTAssertEqual(settledBuy.accountCashImpact, -205)
++        XCTAssertEqual(settledSell.accountCashImpact, 118)
++        XCTAssertEqual(externalBuy.accountCashImpact, 0)
++    }
++
+     private var calendar: Calendar {
+         var value = Calendar(identifier: .gregorian)
+         value.timeZone = TimeZone(secondsFromGMT: 0)!
+diff --git a/MyFinanceTests/PersistenceControllerTests.swift b/MyFinanceTests/PersistenceControllerTests.swift
+index f514b94..f5f6bdb 100644
+--- a/MyFinanceTests/PersistenceControllerTests.swift
++++ b/MyFinanceTests/PersistenceControllerTests.swift
+@@ -24,11 +24,19 @@ final class PersistenceControllerTests: XCTestCase {
+                 currentBalance: 120_000
+             )
+         )
++        let broker = Account(
++            name: "Broker",
++            type: .investments,
++            openingBalance: 2_000
++        )
++        context.insert(broker)
++
+         let holding = Holding(
+             name: "Vanguard FTSE All-World",
+             symbol: "VWCE",
+             type: .etf,
+-            currentPrice: 120
++            currentPrice: 120,
++            account: broker
+         )
+         context.insert(holding)
+         context.insert(
+@@ -36,7 +44,9 @@ final class PersistenceControllerTests: XCTestCase {
+                 type: .buy,
+                 quantity: 10,
+                 pricePerUnit: 100,
+-                holding: holding
++                holding: holding,
++                settlementMode: .cashAccount,
++                account: broker
+             )
+         )
+ 
+@@ -52,6 +62,8 @@ final class PersistenceControllerTests: XCTestCase {
+         XCTAssertEqual(holdings.first?.symbol, "VWCE")
+         XCTAssertEqual(investmentTransactions.count, 1)
+         XCTAssertEqual(investmentTransactions.first?.holding?.id, holding.id)
++        XCTAssertEqual(investmentTransactions.first?.settlementMode, .cashAccount)
++        XCTAssertEqual(investmentTransactions.first?.account?.id, broker.id)
+     }
+ 
+     func testReleasedV1StyleStoreAutomaticallyMigratesAndPreservesData() throws {
+diff --git a/MyFinanceTests/RecurringTransactionServiceTests.swift b/MyFinanceTests/RecurringTransactionServiceTests.swift
+index 51acd93..d2ac055 100644
+--- a/MyFinanceTests/RecurringTransactionServiceTests.swift
++++ b/MyFinanceTests/RecurringTransactionServiceTests.swift
+@@ -207,7 +207,7 @@ final class RecurringTransactionServiceTests: XCTestCase {
+         )
+         let payload = try BackupService.decodePayloadData(data)
+ 
+-        XCTAssertEqual(payload.version, 6)
++        XCTAssertEqual(payload.version, 7)
+         XCTAssertEqual(payload.recurringTransactions?.count, 1)
+         XCTAssertEqual(payload.recurringTransactions?.first?.id, rule.id)
+         XCTAssertEqual(payload.recurringTransactions?.first?.frequencyRawValue, RecurrenceFrequency.monthly.rawValue)
+diff --git a/MyFinanceTests/WealthBackupTests.swift b/MyFinanceTests/WealthBackupTests.swift
+index 38ea323..2eb5c72 100644
+--- a/MyFinanceTests/WealthBackupTests.swift
++++ b/MyFinanceTests/WealthBackupTests.swift
+@@ -40,7 +40,7 @@ final class WealthBackupTests: XCTestCase {
+         )
+         let payload = try BackupService.decodePayloadData(data)
+ 
+-        XCTAssertEqual(payload.version, 6)
++        XCTAssertEqual(payload.version, 7)
+         XCTAssertEqual(payload.assets?.count, 1)
+         XCTAssertEqual(payload.assets?.first?.id, asset.id)
+         XCTAssertEqual(payload.assets?.first?.currentValue, 220_000)
+diff --git a/MyFinanceTests/WealthCalculatorTests.swift b/MyFinanceTests/WealthCalculatorTests.swift
+index 4e8e675..03f6056 100644
+--- a/MyFinanceTests/WealthCalculatorTests.swift
++++ b/MyFinanceTests/WealthCalculatorTests.swift
+@@ -233,6 +233,47 @@ final class WealthCalculatorTests: XCTestCase {
+         XCTAssertEqual(liability.currencyCode, "EUR")
+     }
+ 
++    func testSettledInvestmentPurchaseMovesCashIntoHoldingAndOnlyFeeReducesNetWorth() {
++        let broker = Account(
++            name: "Broker",
++            type: .investments,
++            openingBalance: 1_000,
++            createdAt: date(2026, 1, 1)
++        )
++        let holding = Holding(
++            name: "ETF",
++            type: .etf,
++            currentPrice: 90,
++            priceUpdatedAt: date(2026, 1, 10),
++            account: broker
++        )
++        let buy = InvestmentTransaction(
++            type: .buy,
++            quantity: 10,
++            pricePerUnit: 90,
++            fee: 5,
++            date: date(2026, 1, 10),
++            holding: holding,
++            settlementMode: .cashAccount,
++            account: broker
++        )
++
++        let result = WealthCalculator.summary(
++            accounts: [broker],
++            transactions: [],
++            assets: [],
++            liabilities: [],
++            holdings: [holding],
++            investmentTransactions: [buy],
++            asOf: date(2026, 1, 11),
++            calendar: calendar
++        )
++
++        XCTAssertEqual(result.positiveAccountBalances, 95)
++        XCTAssertEqual(result.investmentValue, 900)
++        XCTAssertEqual(result.netWorth, 995)
++    }
++
+     private var calendar: Calendar {
+         var value = Calendar(identifier: .gregorian)
+         value.timeZone = TimeZone(secondsFromGMT: 0)!
+diff --git a/README.md b/README.md
+index 794b049..cbc6c37 100644
+--- a/README.md
++++ b/README.md
+@@ -122,7 +122,7 @@ Product → Build
+ Product → Test (Cmd-U)
+ ```
+ 
+-Trenutni V2 milestone vsebuje **76 unit testov**. Poleg obstoječih finančnih pravil pokrivajo avtomatsko migracijo iz V1.5.4 in internega Wealth store-a, izračun količine in moving-average cost basis, realized/unrealized P&L, preprečevanje oversella, vključitev investicij v neto premoženje, data-integrity povezave ter Backup V6/restore.
++Trenutni V2 milestone vsebuje **84 unit testov**. Poleg obstoječih finančnih pravil pokrivajo avtomatsko migracijo iz V1.5.4 in internega Wealth store-a, izračun količine in moving-average cost basis, realized/unrealized P&L, preprečevanje oversella, vključitev investicij v neto premoženje, data-integrity povezave ter Backup V7/restore.
+ 
+ Ročni regresijski scenariji: [`Documentation/TEST_CHECKLIST.md`](Documentation/TEST_CHECKLIST.md).
+ 
+@@ -138,7 +138,7 @@ Backup uporablja:
+ - format `.myfinancebackup`,
+ - payload version 6 z restore podporo za stare payload verzije 1–5.
+ 
+-V6 backup vsebuje finančne modele, vključno z `Asset`, `Liability`, `Holding` in zgodovino `InvestmentTransaction`, osnovno valuto in veljaven privzeti račun za hiter vnos. Face ID, videz in nastavitev skritih zneskov ostanejo nastavitve posamezne naprave. Payload se validira že pred izvozom in ponovno pred restore-om.
++V7 backup vsebuje finančne modele, vključno z `Asset`, `Liability`, `Holding` in zgodovino `InvestmentTransaction`, osnovno valuto in veljaven privzeti račun za hiter vnos. Face ID, videz in nastavitev skritih zneskov ostanejo nastavitve posamezne naprave. Payload se validira že pred izvozom in ponovno pred restore-om.
+ 
+ Podrobnosti: [`Documentation/SECURITY.md`](Documentation/SECURITY.md).
+ 
+@@ -183,3 +183,7 @@ Ostane:
+ - Deployment Target: `iOS 17.0`
+ - Bundle Identifier: `com.anzo.MyFinance`
+ - Devices: `iPhone`, dokler iPad UI ni posebej preverjen in podprt
++
++### Investment Cash Integration
++
++Buy/Sell se lahko poravna prek investicijskega cash računa. Nakup preveri razpoložljiva sredstva, prodaja pripiše neto izkupiček, oba pa ostaneta izključena iz income/expense analitike. Obstoječa V6 investicijska zgodovina se ob nadgradnji ne odšteje ponovno od casha.

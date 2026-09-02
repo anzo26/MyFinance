@@ -1,43 +1,49 @@
 # Git workflow
 
-## Osnovno pravilo
+## Trenutni workflow projekta
 
-`main` naj vedno predstavlja stanje, ki se lahko zgradi in zažene. Večje spremembe razvijaj na kratkoživih feature/fix branchih.
-
-## Imena branchov
+Za trenutni solo razvoj V2 projekt uporablja dve dolgoročni veji:
 
 ```text
-feature/<kratko-ime>
-fix/<kratko-ime>
-refactor/<kratko-ime>
-docs/<kratko-ime>
+develop  → aktivni razvoj in milestone commiti
+main     → zadnja stabilna/release različica
 ```
 
-Primeri:
+Med V2 razvojem se spremembe commitajo neposredno na `develop`. `main` se ne posodablja po vsakem milestone-u, ampak šele ko je celoten V2 release gate uspešen.
 
-```text
-feature/goals
-fix/transfer-date-validation
-docs/readme-refresh
-```
+## Tipičen potek milestone-a
 
-## Tipičen potek
+Pred spremembami:
 
 ```bash
-git switch main
+git switch develop
 git pull
-git switch -c feature/goals
 ```
 
 Po spremembah:
 
 ```bash
+git status
 git add .
-git commit -m "feat: add savings goals"
-git push -u origin feature/goals
+git commit -m "feat: add V2 investment portfolio"
+git push origin develop
 ```
 
-Nato odpri Pull Request v `main`.
+Vsak večji milestone naj ima svoj jasen commit oziroma majhno skupino logičnih commitov. Ne mešaj nepovezanih popravkov v isti commit.
+
+## Prehod v `main`
+
+Ko je V2 funkcionalno zaključen:
+
+1. `develop` je čist in pushan,
+2. celoten test suite je zelen,
+3. opravljen je simulator + fizični iPhone QA,
+4. preverjena je migracija obstoječega store-a,
+5. preverjena sta aktualni backup/restore in kompatibilnost starejših backupov,
+6. dokumentacija in changelog sta posodobljena,
+7. nato merge `develop → main` in po potrebi release tag.
+
+`main` naj vedno predstavlja stanje, ki ga je mogoče zgraditi, zagnati in varno namestiti kot stabilno različico.
 
 ## Commit konvencije
 
@@ -52,15 +58,17 @@ test: testi
 chore: projektne ali build spremembe
 ```
 
-## Pred merge
+## Pred vsakim pushom večjega milestone-a
 
 Najmanj:
 
-1. `./Scripts/verify.sh`,
-2. `Cmd-U` v Xcode,
-3. smoke test spremenjene funkcije,
-4. pri spremembi finančne logike preveri prenose, net worth in persistence,
-5. pri spremembi backupa preveri napačno geslo, poškodovano datoteko in restore confirmation.
+1. `./Scripts/verify.sh`, če je skripta na voljo in aktualna,
+2. `Product → Clean Build Folder`,
+3. `Product → Build`,
+4. `Product → Test`,
+5. smoke test spremenjene funkcije,
+6. pri spremembi finančne logike preveri net worth, persistence in ključne izračune,
+7. pri spremembi backupa preveri napačno geslo, poškodovano datoteko in restore confirmation.
 
 ## Repo higiena
 

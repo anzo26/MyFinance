@@ -5,7 +5,7 @@ import XCTest
 
 @MainActor
 final class FinancialGoalBackupTests: XCTestCase {
-    func testGoalIsIncludedInVersionFiveBackupPayload() throws {
+    func testGoalIsIncludedInVersionSixBackupPayload() throws {
         let account = Account(
             name: "Varčevanje",
             type: .savings,
@@ -35,7 +35,7 @@ final class FinancialGoalBackupTests: XCTestCase {
         )
         let payload = try BackupService.decodePayloadData(data)
 
-        XCTAssertEqual(payload.version, 5)
+        XCTAssertEqual(payload.version, 6)
         XCTAssertEqual(payload.goals?.count, 1)
         XCTAssertEqual(payload.goals?.first?.id, goal.id)
         XCTAssertEqual(payload.goals?.first?.linkedAccountID, account.id)

@@ -6,6 +6,8 @@ struct AccountEditorView: View {
     @Environment(\.modelContext) private var modelContext
     @AppStorage(AppStorageKeys.baseCurrency) private var baseCurrency = "EUR"
 
+    @Query private var holdings: [Holding]
+
     let account: Account?
 
     @State private var name: String
@@ -21,10 +23,19 @@ struct AccountEditorView: View {
         _openingBalance = State(initialValue: account?.openingBalance ?? 0)
     }
 
+    private var linkedHoldingCount: Int {
+        guard let account else { return 0 }
+        return holdings.filter { $0.account?.id == account.id }.count
+    }
+
+    private var accountTypeLockedToInvestments: Bool {
+        account?.type == .investments && linkedHoldingCount > 0
+    }
+
     var body: some View {
         NavigationStack {
             Form {
-                Section("Račun") {
+                Section {
                     TextField("Ime računa", text: $name)
                     Button {
                         showTypePicker.toggle()
@@ -54,6 +65,12 @@ struct AccountEditorView: View {
                     .popover(isPresented: $showTypePicker, arrowEdge: .top) {
                         accountTypePickerPopover
                             .presentationCompactAdaptation(.popover)
+                    }
+                } header: {
+                    Text("Račun")
+                } footer: {
+                    if accountTypeLockedToInvestments {
+                        Text("Ta račun je povezan z \(linkedHoldingCount) investicijskimi pozicijami, zato mora ostati vrste Investicije. Pozicije najprej prestavi na drug račun ali odstrani povezavo.")
                     }
                 }
 
@@ -117,6 +134,7 @@ struct AccountEditorView: View {
                         )
                     }
                     .buttonStyle(.plain)
+                    .disabled(accountTypeLockedToInvestments && accountType != .investments)
                 }
             }
             .padding(8)
@@ -126,6 +144,11 @@ struct AccountEditorView: View {
 
     private func save() {
         let trimmedName = name.trimmingCharacters(in: .whitespacesAndNewlines)
+
+        if accountTypeLockedToInvestments, type != .investments {
+            saveErrorMessage = "Račun je povezan z investicijskimi pozicijami in mora ostati vrste Investicije."
+            return
+        }
 
         if let account {
             account.name = trimmedName

@@ -4,6 +4,7 @@ struct WealthSummary: Equatable {
     let positiveAccountBalances: Decimal
     let negativeAccountBalances: Decimal
     let manualAssetValue: Decimal
+    let investmentValue: Decimal
     let manualLiabilityValue: Decimal
 
     var accountNetValue: Decimal {
@@ -11,7 +12,7 @@ struct WealthSummary: Equatable {
     }
 
     var grossAssets: Decimal {
-        positiveAccountBalances + manualAssetValue
+        positiveAccountBalances + manualAssetValue + investmentValue
     }
 
     var totalLiabilities: Decimal {
@@ -29,16 +30,20 @@ struct WealthSummary: Equatable {
 }
 
 enum WealthCalculator {
-    /// Builds the current wealth summary from account balances and manually
-    /// valued assets/liabilities.
+    /// Builds the current wealth summary from account balances, manually valued
+    /// assets/liabilities and investment positions.
     ///
     /// All included values are expected to use the app's base currency. FX
-    /// conversion remains outside this milestone.
+    /// conversion remains outside this milestone. Holdings use their latest
+    /// manually entered price; historical market-price snapshots are not yet
+    /// available, so this service is intended for current wealth views.
     static func summary(
         accounts: [Account],
         transactions: [FinanceTransaction],
         assets: [Asset],
         liabilities: [Liability],
+        holdings: [Holding] = [],
+        investmentTransactions: [InvestmentTransaction] = [],
         asOf date: Date = .now,
         includeArchivedAccounts: Bool = true,
         includeArchivedItems: Bool = false,
@@ -82,10 +87,28 @@ enum WealthCalculator {
                 partial + liability.currentBalance
             }
 
+        let investmentValue = holdings
+            .filter { holding in
+                (includeArchivedItems || !holding.isArchived)
+                    && holding.isIncludedInNetWorth
+                    && holding.priceUpdatedAt <= date
+            }
+            .reduce(Decimal.zero) { partial, holding in
+                guard let position = try? InvestmentCalculator.positionSummary(
+                    for: holding,
+                    transactions: investmentTransactions,
+                    asOf: date
+                ) else {
+                    return partial
+                }
+                return partial + position.marketValue
+            }
+
         return WealthSummary(
             positiveAccountBalances: positiveAccountBalances,
             negativeAccountBalances: negativeAccountBalances,
             manualAssetValue: manualAssetValue,
+            investmentValue: investmentValue,
             manualLiabilityValue: manualLiabilityValue
         )
     }

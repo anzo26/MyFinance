@@ -5,8 +5,9 @@ import XCTest
 
 @MainActor
 final class PersistenceControllerTests: XCTestCase {
-    func testV2ContainerStoresAndFetchesNewModels() throws {
+    func testCurrentContainerStoresAndFetchesWealthAndInvestmentModels() throws {
         let container = try PersistenceController.makeContainer(inMemory: true)
+        XCTAssertNil(container.migrationPlan)
         let context = container.mainContext
 
         context.insert(
@@ -23,59 +24,65 @@ final class PersistenceControllerTests: XCTestCase {
                 currentBalance: 120_000
             )
         )
+        let holding = Holding(
+            name: "Vanguard FTSE All-World",
+            symbol: "VWCE",
+            type: .etf,
+            currentPrice: 120
+        )
+        context.insert(holding)
+        context.insert(
+            InvestmentTransaction(
+                type: .buy,
+                quantity: 10,
+                pricePerUnit: 100,
+                holding: holding
+            )
+        )
 
         try context.save()
 
-        let assets = try context.fetch(FetchDescriptor<Asset>())
-        let liabilities = try context.fetch(FetchDescriptor<Liability>())
+        XCTAssertEqual(try context.fetchCount(FetchDescriptor<Asset>()), 1)
+        XCTAssertEqual(try context.fetchCount(FetchDescriptor<Liability>()), 1)
 
-        XCTAssertEqual(assets.count, 1)
-        XCTAssertEqual(assets.first?.name, "Stanovanje")
-        XCTAssertEqual(liabilities.count, 1)
-        XCTAssertEqual(liabilities.first?.name, "Stanovanjski kredit")
+        let holdings = try context.fetch(FetchDescriptor<Holding>())
+        let investmentTransactions = try context.fetch(FetchDescriptor<InvestmentTransaction>())
+
+        XCTAssertEqual(holdings.count, 1)
+        XCTAssertEqual(holdings.first?.symbol, "VWCE")
+        XCTAssertEqual(investmentTransactions.count, 1)
+        XCTAssertEqual(investmentTransactions.first?.holding?.id, holding.id)
     }
 
-    func testLegacyUnversionedStoreMigratesToV2AndPreservesData() throws {
-        let directoryURL = FileManager.default.temporaryDirectory
-            .appendingPathComponent(UUID().uuidString, isDirectory: true)
-        try FileManager.default.createDirectory(
-            at: directoryURL,
-            withIntermediateDirectories: true
-        )
+    func testReleasedV1StyleStoreAutomaticallyMigratesAndPreservesData() throws {
+        let directoryURL = try makeTemporaryDirectory()
         defer { try? FileManager.default.removeItem(at: directoryURL) }
 
         let storeURL = directoryURL.appendingPathComponent("Legacy.store")
         let configurationName = "LegacyMigrationTest"
 
-        try createLegacyStore(
+        try createReleasedV1StyleStore(
             at: storeURL,
             configurationName: configurationName
         )
 
-        let v2Schema = Schema(versionedSchema: MyFinanceSchemaV2.self)
-        let v2Configuration = ModelConfiguration(
-            configurationName,
-            schema: v2Schema,
-            url: storeURL
+        let migratedContainer = try makeCurrentDiskContainer(
+            storeURL: storeURL,
+            configurationName: configurationName
         )
-        let migratedContainer = try ModelContainer(
-            for: v2Schema,
-            migrationPlan: MyFinanceMigrationPlan.self,
-            configurations: [v2Configuration]
-        )
-        let migratedContext = migratedContainer.mainContext
+        let context = migratedContainer.mainContext
 
-        let accounts = try migratedContext.fetch(FetchDescriptor<Account>())
-        let categories = try migratedContext.fetch(FetchDescriptor<MyFinance.Category>())
-        let transactions = try migratedContext.fetch(FetchDescriptor<FinanceTransaction>())
-        let assets = try migratedContext.fetch(FetchDescriptor<Asset>())
-        let liabilities = try migratedContext.fetch(FetchDescriptor<Liability>())
+        let accounts = try context.fetch(FetchDescriptor<Account>())
+        let categories = try context.fetch(FetchDescriptor<MyFinance.Category>())
+        let transactions = try context.fetch(FetchDescriptor<FinanceTransaction>())
 
         XCTAssertEqual(accounts.count, 1)
         XCTAssertEqual(categories.count, 1)
         XCTAssertEqual(transactions.count, 1)
-        XCTAssertEqual(assets.count, 0)
-        XCTAssertEqual(liabilities.count, 0)
+        XCTAssertEqual(try context.fetchCount(FetchDescriptor<Asset>()), 0)
+        XCTAssertEqual(try context.fetchCount(FetchDescriptor<Liability>()), 0)
+        XCTAssertEqual(try context.fetchCount(FetchDescriptor<Holding>()), 0)
+        XCTAssertEqual(try context.fetchCount(FetchDescriptor<InvestmentTransaction>()), 0)
 
         let category = try XCTUnwrap(categories.first)
         XCTAssertEqual(category.sortOrder, 4)
@@ -95,7 +102,40 @@ final class PersistenceControllerTests: XCTestCase {
         )
     }
 
-    func testV2SchemaContainsTheExistingV1Models() throws {
+    func testInternalWealthStoreAutomaticallyMigratesAndPreservesWealthData() throws {
+        let directoryURL = try makeTemporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: directoryURL) }
+
+        let storeURL = directoryURL.appendingPathComponent("WealthV2.store")
+        let configurationName = "WealthToInvestmentsMigrationTest"
+
+        try createInternalWealthStore(
+            at: storeURL,
+            configurationName: configurationName
+        )
+
+        let migratedContainer = try makeCurrentDiskContainer(
+            storeURL: storeURL,
+            configurationName: configurationName
+        )
+        let context = migratedContainer.mainContext
+
+        let accounts = try context.fetch(FetchDescriptor<Account>())
+        let assets = try context.fetch(FetchDescriptor<Asset>())
+        let liabilities = try context.fetch(FetchDescriptor<Liability>())
+
+        XCTAssertEqual(accounts.count, 1)
+        XCTAssertEqual(accounts.first?.name, "Broker cash")
+        XCTAssertEqual(assets.count, 1)
+        XCTAssertEqual(assets.first?.name, "Stanovanje")
+        XCTAssertEqual(assets.first?.currentValue, 200_000)
+        XCTAssertEqual(liabilities.count, 1)
+        XCTAssertEqual(liabilities.first?.currentBalance, 80_000)
+        XCTAssertEqual(try context.fetchCount(FetchDescriptor<Holding>()), 0)
+        XCTAssertEqual(try context.fetchCount(FetchDescriptor<InvestmentTransaction>()), 0)
+    }
+
+    func testCurrentSchemaStillContainsExistingV1Models() throws {
         let container = try PersistenceController.makeContainer(inMemory: true)
         let context = container.mainContext
 
@@ -107,28 +147,58 @@ final class PersistenceControllerTests: XCTestCase {
         XCTAssertEqual(try context.fetchCount(FetchDescriptor<MyFinance.Category>()), 1)
     }
 
-    private func createLegacyStore(
+    private func makeTemporaryDirectory() throws -> URL {
+        let directoryURL = FileManager.default.temporaryDirectory
+            .appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(
+            at: directoryURL,
+            withIntermediateDirectories: true
+        )
+        return directoryURL
+    }
+
+    private func makeCurrentDiskContainer(
+        storeURL: URL,
+        configurationName: String
+    ) throws -> ModelContainer {
+        let schema = MyFinanceSchema.make()
+        let configuration = ModelConfiguration(
+            configurationName,
+            schema: schema,
+            url: storeURL
+        )
+        return try ModelContainer(
+            for: schema,
+            configurations: [configuration]
+        )
+    }
+
+    private func createReleasedV1StyleStore(
         at storeURL: URL,
         configurationName: String
     ) throws {
-        let legacySchema = Schema([
-            Account.self,
-            MyFinance.Category.self,
-            FinanceTransaction.self,
-            BalanceSnapshot.self,
-            RecurringTransaction.self,
-            FinancialGoal.self
-        ])
-        let legacyConfiguration = ModelConfiguration(
+        let legacySchema = Schema(
+            [
+                Account.self,
+                MyFinance.Category.self,
+                FinanceTransaction.self,
+                BalanceSnapshot.self,
+                RecurringTransaction.self,
+                FinancialGoal.self
+            ],
+            version: Schema.Version(1, 0, 0)
+        )
+        let configuration = ModelConfiguration(
             configurationName,
             schema: legacySchema,
             url: storeURL
         )
-        let legacyContainer = try ModelContainer(
+        let container = try ModelContainer(
             for: legacySchema,
-            configurations: [legacyConfiguration]
+            configurations: [configuration]
         )
-        let legacyContext = legacyContainer.mainContext
+        let context = container.mainContext
+
         let account = Account(
             name: "TRR",
             type: .checking,
@@ -151,9 +221,61 @@ final class PersistenceControllerTests: XCTestCase {
             category: category
         )
 
-        legacyContext.insert(account)
-        legacyContext.insert(category)
-        legacyContext.insert(transaction)
-        try legacyContext.save()
+        context.insert(account)
+        context.insert(category)
+        context.insert(transaction)
+        try context.save()
+    }
+
+    private func createInternalWealthStore(
+        at storeURL: URL,
+        configurationName: String
+    ) throws {
+        let wealthSchema = Schema(
+            [
+                Account.self,
+                MyFinance.Category.self,
+                FinanceTransaction.self,
+                BalanceSnapshot.self,
+                RecurringTransaction.self,
+                FinancialGoal.self,
+                Asset.self,
+                Liability.self
+            ],
+            version: Schema.Version(2, 0, 0)
+        )
+        let configuration = ModelConfiguration(
+            configurationName,
+            schema: wealthSchema,
+            url: storeURL
+        )
+        let container = try ModelContainer(
+            for: wealthSchema,
+            configurations: [configuration]
+        )
+        let context = container.mainContext
+
+        context.insert(
+            Account(
+                name: "Broker cash",
+                type: .investments,
+                openingBalance: 500
+            )
+        )
+        context.insert(
+            Asset(
+                name: "Stanovanje",
+                type: .realEstate,
+                currentValue: 200_000
+            )
+        )
+        context.insert(
+            Liability(
+                name: "Kredit",
+                type: .mortgage,
+                currentBalance: 80_000
+            )
+        )
+        try context.save()
     }
 }

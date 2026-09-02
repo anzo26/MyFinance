@@ -17,13 +17,15 @@ struct DashboardView: View {
     private var transactions: [FinanceTransaction]
     @Query private var assets: [Asset]
     @Query private var liabilities: [Liability]
+    @Query private var holdings: [Holding]
+    @Query private var investmentTransactions: [InvestmentTransaction]
 
     private var activeAccounts: [Account] {
         accounts.filter { !$0.isArchived }
     }
 
     private var hasFinancialData: Bool {
-        !accounts.isEmpty || !assets.isEmpty || !liabilities.isEmpty
+        !accounts.isEmpty || !assets.isEmpty || !liabilities.isEmpty || !holdings.isEmpty
     }
 
     private var wealthSummary: WealthSummary {
@@ -31,7 +33,9 @@ struct DashboardView: View {
             accounts: accounts,
             transactions: transactions,
             assets: assets,
-            liabilities: liabilities
+            liabilities: liabilities,
+            holdings: holdings,
+            investmentTransactions: investmentTransactions
         )
     }
 

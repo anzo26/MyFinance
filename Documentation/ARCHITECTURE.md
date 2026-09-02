@@ -45,6 +45,8 @@ Persistentni SwiftData modeli:
 - `FinancialGoal`
 - `Asset`
 - `Liability`
+- `Holding`
+- `InvestmentTransaction`
 
 `LocalInsight` je začasen presentation model in se ne shranjuje.
 
@@ -60,19 +62,21 @@ Features/
 ├── Progress/
 ├── Settings/
 ├── Transactions/
+├── Investments/
 └── Wealth/
 ```
 
 ### `Services/`
 
 - `FinanceCalculator` — stanje računov, prihodki, odhodki, prenosi in savings rate.
-- `WealthCalculator` — bruto sredstva, obveznosti in neto premoženje iz računov + `Asset` − `Liability`.
+- `WealthCalculator` — bruto sredstva, obveznosti in neto premoženje iz računov + `Asset` + current holdings − `Liability`.
+- `InvestmentCalculator` — količina, moving-average cost basis, realized/unrealized P&L, provizije in zaščita pred oversellom.
 - `RecurringTransactionService` — datumski razpored, due rules, potrditev in preskok.
 - `GoalService` — napredek, milestones, roki in potreben mesečni prispevek.
 - `LocalInsightService` — lokalni, deterministični vpogledi.
 - `DataIntegrityService` — preverjanje povezav pred brisanjem računov in kategorij.
-- `BackupService` — V1–V5 serializacija, validacija, šifriranje in replace restore.
-- `PersistenceController` — enotna konfiguracija versioned SwiftData containerja.
+- `BackupService` — V1–V6 serializacija, validacija, šifriranje in replace restore.
+- `PersistenceController` — enotna konfiguracija trenutne SwiftData sheme in avtomatske lightweight migracije.
 - `BiometricAuthService` — LocalAuthentication.
 - `SeedService` — privzete kategorije.
 
@@ -86,6 +90,9 @@ Features/
 - Uporabljene kategorije ne smejo spremeniti vrste `income/expense`.
 - Računa ali kategorije s povezavami ni dovoljeno trajno izbrisati; uporabnik jih arhivira.
 - Aplikacija trenutno uporablja eno osnovno valuto in ne izvaja FX pretvorb.
+- Količina in cost basis investicijske pozicije sta izpeljana iz buy/sell zgodovine in nista ročno popravljiva summary polja.
+- Prodaja ne sme preseči količine, ki je bila na izbrani datum na voljo.
+- Povezan investicijski račun predstavlja cash pri brokerju; njegova vrednost se šteje ločeno od tržne vrednosti holdings.
 
 ## 4. Ponavljajoče transakcije
 
@@ -109,7 +116,9 @@ Napredek cilja se izračuna sproti. Brisanje povezanega računa je blokirano.
 
 `Asset` predstavlja ročno vrednoteno premoženje, `Liability` pa trenutno stanje dolga. Obe entiteti lahko uporabnik izključi iz neto premoženja ali arhivira. `WealthCalculator` uporablja pozitivna stanja računov in assete kot sredstva, negativna stanja računov ter liabilities pa kot obveznosti.
 
-Investicijske pozicije namenoma niso `Asset`; za njih je predviden ločen `Holding` model. Trenutni asset/liability model nima zgodovine cenitev, zato zgodovinski mesečni change ostaja account-based.
+Investicijske pozicije namenoma niso `Asset`. `Holding` hrani identiteto in trenutno ročno ceno, `InvestmentTransaction` pa auditable nakupe/prodaje. `InvestmentCalculator` iz zgodovine izračuna količino, cost basis in P&L.
+
+Trenutni asset/liability model in holding valuation nimajo zgodovine cenitev, zato zgodovinski mesečni net-worth change ostaja account-based oziroma brez pretekle tržne vrednosti portfelja.
 
 ## 7. Napredek in lokalni vpogledi
 
@@ -121,22 +130,24 @@ Vpogledi se ne shranjujejo in ne spreminjajo finančnih podatkov.
 
 `DataIntegrityService` centralizira preverjanje povezav:
 
-- račun → transakcije, transferji, snapshots, recurring pravila, cilji,
+- račun → transakcije, transferji, snapshots, recurring pravila, cilji in povezane investicijske pozicije,
 - kategorija → transakcije in recurring pravila.
+
+Računa z vezano investicijsko pozicijo ni mogoče trajno izbrisati. Če gre za račun vrste `Investicije`, vrste ni mogoče spremeniti, dokler povezave ne odstraniš ali pozicije ne prestaviš.
 
 UI pred destruktivno operacijo uporabi summary in uporabnika usmeri v arhiviranje.
 
 ## 9. Backup
 
-V5 payload vsebuje:
+V6 payload vsebuje:
 
-- vse persistentne finančne modele, vključno z `Asset` in `Liability`,
+- vse persistentne finančne modele, vključno z `Asset`, `Liability`, `Holding` in `InvestmentTransaction`,
 - osnovno valuto,
 - opcijski veljaven privzeti račun.
 
 Pred izvozom in pred restore-om se preverijo ID-ji, vrste, zneski, povezave, valute, datumske meje in struktura transferjev. Restore je replace operacija z enim persistence boundaryjem in rollbackom ob napaki.
 
-Stare payload verzije 1–4 ostanejo obnovljive.
+Stare payload verzije 1–5 ostanejo obnovljive. V6 dodatno validira celotno investicijsko zgodovino, povezan račun in pravilo, da arhivirana pozicija nima odprte količine.
 
 ## 10. Zasebnost
 
@@ -144,8 +155,8 @@ Stare payload verzije 1–4 ostanejo obnovljive.
 
 ## 11. Tehnični dolg za naslednje V2 korake
 
-1. dodati `Holding` in `PositionTransaction` za investicije,
+1. dodati valuation/price history za investicije ter ročno premoženje/obveznosti,
 2. določiti strategijo za več valut oziroma FX,
-3. dodati valuation history za ročno premoženje in obveznosti,
+3. razširiti investicijsko analitiko brez spreminjanja audit buy/sell jedra,
 4. omejiti polno nalaganje vseh transakcij, ko bo količina podatkov večja,
 5. zamenjati `fatalError` ob odpiranju store-a z uporabniku prijaznim recovery tokom.

@@ -1,10 +1,10 @@
-# V2 wealth management test checklist
+# V2 investments test checklist
 
 ## 1. Build gate
 
 - [ ] `Product → Clean Build Folder`.
 - [ ] `Product → Build` brez opozoril, ki jih je povzročila nova koda.
-- [ ] `Product → Test` — vseh 46 testov zelenih.
+- [ ] `Product → Test` — vseh **76 testov** zelenih.
 - [ ] Preveri target membership novih app in testnih datotek.
 
 ## 2. Core smoke test
@@ -42,7 +42,7 @@
 - [ ] 25/50/75/100 % milestones so pravilni.
 - [ ] Rok in potreben mesečni prispevek sta pravilna.
 - [ ] Povezanega računa ni mogoče trajno izbrisati.
-- [ ] Sprememba valute posodobi račune, cilje, premoženje in obveznosti brez številčne pretvorbe.
+- [ ] Sprememba valute posodobi račune, cilje, premoženje, obveznosti in investicije brez številčne pretvorbe.
 
 ## 6. Lokalni vpogledi
 
@@ -59,6 +59,8 @@
 - [ ] Računa s snapshotom ni mogoče izbrisati.
 - [ ] Računa z recurring pravilom ni mogoče izbrisati.
 - [ ] Računa s povezanim ciljem ni mogoče izbrisati.
+- [ ] Računa s povezano investicijsko pozicijo ni mogoče izbrisati.
+- [ ] Računu vrste `Investicije` z vezano pozicijo ni mogoče spremeniti vrste.
 - [ ] Uporabljene kategorije ni mogoče izbrisati.
 - [ ] Vrste uporabljene kategorije ni mogoče spremeniti.
 - [ ] Novo ustvarjene kategorije imajo stabilen vrstni red.
@@ -84,23 +86,46 @@
 - [ ] Pojavi se samo en biometric prompt.
 - [ ] App switcher ne prikazuje finančnih podatkov.
 
-## 10. Premoženje in Backup V5
+## 10. Premoženje
 
 - [ ] Dodaj asset in preveri, da se Dashboard net worth poveča.
 - [ ] Dodaj liability in preveri, da se Dashboard net worth zmanjša.
 - [ ] Izklop `Vključi v neto premoženje` odstrani vpliv, postavke pa ne izbriše.
 - [ ] Arhiviranje in ponovna aktivacija delujeta za asset in liability.
 - [ ] Urejanje current value/current balance takoj osveži wealth summary.
+
+## 11. Investicije
+
+- [ ] Dodaj investicijo z začetnim nakupom; quantity je izpeljan iz transakcije, ne ročno shranjen.
+- [ ] Več nakupov pravilno izračuna weighted-average cost basis, vključno z buy fees.
+- [ ] Delna prodaja pravilno zmanjša quantity in izračuna realized P&L.
+- [ ] Full sell zapre pozicijo in resetira remaining cost basis na 0.
+- [ ] Oversell je blokiran tudi pri urejanju zgodovinske transakcije.
+- [ ] Brisanje stare transakcije je blokirano, če bi poznejši sell postal neveljaven.
+- [ ] Posodobitev current price ne spremeni quantity/cost basis.
+- [ ] Open holding ni mogoče arhivirati; zaprtega je mogoče arhivirati in ponovno aktivirati.
+- [ ] Arhivirana zaprta pozicija še vedno ohrani realized P&L v portfeljskem povzetku.
+- [ ] Current market value vključenih holdings se pravilno prišteje current net worth.
+- [ ] `Vključi v neto premoženje` izključi holding iz wealth summary brez brisanja zgodovine.
+- [ ] Povezan račun je lahko samo vrste `Investicije`; arhiviran že povezan račun ostane v editorju viden.
+- [ ] Če ima povezani investicijski račun cash stanje, UI opozori na možno dvojno štetje.
+- [ ] Hidden amounts prikrije portfolio, P&L in opozorilni znesek brokerskega računa.
+
+## 12. Backup V6
+
 - [ ] Izvoz z geslom pod 12 znaki ni dovoljen.
-- [ ] V5 izvoz vključuje assets in liabilities.
+- [ ] V6 izvoz vključuje assets, liabilities, holdings in investment transactions.
+- [ ] V6 zavrne holding, povezan z računom, ki ni vrste `Investicije`.
+- [ ] V6 zavrne oversold investicijsko zgodovino in odprt arhiviran holding.
 - [ ] Restore z napačnim geslom ne spremeni podatkov.
 - [ ] Restore poškodovane datoteke ne spremeni podatkov.
-- [ ] V5 obnovi recurring pravila, cilje, assete, liabilities, osnovno valuto in privzeti račun.
+- [ ] V6 obnovi recurring pravila, cilje, wealth podatke, holdings, buy/sell zgodovino, osnovno valuto in privzeti račun.
 - [ ] Face ID, appearance in hidden-amount nastavitev po restore-u ostanejo lokalne.
-- [ ] Stari V1/V2/V3/V4 backup se še vedno obnovi.
+- [ ] Stari V1–V5 backup se še vedno obnovi.
+- [ ] V5 replace restore odstrani trenutne holdings/investment transactions.
 - [ ] Neveljavni podatki so zavrnjeni že pri pripravi izvoza.
 
-## 11. UI matrika
+## 13. UI matrika
 
 - [ ] iPhone SE / manjši zaslon.
 - [ ] sodoben 6,1-palčni iPhone.
@@ -110,11 +135,11 @@
 - [ ] prazni, dolgi in zelo veliki zneski.
 - [ ] najmanj 100+ transakcij za osnovni performance smoke test.
 
-## 12. Milestone gate
+## 14. Milestone gate
 
-- [ ] Vseh 60 unit testov je uspešnih.
+- [ ] Vseh **76 unit testov** je uspešnih.
 - [ ] Targeted Device Family je iPhone, razen če je iPad posebej testiran.
-- [ ] Commit vključuje `project.pbxproj`, nove Wealth view datoteke in `WealthBackupTests.swift`.
-- [ ] V5 backup + restore sta preverjena na fizičnem telefonu.
-- [ ] V1–V4 restore kompatibilnost je smoke-testana.
-- [ ] Merge v `develop` šele po uspešnem QA; marketing verzijo 2.0 določi šele V2 release gate.
+- [ ] Commit vključuje `project.pbxproj`, nove `Investments` view/model/service datoteke ter investicijske teste.
+- [ ] V6 backup + restore sta preverjena na fizičnem telefonu.
+- [ ] V1–V5 restore kompatibilnost je smoke-testana.
+- [ ] Milestone commit/push na `develop` naredi po uspešnem QA; `develop → main` šele ob končnem V2 release gate-u.

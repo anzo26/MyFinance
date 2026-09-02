@@ -14,6 +14,9 @@ struct WealthView: View {
     private var assets: [Asset]
     @Query(sort: [SortDescriptor(\Liability.sortOrder), SortDescriptor(\Liability.createdAt)])
     private var liabilities: [Liability]
+    @Query(sort: [SortDescriptor(\Holding.sortOrder), SortDescriptor(\Holding.createdAt)])
+    private var holdings: [Holding]
+    @Query private var investmentTransactions: [InvestmentTransaction]
 
     @State private var showNewAsset = false
     @State private var showNewLiability = false
@@ -33,7 +36,9 @@ struct WealthView: View {
             accounts: accounts,
             transactions: transactions,
             assets: assets,
-            liabilities: liabilities
+            liabilities: liabilities,
+            holdings: holdings,
+            investmentTransactions: investmentTransactions
         )
     }
 
@@ -63,8 +68,38 @@ struct WealthView: View {
                     wealthLine("Sredstva skupaj", value: summary.grossAssets, systemImage: "plus.circle.fill")
                     wealthLine("Obveznosti skupaj", value: summary.totalLiabilities, systemImage: "minus.circle.fill")
                     wealthLine("Stanja na računih", value: summary.accountNetValue, systemImage: "wallet.bifold")
+                    wealthLine("Investicije", value: summary.investmentValue, systemImage: "chart.line.uptrend.xyaxis")
                 }
                 .padding(.vertical, 6)
+            }
+
+            Section {
+                NavigationLink {
+                    InvestmentsView()
+                } label: {
+                    HStack(spacing: 12) {
+                        itemIcon("chart.line.uptrend.xyaxis", tint: .indigo)
+
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text("Investicije")
+                                .font(.body.weight(.medium))
+                                .foregroundStyle(.primary)
+                            Text(investmentSubtitle)
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+
+                        Spacer(minLength: 12)
+
+                        Text(protectedMoney(summary.investmentValue))
+                            .font(.body.weight(.semibold))
+                            .foregroundStyle(.primary)
+                            .monospacedDigit()
+                    }
+                    .padding(.vertical, 3)
+                }
+            } header: {
+                Text("Portfelj")
             }
 
             Section {
@@ -338,6 +373,12 @@ struct WealthView: View {
         }
         if !liability.isIncludedInNetWorth { parts.append("ni v neto premoženju") }
         return parts.joined(separator: " · ")
+    }
+
+    private var investmentSubtitle: String {
+        let activeCount = holdings.filter { !$0.isArchived }.count
+        if activeCount == 0 { return "Dodaj delnice, ETF-je, kripto ali sklade" }
+        return activeCount == 1 ? "1 pozicija" : "\(activeCount) pozicij"
     }
 
     private func protectedMoney(_ value: Decimal, currencyCode: String? = nil) -> String {

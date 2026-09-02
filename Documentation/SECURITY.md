@@ -25,7 +25,7 @@ LocalAuthentication lahko glede na napravo uporabi Face ID, Touch ID ali geslo n
 
 Nastavitev `amountsHidden` prikrije zneske na:
 
-- dashboardu, wealth pregledu in seznamu računov,
+- dashboardu, wealth/investicijskem pregledu in seznamu računov,
 - vrsticah transakcij,
 - recurring pravilih,
 - karticah in detailu finančnih ciljev,
@@ -48,20 +48,21 @@ Uporabljeni parametri:
 
 Geslo ni shranjeno. Pozabljenega gesla aplikacija ne more obnoviti.
 
-## 5. Payload version 5
+## 5. Payload version 6
 
-V5 vsebuje:
+V6 vsebuje:
 
 - račune, kategorije, transakcije in snapshots,
 - recurring pravila,
 - finančne cilje,
 - ročno premoženje (`Asset`) in obveznosti (`Liability`),
+- investicijske pozicije (`Holding`) in celotno buy/sell zgodovino (`InvestmentTransaction`),
 - osnovno valuto,
 - opcijski veljaven aktivni privzeti račun.
 
 Face ID, appearance in skrivanje zneskov ostanejo napravi specifične nastavitve in niso del backupa.
 
-Restore podpira payload verzije 1–5. Pri starih backupih se osnovna valuta varno inferira iz razpoložljivih podatkov, privzeti račun pa se ponastavi na samodejno izbiro. Ker je restore replace operacija, V1–V4 backup obnovi stanje brez V2 wealth postavk.
+Restore podpira payload verzije 1–6. Pri starih backupih se osnovna valuta varno inferira iz razpoložljivih podatkov, privzeti račun pa se ponastavi na samodejno izbiro. Ker je restore replace operacija, V1–V5 backup obnovi točno zgodovinsko stanje in zato odstrani holdings, ki jih stari backup ni vseboval.
 
 ## 6. Validacija
 
@@ -77,6 +78,9 @@ Preveri se:
 - pozitivni zneski,
 - povezave računov, kategorij, transferjev, recurring pravil in ciljev,
 - veljavnost assets/liabilities, njihovih enumov, zneskov, datumov in valute,
+- veljavnost holdings, bazne valute in opcijskega povezanega računa vrste `Investicije`,
+- buy/sell količine, cene, provizije, povezave ter kronološko zaščito pred oversellom,
+- pravilo, da je arhivirana investicijska pozicija zaprta (količina 0),
 - ujemanje vrste kategorije s transakcijo,
 - enotna osnovna valuta,
 - veljavnost privzetega računa,

@@ -19,6 +19,8 @@ struct SettingsView: View {
     @Query private var goals: [FinancialGoal]
     @Query private var assets: [Asset]
     @Query private var liabilities: [Liability]
+    @Query private var holdings: [Holding]
+    @Query private var investmentTransactions: [InvestmentTransaction]
 
     @State private var backupDocument: BackupDocument?
     @State private var isExporting = false
@@ -142,6 +144,12 @@ struct SettingsView: View {
                         CategoryListView()
                     } label: {
                         Label("Kategorije", systemImage: "tag")
+                    }
+
+                    NavigationLink {
+                        InvestmentsView()
+                    } label: {
+                        Label("Investicije", systemImage: "chart.line.uptrend.xyaxis")
                     }
 
                     NavigationLink {
@@ -271,13 +279,13 @@ struct SettingsView: View {
                 } header: {
                     Text("Backup in podatki")
                 } footer: {
-                    Text("Backup je zaščiten z geslom. V5 vključuje tudi ročno premoženje in obveznosti. Geslo se ne shrani v aplikacijo; brez njega backupa ni mogoče obnoviti. Face ID, videz in nastavitev skritih zneskov ostanejo vezani na napravo.")
+                    Text("Backup je zaščiten z geslom. V6 vključuje tudi investicije, njihove nakupe/prodaje ter ročno premoženje in obveznosti. Geslo se ne shrani v aplikacijo; brez njega backupa ni mogoče obnoviti. Face ID, videz in nastavitev skritih zneskov ostanejo vezani na napravo.")
                 }
 
                 Section("O aplikaciji") {
                     LabeledContent("Različica", value: appVersionText)
                     LabeledContent("Shranjevanje", value: "Lokalno / SwiftData")
-                    LabeledContent("Backup", value: "Šifriran · V5")
+                    LabeledContent("Backup", value: "Šifriran · V6")
                     LabeledContent("Bančne povezave", value: "Ne")
                     LabeledContent("Strežnik", value: "Ne")
                 }
@@ -323,7 +331,7 @@ struct SettingsView: View {
                     performRestore()
                 }
             } message: {
-                Text("Vsi trenutni lokalni računi, kategorije, transakcije, ponavljajoče transakcije, cilji, premoženje, obveznosti in posnetki stanja bodo zamenjani. Obnovita se tudi osnovna valuta in privzeti račun za hiter vnos. Tega koraka ni mogoče razveljaviti.")
+                Text("Vsi trenutni lokalni računi, kategorije, transakcije, ponavljajoče transakcije, cilji, premoženje, obveznosti, investicije, investicijske transakcije in posnetki stanja bodo zamenjani. Obnovita se tudi osnovna valuta in privzeti račun za hiter vnos. Tega koraka ni mogoče razveljaviti.")
             }
             .alert("My Finance", isPresented: $showStatus) {
                 Button("V redu", role: .cancel) { }
@@ -350,6 +358,8 @@ struct SettingsView: View {
                 goals: goals,
                 assets: assets,
                 liabilities: liabilities,
+                holdings: holdings,
+                investmentTransactions: investmentTransactions,
                 baseCurrency: baseCurrency,
                 defaultTransactionAccountID: selectedDefaultAccount?.id
             )

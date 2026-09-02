@@ -5,7 +5,7 @@ import XCTest
 
 @MainActor
 final class WealthBackupTests: XCTestCase {
-    func testVersionFiveBackupIncludesAssetsAndLiabilities() throws {
+    func testVersionSixBackupIncludesWealthCollections() throws {
         let asset = Asset(
             name: "Stanovanje",
             type: .realEstate,
@@ -40,13 +40,15 @@ final class WealthBackupTests: XCTestCase {
         )
         let payload = try BackupService.decodePayloadData(data)
 
-        XCTAssertEqual(payload.version, 5)
+        XCTAssertEqual(payload.version, 6)
         XCTAssertEqual(payload.assets?.count, 1)
         XCTAssertEqual(payload.assets?.first?.id, asset.id)
         XCTAssertEqual(payload.assets?.first?.currentValue, 220_000)
         XCTAssertEqual(payload.liabilities?.count, 1)
         XCTAssertEqual(payload.liabilities?.first?.id, liability.id)
         XCTAssertEqual(payload.liabilities?.first?.currentBalance, 92_000)
+        XCTAssertEqual(payload.holdings?.count, 0)
+        XCTAssertEqual(payload.investmentTransactions?.count, 0)
     }
 
     func testRestoreRecreatesAssetsAndLiabilities() throws {
