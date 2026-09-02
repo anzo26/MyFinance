@@ -59,12 +59,13 @@ struct AssetEditorView: View {
                     DatePicker(
                         "Datum vrednotenja",
                         selection: $valuationDate,
+                        in: ...Date.now,
                         displayedComponents: .date
                     )
                 } header: {
                     Text("Trenutna vrednost")
                 } footer: {
-                    Text("Vrednost je ročna ocena. Investicije bodo v naslednjem V2 koraku vodene ločeno kot pozicije.")
+                    Text("Vsaka shranjena vrednost postane datirana točka v zgodovini premoženja.")
                 }
 
                 Section("Nakup · neobvezno") {
@@ -122,6 +123,7 @@ struct AssetEditorView: View {
     private var canSave: Bool {
         !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
             && currentValue >= 0
+            && valuationDate <= .now
             && optionalDecimal(from: purchaseValueText) != .invalid
     }
 
@@ -138,21 +140,21 @@ struct AssetEditorView: View {
             return
         }
 
-        if let asset {
-            asset.name = trimmedName
-            asset.type = type
-            asset.currentValue = currentValue.magnitude
-            asset.purchaseValue = purchaseValue?.magnitude
-            asset.purchaseDate = hasPurchaseDate ? purchaseDate : nil
-            asset.valuationDate = valuationDate
-            asset.currencyCode = normalizedCurrencyCode(asset.currencyCode)
-            asset.note = note.trimmingCharacters(in: .whitespacesAndNewlines)
-            asset.isIncludedInNetWorth = isIncludedInNetWorth
-            asset.updatedAt = .now
-        } else {
-            let nextSortOrder = (assets.map(\.sortOrder).max() ?? -1) + 1
-            modelContext.insert(
-                Asset(
+        do {
+            let target: Asset
+            if let asset {
+                target = asset
+                asset.name = trimmedName
+                asset.type = type
+                asset.purchaseValue = purchaseValue?.magnitude
+                asset.purchaseDate = hasPurchaseDate ? purchaseDate : nil
+                asset.currencyCode = normalizedCurrencyCode(asset.currencyCode)
+                asset.note = note.trimmingCharacters(in: .whitespacesAndNewlines)
+                asset.isIncludedInNetWorth = isIncludedInNetWorth
+                asset.updatedAt = .now
+            } else {
+                let nextSortOrder = (assets.map(\.sortOrder).max() ?? -1) + 1
+                target = Asset(
                     name: trimmedName,
                     type: type,
                     currentValue: currentValue,
@@ -164,10 +166,15 @@ struct AssetEditorView: View {
                     isIncludedInNetWorth: isIncludedInNetWorth,
                     sortOrder: nextSortOrder
                 )
-            )
-        }
+                modelContext.insert(target)
+            }
 
-        do {
+            try ManualWealthHistoryService.upsertAssetValue(
+                for: target,
+                value: currentValue,
+                date: valuationDate,
+                context: modelContext
+            )
             try modelContext.save()
             dismiss()
         } catch {

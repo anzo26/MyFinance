@@ -1,10 +1,10 @@
-# V2 historical valuation test checklist
+# V2 final release test checklist
 
 ## 1. Build gate
 
 - [ ] `Product → Clean Build Folder`.
 - [ ] `Product → Build` brez opozoril, ki jih je povzročila nova koda.
-- [ ] `Product → Test` — vseh **111 testov** zelenih.
+- [ ] `Product → Test` — vseh **129 testov** zelenih.
 - [ ] Preveri target membership novih app in testnih datotek.
 
 ## 2. Core smoke test
@@ -171,7 +171,24 @@
 - [ ] `Skrij zneske` skrije celotno obliko price-history in portfolio-history grafov.
 - [ ] V8 backup/restore povrne točno vse cenitve in njihove datume.
 
-## 16. UI matrika
+## 16. Full net worth history / Backup V9
+
+- [ ] Asset nova cenitev ustvari zgodovinsko točko in posodobi current value samo, če je najnovejša.
+- [ ] Liability novo stanje deluje enako za dolg.
+- [ ] Starejša cenitev ne prepiše novejše trenutne vrednosti.
+- [ ] Archive ustvari zero-point, Reactivate ponovno aktivira vrednost.
+- [ ] Sistemski history dogodki niso ročno izbrisljivi.
+- [ ] `Napredek -> Neto premoženje` vključuje račune, investicije, assets in liabilities.
+- [ ] Buy/Sell settlement se v full net worthu ne šteje dvakrat.
+- [ ] `Skrij zneske` skrije tudi obliko manual wealth in net-worth grafov.
+- [ ] V9 backup vsebuje obe novi history kolekciji.
+- [ ] V9 restore povrne točno zgodovino.
+- [ ] V8 restore ustvari baseline history.
+- [ ] Nadgradnja schema 3.2.0 -> 3.3.0 ohrani obstoječe podatke.
+- [ ] Vseh 129 XCTest testov je zelenih.
+- [ ] Zaključni device QA sledi `V2_RELEASE_READINESS.md`.
+
+## 17. UI matrika
 
 - [ ] iPhone SE / manjši zaslon.
 - [ ] sodoben 6,1-palčni iPhone.
@@ -181,11 +198,14 @@
 - [ ] prazni, dolgi in zelo veliki zneski.
 - [ ] najmanj 100+ finančnih transakcij ter 50+ holdings za performance smoke test.
 
-## 17. Milestone gate
+## 18. Release gate
 
-- [ ] Vseh **111 unit testov** je uspešnih.
+- [ ] Vseh **129 unit testov** je uspešnih.
 - [ ] Targeted Device Family je iPhone, razen če je iPad posebej testiran.
-- [ ] Commit vključuje `project.pbxproj`, price-history model/service, historical views ter nove teste.
-- [ ] V8 backup + restore sta preverjena na fizičnem telefonu.
-- [ ] V1–V7 restore kompatibilnost je smoke-testana.
-- [ ] Milestone commit/push na `develop` naredi po uspešnem QA; `develop → main` šele ob končnem V2 release gate-u.
+- [ ] Migracija iz obstoječega schema 3.2.0 store-a na 3.3.0 je preverjena brez brisanja aplikacije.
+- [ ] V9 backup + restore sta preverjena na fizičnem telefonu.
+- [ ] Vsaj en starejši V8 restore je smoke-testan in ustvari baseline Asset/Liability history.
+- [ ] `Skrij zneske`, Dynamic Type in ključne VoiceOver poti so preverjene.
+- [ ] `git status` je čist in `develop` je pushan.
+- [ ] Zaključni device QA sledi `V2_RELEASE_READINESS.md`.
+- [ ] `develop → main` šele po vseh zgornjih gate-ih.

@@ -67,12 +67,13 @@ struct LiabilityEditorView: View {
                     DatePicker(
                         "Stanje na dan",
                         selection: $balanceDate,
+                        in: ...Date.now,
                         displayedComponents: .date
                     )
                 } header: {
                     Text("Trenutni dolg")
                 } footer: {
-                    Text("Vnesi trenutno neodplačano stanje. Obveznost se v neto premoženju odšteje.")
+                    Text("Vsako shranjeno stanje postane datirana točka v zgodovini dolga in se v neto premoženju odšteje.")
                 }
 
                 Section("Podrobnosti · neobvezno") {
@@ -134,6 +135,7 @@ struct LiabilityEditorView: View {
     private var canSave: Bool {
         guard !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
               currentBalance >= 0,
+              balanceDate <= .now,
               optionalDecimal(from: originalAmountText) != .invalid,
               optionalDecimal(from: interestRateText) != .invalid,
               optionalDecimal(from: monthlyPaymentText) != .invalid else {
@@ -165,24 +167,24 @@ struct LiabilityEditorView: View {
             return
         }
 
-        if let liability {
-            liability.name = trimmedName
-            liability.type = type
-            liability.currentBalance = currentBalance.magnitude
-            liability.originalAmount = originalAmount?.magnitude
-            liability.interestRate = interestRate?.magnitude
-            liability.monthlyPayment = monthlyPayment?.magnitude
-            liability.startDate = hasStartDate ? startDate : nil
-            liability.maturityDate = hasMaturityDate ? maturityDate : nil
-            liability.balanceDate = balanceDate
-            liability.currencyCode = normalizedCurrencyCode(liability.currencyCode)
-            liability.note = note.trimmingCharacters(in: .whitespacesAndNewlines)
-            liability.isIncludedInNetWorth = isIncludedInNetWorth
-            liability.updatedAt = .now
-        } else {
-            let nextSortOrder = (liabilities.map(\.sortOrder).max() ?? -1) + 1
-            modelContext.insert(
-                Liability(
+        do {
+            let target: Liability
+            if let liability {
+                target = liability
+                liability.name = trimmedName
+                liability.type = type
+                liability.originalAmount = originalAmount?.magnitude
+                liability.interestRate = interestRate?.magnitude
+                liability.monthlyPayment = monthlyPayment?.magnitude
+                liability.startDate = hasStartDate ? startDate : nil
+                liability.maturityDate = hasMaturityDate ? maturityDate : nil
+                liability.currencyCode = normalizedCurrencyCode(liability.currencyCode)
+                liability.note = note.trimmingCharacters(in: .whitespacesAndNewlines)
+                liability.isIncludedInNetWorth = isIncludedInNetWorth
+                liability.updatedAt = .now
+            } else {
+                let nextSortOrder = (liabilities.map(\.sortOrder).max() ?? -1) + 1
+                target = Liability(
                     name: trimmedName,
                     type: type,
                     currentBalance: currentBalance,
@@ -197,10 +199,15 @@ struct LiabilityEditorView: View {
                     isIncludedInNetWorth: isIncludedInNetWorth,
                     sortOrder: nextSortOrder
                 )
-            )
-        }
+                modelContext.insert(target)
+            }
 
-        do {
+            try ManualWealthHistoryService.upsertLiabilityBalance(
+                for: target,
+                balance: currentBalance,
+                date: balanceDate,
+                context: modelContext
+            )
             try modelContext.save()
             dismiss()
         } catch {

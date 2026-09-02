@@ -44,7 +44,7 @@ final class InvestmentHistoryBackupTests: XCTestCase {
         )
         let payload = try BackupService.decodePayloadData(data)
 
-        XCTAssertEqual(payload.version, 8)
+        XCTAssertEqual(payload.version, 9)
         XCTAssertEqual(payload.holdingPriceSnapshots?.count, 2)
 
         let container = try PersistenceController.makeContainer(inMemory: true)

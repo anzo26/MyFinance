@@ -22,6 +22,8 @@ struct SettingsView: View {
     @Query private var holdings: [Holding]
     @Query private var investmentTransactions: [InvestmentTransaction]
     @Query private var holdingPriceSnapshots: [HoldingPriceSnapshot]
+    @Query private var assetValueSnapshots: [AssetValueSnapshot]
+    @Query private var liabilityBalanceSnapshots: [LiabilityBalanceSnapshot]
 
     @State private var backupDocument: BackupDocument?
     @State private var isExporting = false
@@ -280,13 +282,13 @@ struct SettingsView: View {
                 } header: {
                     Text("Backup in podatki")
                 } footer: {
-                    Text("Backup je zaščiten z geslom. V8 vključuje tudi investicije, njihove nakupe/prodaje, povezavo poravnave z investicijskim računom, zgodovino cen ter ročno premoženje in obveznosti. Geslo se ne shrani v aplikacijo; brez njega backupa ni mogoče obnoviti. Face ID, videz in nastavitev skritih zneskov ostanejo vezani na napravo.")
+                    Text("Backup je zaščiten z geslom. V9 vključuje investicije, poravnave, zgodovino cen ter celotno zgodovino vrednosti premoženja in obveznosti. Geslo se ne shrani v aplikacijo; brez njega backupa ni mogoče obnoviti. Face ID, videz in nastavitev skritih zneskov ostanejo vezani na napravo.")
                 }
 
                 Section("O aplikaciji") {
                     LabeledContent("Različica", value: appVersionText)
                     LabeledContent("Shranjevanje", value: "Lokalno / SwiftData")
-                    LabeledContent("Backup", value: "Šifriran · V8")
+                    LabeledContent("Backup", value: "Šifriran · V9")
                     LabeledContent("Bančne povezave", value: "Ne")
                     LabeledContent("Strežnik", value: "Ne")
                 }
@@ -332,7 +334,7 @@ struct SettingsView: View {
                     performRestore()
                 }
             } message: {
-                Text("Vsi trenutni lokalni računi, kategorije, transakcije, ponavljajoče transakcije, cilji, premoženje, obveznosti, investicije, investicijske transakcije, zgodovina cen in posnetki stanja bodo zamenjani. Obnovita se tudi osnovna valuta in privzeti račun za hiter vnos. Tega koraka ni mogoče razveljaviti.")
+                Text("Vsi trenutni lokalni računi, kategorije, transakcije, ponavljajoče transakcije, cilji, premoženje, obveznosti, investicije, investicijske transakcije, zgodovina cen, zgodovina vrednosti premoženja in dolgov ter posnetki stanja bodo zamenjani. Obnovita se tudi osnovna valuta in privzeti račun za hiter vnos. Tega koraka ni mogoče razveljaviti.")
             }
             .alert("My Finance", isPresented: $showStatus) {
                 Button("V redu", role: .cancel) { }
@@ -362,6 +364,8 @@ struct SettingsView: View {
                 holdings: holdings,
                 investmentTransactions: investmentTransactions,
                 holdingPriceSnapshots: holdingPriceSnapshots,
+                assetValueSnapshots: assetValueSnapshots,
+                liabilityBalanceSnapshots: liabilityBalanceSnapshots,
                 baseCurrency: baseCurrency,
                 defaultTransactionAccountID: selectedDefaultAccount?.id
             )

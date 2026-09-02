@@ -17,6 +17,8 @@ struct WealthView: View {
     @Query(sort: [SortDescriptor(\Holding.sortOrder), SortDescriptor(\Holding.createdAt)])
     private var holdings: [Holding]
     @Query private var investmentTransactions: [InvestmentTransaction]
+    @Query private var assetValueSnapshots: [AssetValueSnapshot]
+    @Query private var liabilityBalanceSnapshots: [LiabilityBalanceSnapshot]
 
     @State private var showNewAsset = false
     @State private var showNewLiability = false
@@ -69,6 +71,8 @@ struct WealthView: View {
                     wealthLine("Obveznosti skupaj", value: summary.totalLiabilities, systemImage: "minus.circle.fill")
                     wealthLine("Stanja na računih", value: summary.accountNetValue, systemImage: "wallet.bifold")
                     wealthLine("Investicije", value: summary.investmentValue, systemImage: "chart.line.uptrend.xyaxis")
+                    wealthLine("Ročno premoženje", value: summary.manualAssetValue, systemImage: "house.and.flag")
+                    wealthLine("Ročne obveznosti", value: summary.manualLiabilityValue, systemImage: "creditcard")
                 }
                 .padding(.vertical, 6)
             }
@@ -226,8 +230,8 @@ struct WealthView: View {
 
     @ViewBuilder
     private func assetRow(_ asset: Asset) -> some View {
-        Button {
-            editingAsset = asset
+        NavigationLink {
+            AssetDetailView(asset: asset)
         } label: {
             HStack(spacing: 12) {
                 itemIcon(asset.type.systemImage, tint: .teal)
@@ -276,8 +280,8 @@ struct WealthView: View {
 
     @ViewBuilder
     private func liabilityRow(_ liability: Liability) -> some View {
-        Button {
-            editingLiability = liability
+        NavigationLink {
+            LiabilityDetailView(liability: liability)
         } label: {
             HStack(spacing: 12) {
                 itemIcon(liability.type.systemImage, tint: .red)
@@ -362,12 +366,14 @@ struct WealthView: View {
 
     private func assetSubtitle(_ asset: Asset) -> String {
         var parts = [asset.type.title]
+        parts.append(asset.valuationDate.formatted(date: .abbreviated, time: .omitted))
         if !asset.isIncludedInNetWorth { parts.append("ni v neto premoženju") }
         return parts.joined(separator: " · ")
     }
 
     private func liabilitySubtitle(_ liability: Liability) -> String {
         var parts = [liability.type.title]
+        parts.append(liability.balanceDate.formatted(date: .abbreviated, time: .omitted))
         if let rate = liability.interestRate {
             parts.append("\(NSDecimalNumber(decimal: rate).stringValue) %")
         }
@@ -386,24 +392,46 @@ struct WealthView: View {
     }
 
     private func setArchived(_ archived: Bool, asset: Asset) {
-        asset.isArchived = archived
-        asset.updatedAt = .now
-        saveContext(errorPrefix: "Arhiviranje premoženja ni uspelo")
+        do {
+            try ManualWealthHistoryService.recordArchiveState(
+                archived: archived,
+                for: asset,
+                context: modelContext
+            )
+            try modelContext.save()
+        } catch {
+            modelContext.rollback()
+            persistenceErrorMessage = "Arhiviranje premoženja ni uspelo: \(error.localizedDescription)"
+        }
     }
 
     private func setArchived(_ archived: Bool, liability: Liability) {
-        liability.isArchived = archived
-        liability.updatedAt = .now
-        saveContext(errorPrefix: "Arhiviranje obveznosti ni uspelo")
+        do {
+            try ManualWealthHistoryService.recordArchiveState(
+                archived: archived,
+                for: liability,
+                context: modelContext
+            )
+            try modelContext.save()
+        } catch {
+            modelContext.rollback()
+            persistenceErrorMessage = "Arhiviranje obveznosti ni uspelo: \(error.localizedDescription)"
+        }
     }
 
     private func delete(_ asset: Asset) {
+        for snapshot in assetValueSnapshots where snapshot.asset?.id == asset.id {
+            modelContext.delete(snapshot)
+        }
         modelContext.delete(asset)
         assetToDelete = nil
         saveContext(errorPrefix: "Brisanje premoženja ni uspelo")
     }
 
     private func delete(_ liability: Liability) {
+        for snapshot in liabilityBalanceSnapshots where snapshot.liability?.id == liability.id {
+            modelContext.delete(snapshot)
+        }
         modelContext.delete(liability)
         liabilityToDelete = nil
         saveContext(errorPrefix: "Brisanje obveznosti ni uspelo")

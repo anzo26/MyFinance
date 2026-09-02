@@ -103,6 +103,19 @@
 		F50000000000000000000006 /* InvestmentHistoryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F40000000000000000000006 /* InvestmentHistoryTests.swift */; };
 		F50000000000000000000007 /* HoldingPriceHistoryServiceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F40000000000000000000007 /* HoldingPriceHistoryServiceTests.swift */; };
 		F50000000000000000000008 /* InvestmentHistoryBackupTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F40000000000000000000008 /* InvestmentHistoryBackupTests.swift */; };
+		5CBBB8D86AFF0AFD5C9567A4 /* AssetValueSnapshot.swift in Sources */ = {isa = PBXBuildFile; fileRef = F8916E06EEA0CFE3E4F4E2BB /* AssetValueSnapshot.swift */; };
+		C7E9EB8789C85281C68C043C /* LiabilityBalanceSnapshot.swift in Sources */ = {isa = PBXBuildFile; fileRef = DD3D350FA7130EF3FD7A7B16 /* LiabilityBalanceSnapshot.swift */; };
+		09FE6EA1AA7D81B21E2FD06A /* ManualWealthHistoryService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 73E25C28D9D7AB3FE947C4ED /* ManualWealthHistoryService.swift */; };
+		36D8800D0836677A872C392A /* WealthHistory.swift in Sources */ = {isa = PBXBuildFile; fileRef = 38DA4269BA4AEEE5CC0F4000 /* WealthHistory.swift */; };
+		4F36941E992F15C6F31F6ECE /* AssetDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = DC55CA733F6A5A21AF742A08 /* AssetDetailView.swift */; };
+		8130D365D7D2BFC080134A08 /* LiabilityDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BF20E506B31645616D5DD950 /* LiabilityDetailView.swift */; };
+		10FB215C9CCEA530A061F5B1 /* AssetValueHistoryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 69E1249A809CE10AEAB98860 /* AssetValueHistoryView.swift */; };
+		434EDE6DD469A0BB27C6A6D2 /* LiabilityBalanceHistoryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 23CAB613A17810AA553731DE /* LiabilityBalanceHistoryView.swift */; };
+		AD628D9F3AB1564627922270 /* AssetValueSnapshotEditorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 149740B0D7A680673E1DD076 /* AssetValueSnapshotEditorView.swift */; };
+		15A691A6E459558E01F420CE /* LiabilityBalanceSnapshotEditorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4B95A1DBBDF6BC66A2B977EC /* LiabilityBalanceSnapshotEditorView.swift */; };
+		6436F73A1DFB5EF81D915429 /* ManualWealthHistoryServiceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 76A959CFAC7319E21CB6A69E /* ManualWealthHistoryServiceTests.swift */; };
+		88DB317AA450243A1CA4CC5A /* WealthHistoryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9764163B40A13EAC3739FD0D /* WealthHistoryTests.swift */; };
+		2410F904DB7E3E88C89B1BA4 /* ManualWealthHistoryBackupTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C6796F43DBA185505CCB92FB /* ManualWealthHistoryBackupTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -214,6 +227,19 @@
 		F40000000000000000000006 /* InvestmentHistoryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InvestmentHistoryTests.swift; sourceTree = "<group>"; };
 		F40000000000000000000007 /* HoldingPriceHistoryServiceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HoldingPriceHistoryServiceTests.swift; sourceTree = "<group>"; };
 		F40000000000000000000008 /* InvestmentHistoryBackupTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InvestmentHistoryBackupTests.swift; sourceTree = "<group>"; };
+		F8916E06EEA0CFE3E4F4E2BB /* AssetValueSnapshot.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AssetValueSnapshot.swift; sourceTree = "<group>"; };
+		DD3D350FA7130EF3FD7A7B16 /* LiabilityBalanceSnapshot.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiabilityBalanceSnapshot.swift; sourceTree = "<group>"; };
+		73E25C28D9D7AB3FE947C4ED /* ManualWealthHistoryService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ManualWealthHistoryService.swift; sourceTree = "<group>"; };
+		38DA4269BA4AEEE5CC0F4000 /* WealthHistory.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WealthHistory.swift; sourceTree = "<group>"; };
+		DC55CA733F6A5A21AF742A08 /* AssetDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AssetDetailView.swift; sourceTree = "<group>"; };
+		BF20E506B31645616D5DD950 /* LiabilityDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiabilityDetailView.swift; sourceTree = "<group>"; };
+		69E1249A809CE10AEAB98860 /* AssetValueHistoryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AssetValueHistoryView.swift; sourceTree = "<group>"; };
+		23CAB613A17810AA553731DE /* LiabilityBalanceHistoryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiabilityBalanceHistoryView.swift; sourceTree = "<group>"; };
+		149740B0D7A680673E1DD076 /* AssetValueSnapshotEditorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AssetValueSnapshotEditorView.swift; sourceTree = "<group>"; };
+		4B95A1DBBDF6BC66A2B977EC /* LiabilityBalanceSnapshotEditorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiabilityBalanceSnapshotEditorView.swift; sourceTree = "<group>"; };
+		76A959CFAC7319E21CB6A69E /* ManualWealthHistoryServiceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ManualWealthHistoryServiceTests.swift; sourceTree = "<group>"; };
+		9764163B40A13EAC3739FD0D /* WealthHistoryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WealthHistoryTests.swift; sourceTree = "<group>"; };
+		C6796F43DBA185505CCB92FB /* ManualWealthHistoryBackupTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ManualWealthHistoryBackupTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -394,6 +420,12 @@
 				E11000000000000000000001 /* WealthView.swift */,
 				E11000000000000000000002 /* AssetEditorView.swift */,
 				E11000000000000000000003 /* LiabilityEditorView.swift */,
+				DC55CA733F6A5A21AF742A08 /* AssetDetailView.swift */,
+				BF20E506B31645616D5DD950 /* LiabilityDetailView.swift */,
+				69E1249A809CE10AEAB98860 /* AssetValueHistoryView.swift */,
+				23CAB613A17810AA553731DE /* LiabilityBalanceHistoryView.swift */,
+				149740B0D7A680673E1DD076 /* AssetValueSnapshotEditorView.swift */,
+				4B95A1DBBDF6BC66A2B977EC /* LiabilityBalanceSnapshotEditorView.swift */,
 			);
 			path = Wealth;
 			sourceTree = "<group>";
@@ -413,6 +445,8 @@
 				F10000000000000000000001 /* Holding.swift */,
 				F10000000000000000000002 /* InvestmentTransaction.swift */,
 				F40000000000000000000001 /* HoldingPriceSnapshot.swift */,
+				F8916E06EEA0CFE3E4F4E2BB /* AssetValueSnapshot.swift */,
+				DD3D350FA7130EF3FD7A7B16 /* LiabilityBalanceSnapshot.swift */,
 			);
 			path = Models;
 			sourceTree = "<group>";
@@ -434,6 +468,8 @@
 				F1000000000000000000000C /* InvestmentAnalytics.swift */,
 				F40000000000000000000002 /* HoldingPriceHistoryService.swift */,
 				F40000000000000000000003 /* InvestmentHistory.swift */,
+				73E25C28D9D7AB3FE947C4ED /* ManualWealthHistoryService.swift */,
+				38DA4269BA4AEEE5CC0F4000 /* WealthHistory.swift */,
 			);
 			path = Services;
 			sourceTree = "<group>";
@@ -470,6 +506,9 @@
 				F40000000000000000000006 /* InvestmentHistoryTests.swift */,
 				F40000000000000000000007 /* HoldingPriceHistoryServiceTests.swift */,
 				F40000000000000000000008 /* InvestmentHistoryBackupTests.swift */,
+				76A959CFAC7319E21CB6A69E /* ManualWealthHistoryServiceTests.swift */,
+				9764163B40A13EAC3739FD0D /* WealthHistoryTests.swift */,
+				C6796F43DBA185505CCB92FB /* ManualWealthHistoryBackupTests.swift */,
 			);
 			path = MyFinanceTests;
 			sourceTree = "<group>";
@@ -589,6 +628,9 @@
 				F50000000000000000000006 /* InvestmentHistoryTests.swift in Sources */,
 				F50000000000000000000007 /* HoldingPriceHistoryServiceTests.swift in Sources */,
 				F50000000000000000000008 /* InvestmentHistoryBackupTests.swift in Sources */,
+				6436F73A1DFB5EF81D915429 /* ManualWealthHistoryServiceTests.swift in Sources */,
+				88DB317AA450243A1CA4CC5A /* WealthHistoryTests.swift in Sources */,
+				2410F904DB7E3E88C89B1BA4 /* ManualWealthHistoryBackupTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -675,6 +717,16 @@
 				C77ECAEB3036F30000F730A2 /* GoalProgressUpdateView.swift in Sources */,
 				F8C1505ECCE90B679F3F3A5D /* Date+Finance.swift in Sources */,
 				8729FD5CAD149D286A8D5EF1 /* Money.swift in Sources */,
+				5CBBB8D86AFF0AFD5C9567A4 /* AssetValueSnapshot.swift in Sources */,
+				C7E9EB8789C85281C68C043C /* LiabilityBalanceSnapshot.swift in Sources */,
+				09FE6EA1AA7D81B21E2FD06A /* ManualWealthHistoryService.swift in Sources */,
+				36D8800D0836677A872C392A /* WealthHistory.swift in Sources */,
+				4F36941E992F15C6F31F6ECE /* AssetDetailView.swift in Sources */,
+				8130D365D7D2BFC080134A08 /* LiabilityDetailView.swift in Sources */,
+				10FB215C9CCEA530A061F5B1 /* AssetValueHistoryView.swift in Sources */,
+				434EDE6DD469A0BB27C6A6D2 /* LiabilityBalanceHistoryView.swift in Sources */,
+				AD628D9F3AB1564627922270 /* AssetValueSnapshotEditorView.swift in Sources */,
+				15A691A6E459558E01F420CE /* LiabilityBalanceSnapshotEditorView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

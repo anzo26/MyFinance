@@ -68,6 +68,9 @@ struct MyFinanceApp: App {
                         HoldingPriceHistoryService.bootstrapIfNeeded(
                             context: sharedModelContainer.mainContext
                         )
+                        ManualWealthHistoryService.bootstrapIfNeeded(
+                            context: sharedModelContainer.mainContext
+                        )
                     }
                 }
         }

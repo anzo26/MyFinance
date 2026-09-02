@@ -10,7 +10,7 @@ struct ProgressNetWorthCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             ProgressCardHeader(
-                title: "Finančno premoženje",
+                title: "Neto premoženje",
                 subtitle: analytics.netWorthSubtitle
             )
 
@@ -42,11 +42,34 @@ struct ProgressNetWorthCard: View {
                 )
             }
 
+
+            if !analytics.netWorthIsComplete || analytics.netWorthHistory.contains(where: { !$0.isComplete }) {
+                Label(
+                    "Del zgodovine investicij nima znane cene, zato so nekatere točke lahko nepopolne.",
+                    systemImage: "exclamationmark.triangle"
+                )
+                .font(.caption)
+                .foregroundStyle(.orange)
+            }
+
             if analytics.netWorthHistory.count <= 1 {
                 Text("Za graf potrebuješ več podatkov znotraj izbranega obdobja.")
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, minHeight: 150, alignment: .center)
+            } else if amountsHidden {
+                VStack(spacing: 8) {
+                    Image(systemName: "eye.slash")
+                        .font(.title3)
+                    Text("Graf neto premoženja je skrit")
+                        .font(.subheadline.weight(.semibold))
+                    Text("Prikaži zneske, da se prikaže tudi oblika gibanja premoženja.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center)
+                }
+                .foregroundStyle(.secondary)
+                .frame(maxWidth: .infinity, minHeight: 150)
             } else {
                 Chart(analytics.netWorthHistory) { point in
                     AreaMark(
@@ -81,9 +104,7 @@ struct ProgressNetWorthCard: View {
                     AxisMarks(position: .leading) { _ in
                         AxisGridLine()
                         AxisTick()
-                        if !amountsHidden {
-                            AxisValueLabel()
-                        }
+                        AxisValueLabel()
                     }
                 }
                 .frame(height: 210)

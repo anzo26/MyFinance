@@ -49,14 +49,16 @@ Uporabljeni parametri:
 
 Geslo ni shranjeno. Pozabljenega gesla aplikacija ne more obnoviti.
 
-## 5. Payload version 8
+## 5. Payload version 9
 
-V8 vsebuje:
+V9 vsebuje:
 
 - račune, kategorije, transakcije in snapshots,
 - recurring pravila,
 - finančne cilje,
 - ročno premoženje (`Asset`) in obveznosti (`Liability`),
+- zgodovino vrednosti ročnega premoženja (`AssetValueSnapshot`),
+- zgodovino stanja obveznosti (`LiabilityBalanceSnapshot`),
 - investicijske pozicije (`Holding`) in celotno buy/sell zgodovino (`InvestmentTransaction`),
 - datirano zgodovino cen (`HoldingPriceSnapshot`),
 - osnovno valuto,
@@ -64,7 +66,7 @@ V8 vsebuje:
 
 Face ID, appearance in skrivanje zneskov ostanejo napravi specifične nastavitve in niso del backupa.
 
-Restore podpira payload verzije 1–8. Pri starih backupih se osnovna valuta varno inferira iz razpoložljivih podatkov, privzeti račun pa se ponastavi na samodejno izbiro. V1–V7 backupi brez eksplicitne price history ob restore-u dobijo eno baseline cenitev iz shranjene current cene. Ker je restore replace operacija, starejši backup obnovi točno podatke, ki jih je njegov format poznal.
+Restore podpira payload verzije 1–9. Pri starejših backupih se manjkajoče nove history kolekcije varno inicializirajo iz podatkov, ki jih je tisti format dejansko poznal. Ker je restore replace operacija, starejši backup obnovi točno podatke svojega formata in ne ohranja kasneje dodanih podatkov.
 
 ## 6. Validacija
 
@@ -88,7 +90,8 @@ Preveri se:
 - veljavnost privzetega računa,
 - datumi glede na začetek računov,
 - struktura recurring razporeda,
-- veljavnost price-history cen, datumov, source vrednosti in holding referenc.
+- veljavnost price-history cen, datumov, source vrednosti in holding referenc,
+- veljavnost Asset/Liability history vrednosti, datumov, source dogodkov in parent referenc.
 
 ## 7. Restore safety
 
@@ -132,3 +135,8 @@ V7 šifrira tudi način poravnave investicijske transakcije in ID settlement ra�
 V8 razširi V7 payload z `HoldingPriceSnapshot`. Vsaka cenitev mora imeti veljavno pozitivno ceno, datum največ `exportedAt`, veljaven source in referenco na obstoječ holding. V8 mora vsebovati vsaj eno cenitev za vsak holding.
 
 Restore V1–V7 ostane podprt; ker ti formati niso poznali eksplicitne price history, se iz shranjene `currentPrice`/`priceUpdatedAt` ustvari en baseline snapshot. V8 restore povrne točno shranjeno zgodovino. Price history je finančni podatek in ga `Skrij zneske` v grafih zaščiti tudi vizualno — graf se skrije v celoti.
+
+
+## Backup V9 — zgodovina ročnega premoženja
+
+V9 razširi V8 z `AssetValueSnapshot` in `LiabilityBalanceSnapshot`. Vsak zapis mora imeti nenegativno vrednost, veljaven source, datum največ `exportedAt` in referenco na obstoječ Asset/Liability. V9 mora vsebovati zgodovino za vsako postavko. Restore starejših formatov ustvari baseline zgodovino. `Skrij zneske` skrije tudi obliko teh grafov, da trend ne razkriva približnih finančnih vrednosti.

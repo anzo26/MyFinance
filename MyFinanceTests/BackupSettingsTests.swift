@@ -23,7 +23,7 @@ final class BackupSettingsTests: XCTestCase {
         )
         let payload = try BackupService.decodePayloadData(data)
 
-        XCTAssertEqual(payload.version, 8)
+        XCTAssertEqual(payload.version, 9)
         XCTAssertEqual(payload.settings?.baseCurrency, "USD")
         XCTAssertEqual(payload.settings?.defaultTransactionAccountID, account.id)
         XCTAssertEqual(BackupService.preferredBaseCurrency(from: payload), "USD")

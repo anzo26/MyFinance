@@ -20,6 +20,8 @@ struct DashboardView: View {
     @Query private var holdings: [Holding]
     @Query private var investmentTransactions: [InvestmentTransaction]
     @Query private var priceSnapshots: [HoldingPriceSnapshot]
+    @Query private var assetValueSnapshots: [AssetValueSnapshot]
+    @Query private var liabilityBalanceSnapshots: [LiabilityBalanceSnapshot]
 
     private var activeAccounts: [Account] {
         accounts.filter { !$0.isArchived }
@@ -54,26 +56,32 @@ struct DashboardView: View {
         )
     }
 
-    /// Manual assets/liabilities still do not have historical valuation trails.
-    /// The monthly change therefore covers accounts + investment market value.
-    private var monthFinancialWealthChange: Decimal {
+    private var monthNetWorthChange: Decimal {
         let calendar = Calendar.current
         let start = calendar.startOfMonth(for: .now)
-        let currentValue = InvestmentHistory.financialNetWorth(
+        let currentValue = WealthHistory.netWorth(
             accounts: accounts,
             financeTransactions: transactions,
+            assets: assets,
+            liabilities: liabilities,
             holdings: holdings,
             investmentTransactions: investmentTransactions,
             priceSnapshots: priceSnapshots,
+            assetValueSnapshots: assetValueSnapshots,
+            liabilityBalanceSnapshots: liabilityBalanceSnapshots,
             asOf: .now,
             calendar: calendar
         )
-        let previousValue = InvestmentHistory.financialNetWorth(
+        let previousValue = WealthHistory.netWorth(
             accounts: accounts,
             financeTransactions: transactions,
+            assets: assets,
+            liabilities: liabilities,
             holdings: holdings,
             investmentTransactions: investmentTransactions,
             priceSnapshots: priceSnapshots,
+            assetValueSnapshots: assetValueSnapshots,
+            liabilityBalanceSnapshots: liabilityBalanceSnapshots,
             asOf: start.addingTimeInterval(-1),
             calendar: calendar
         )
@@ -118,8 +126,8 @@ struct DashboardView: View {
                                 title: "Neto premoženje",
                                 value: protectedAmount(MoneyFormatter.string(currentNetWorth, currencyCode: baseCurrency)),
                                 subtitle: amountsHidden
-                                    ? "Računi + investicije: ******"
-                                    : "Računi + investicije: \(MoneyFormatter.signedString(monthFinancialWealthChange, currencyCode: baseCurrency))",
+                                    ? "Sprememba ta mesec: ******"
+                                    : "Sprememba ta mesec: \(MoneyFormatter.signedString(monthNetWorthChange, currencyCode: baseCurrency))",
                                 systemImage: "chart.line.uptrend.xyaxis",
                                 accent: .teal
                             )

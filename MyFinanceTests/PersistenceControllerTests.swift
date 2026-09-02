@@ -193,6 +193,44 @@ final class PersistenceControllerTests: XCTestCase {
         XCTAssertEqual(try context.fetchCount(FetchDescriptor<InvestmentTransaction>()), 0)
     }
 
+    func testHistoricalValuationStoreMigratesAndBootstrapsManualWealthHistory() throws {
+        let directoryURL = try makeTemporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: directoryURL) }
+
+        let storeURL = directoryURL.appendingPathComponent("HistoricalV32.store")
+        let configurationName = "HistoricalToFullNetWorthMigrationTest"
+
+        try createHistoricalValuationStore(
+            at: storeURL,
+            configurationName: configurationName
+        )
+
+        let migratedContainer = try makeCurrentDiskContainer(
+            storeURL: storeURL,
+            configurationName: configurationName
+        )
+        let context = migratedContainer.mainContext
+
+        XCTAssertEqual(try context.fetchCount(FetchDescriptor<Asset>()), 1)
+        XCTAssertEqual(try context.fetchCount(FetchDescriptor<Liability>()), 1)
+        XCTAssertEqual(try context.fetchCount(FetchDescriptor<AssetValueSnapshot>()), 0)
+        XCTAssertEqual(try context.fetchCount(FetchDescriptor<LiabilityBalanceSnapshot>()), 0)
+
+        ManualWealthHistoryService.bootstrapIfNeeded(
+            context: context,
+            now: Date(timeIntervalSince1970: 1_800_000_000)
+        )
+
+        let assetSnapshots = try context.fetch(FetchDescriptor<AssetValueSnapshot>())
+        let liabilitySnapshots = try context.fetch(FetchDescriptor<LiabilityBalanceSnapshot>())
+        XCTAssertEqual(assetSnapshots.count, 1)
+        XCTAssertEqual(assetSnapshots.first?.value, 205_000)
+        XCTAssertEqual(assetSnapshots.first?.source, .baseline)
+        XCTAssertEqual(liabilitySnapshots.count, 1)
+        XCTAssertEqual(liabilitySnapshots.first?.balance, 77_000)
+        XCTAssertEqual(liabilitySnapshots.first?.source, .baseline)
+    }
+
     func testCurrentSchemaStillContainsExistingV1Models() throws {
         let container = try PersistenceController.makeContainer(inMemory: true)
         let context = container.mainContext
@@ -229,6 +267,56 @@ final class PersistenceControllerTests: XCTestCase {
             for: schema,
             configurations: [configuration]
         )
+    }
+
+    private func createHistoricalValuationStore(
+        at storeURL: URL,
+        configurationName: String
+    ) throws {
+        let historicalSchema = Schema(
+            [
+                Account.self,
+                MyFinance.Category.self,
+                FinanceTransaction.self,
+                BalanceSnapshot.self,
+                RecurringTransaction.self,
+                FinancialGoal.self,
+                Asset.self,
+                Liability.self,
+                Holding.self,
+                InvestmentTransaction.self,
+                HoldingPriceSnapshot.self
+            ],
+            version: Schema.Version(3, 2, 0)
+        )
+        let configuration = ModelConfiguration(
+            configurationName,
+            schema: historicalSchema,
+            url: storeURL
+        )
+        let container = try ModelContainer(
+            for: historicalSchema,
+            configurations: [configuration]
+        )
+        let context = container.mainContext
+
+        context.insert(
+            Asset(
+                name: "Stanovanje",
+                type: .realEstate,
+                currentValue: 205_000,
+                valuationDate: Date(timeIntervalSince1970: 1_750_000_000)
+            )
+        )
+        context.insert(
+            Liability(
+                name: "Kredit",
+                type: .mortgage,
+                currentBalance: 77_000,
+                balanceDate: Date(timeIntervalSince1970: 1_750_000_000)
+            )
+        )
+        try context.save()
     }
 
     private func createReleasedV1StyleStore(

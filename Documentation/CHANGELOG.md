@@ -1,3 +1,14 @@
+
+## V2 full net worth history — Unreleased
+
+- dodana `AssetValueSnapshot` in `LiabilityBalanceSnapshot`,
+- Asset/Liability detail in zgodovinski grafi z audit trailom,
+- `Napredek` prikazuje celotni net worth: računi + investicije + premoženje - obveznosti,
+- Dashboard mesečna sprememba uporablja isti full-net-worth model,
+- Backup V9 shrani in obnovi ročno wealth history ter ostane združljiv z V1-V8,
+- schema 3.3.0 ostane na avtomatski aditivni migraciji brez staged migration plana,
+- privacy polish skrije tudi obliko net-worth in manual-wealth grafov,
+- regresijski paket razširjen na 129 testov.
 # Changelog
 
 ## V2 Milestone 5 — Historical Valuation & Portfolio History

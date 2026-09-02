@@ -188,6 +188,29 @@ struct BackupHoldingPriceSnapshot: Codable {
     let updatedAt: Date
 }
 
+
+struct BackupAssetValueSnapshot: Codable {
+    let id: UUID
+    let value: Decimal
+    let date: Date
+    let sourceRawValue: String
+    let note: String
+    let assetID: UUID
+    let createdAt: Date
+    let updatedAt: Date
+}
+
+struct BackupLiabilityBalanceSnapshot: Codable {
+    let id: UUID
+    let balance: Decimal
+    let date: Date
+    let sourceRawValue: String
+    let note: String
+    let liabilityID: UUID
+    let createdAt: Date
+    let updatedAt: Date
+}
+
 struct BackupSettings: Codable, Equatable {
     let baseCurrency: String
     let defaultTransactionAccountID: UUID?
@@ -209,8 +232,11 @@ struct BackupPayload: Codable {
     // Optional so V1-V5 backups remain decodable. V6 exports always contain both arrays.
     let holdings: [BackupHolding]?
     let investmentTransactions: [BackupInvestmentTransaction]?
-    // Optional so V1-V7 backups remain decodable. V8 exports price history.
+    // Optional so V1-V7 backups remain decodable. V8 exports investment price history.
     let holdingPriceSnapshots: [BackupHoldingPriceSnapshot]?
+    // Optional so V1-V8 backups remain decodable. V9 exports manual wealth history.
+    let assetValueSnapshots: [BackupAssetValueSnapshot]?
+    let liabilityBalanceSnapshots: [BackupLiabilityBalanceSnapshot]?
     let settings: BackupSettings?
 
     init(
@@ -227,6 +253,8 @@ struct BackupPayload: Codable {
         holdings: [BackupHolding]? = nil,
         investmentTransactions: [BackupInvestmentTransaction]? = nil,
         holdingPriceSnapshots: [BackupHoldingPriceSnapshot]? = nil,
+        assetValueSnapshots: [BackupAssetValueSnapshot]? = nil,
+        liabilityBalanceSnapshots: [BackupLiabilityBalanceSnapshot]? = nil,
         settings: BackupSettings? = nil
     ) {
         self.version = version
@@ -242,6 +270,8 @@ struct BackupPayload: Codable {
         self.holdings = holdings
         self.investmentTransactions = investmentTransactions
         self.holdingPriceSnapshots = holdingPriceSnapshots
+        self.assetValueSnapshots = assetValueSnapshots
+        self.liabilityBalanceSnapshots = liabilityBalanceSnapshots
         self.settings = settings
     }
 
@@ -259,6 +289,8 @@ struct BackupPayload: Codable {
         case holdings
         case investmentTransactions
         case holdingPriceSnapshots
+        case assetValueSnapshots
+        case liabilityBalanceSnapshots
         case settings
     }
 
@@ -298,6 +330,14 @@ struct BackupPayload: Codable {
             [BackupHoldingPriceSnapshot].self,
             forKey: .holdingPriceSnapshots
         )
+        assetValueSnapshots = try container.decodeIfPresent(
+            [BackupAssetValueSnapshot].self,
+            forKey: .assetValueSnapshots
+        )
+        liabilityBalanceSnapshots = try container.decodeIfPresent(
+            [BackupLiabilityBalanceSnapshot].self,
+            forKey: .liabilityBalanceSnapshots
+        )
         settings = try container.decodeIfPresent(
             BackupSettings.self,
             forKey: .settings
@@ -335,7 +375,7 @@ struct BackupDocument: FileDocument {
 enum BackupService {
     static let minimumBackupPasswordLength = 12
 
-    private static let payloadVersion = 8
+    private static let payloadVersion = 9
     private static let minimumSupportedPayloadVersion = 1
     private static let envelopeFormat = "com.myfinance.encrypted-backup"
     private static let envelopeVersion = 1
@@ -358,6 +398,8 @@ enum BackupService {
         holdings: [Holding] = [],
         investmentTransactions: [InvestmentTransaction] = [],
         holdingPriceSnapshots: [HoldingPriceSnapshot] = [],
+        assetValueSnapshots: [AssetValueSnapshot] = [],
+        liabilityBalanceSnapshots: [LiabilityBalanceSnapshot] = [],
         baseCurrency: String? = nil,
         defaultTransactionAccountID: UUID? = nil
     ) throws -> Data {
@@ -398,6 +440,96 @@ enum BackupService {
                     updatedAt: holding.updatedAt
                 )
             )
+        }
+
+        var backupAssetValueSnapshots = try assetValueSnapshots.map { snapshot -> BackupAssetValueSnapshot in
+            guard let assetID = snapshot.asset?.id else {
+                throw BackupError.invalidPayload("Cenitev premoženja ni povezana s postavko.")
+            }
+            return BackupAssetValueSnapshot(
+                id: snapshot.id,
+                value: snapshot.value,
+                date: snapshot.date,
+                sourceRawValue: snapshot.source.rawValue,
+                note: snapshot.note,
+                assetID: assetID,
+                createdAt: snapshot.createdAt,
+                updatedAt: snapshot.updatedAt
+            )
+        }
+        let assetsWithHistory = Set(backupAssetValueSnapshots.map(\.assetID))
+        for asset in assets where !assetsWithHistory.contains(asset.id) {
+            backupAssetValueSnapshots.append(
+                BackupAssetValueSnapshot(
+                    id: UUID(),
+                    value: asset.currentValue,
+                    date: asset.valuationDate,
+                    sourceRawValue: ManualWealthSnapshotSource.baseline.rawValue,
+                    note: "",
+                    assetID: asset.id,
+                    createdAt: asset.createdAt,
+                    updatedAt: asset.updatedAt
+                )
+            )
+            if asset.isArchived {
+                backupAssetValueSnapshots.append(
+                    BackupAssetValueSnapshot(
+                        id: UUID(),
+                        value: 0,
+                        date: asset.updatedAt,
+                        sourceRawValue: ManualWealthSnapshotSource.archived.rawValue,
+                        note: "",
+                        assetID: asset.id,
+                        createdAt: asset.updatedAt,
+                        updatedAt: asset.updatedAt
+                    )
+                )
+            }
+        }
+
+        var backupLiabilityBalanceSnapshots = try liabilityBalanceSnapshots.map { snapshot -> BackupLiabilityBalanceSnapshot in
+            guard let liabilityID = snapshot.liability?.id else {
+                throw BackupError.invalidPayload("Stanje obveznosti ni povezano s postavko.")
+            }
+            return BackupLiabilityBalanceSnapshot(
+                id: snapshot.id,
+                balance: snapshot.balance,
+                date: snapshot.date,
+                sourceRawValue: snapshot.source.rawValue,
+                note: snapshot.note,
+                liabilityID: liabilityID,
+                createdAt: snapshot.createdAt,
+                updatedAt: snapshot.updatedAt
+            )
+        }
+        let liabilitiesWithHistory = Set(backupLiabilityBalanceSnapshots.map(\.liabilityID))
+        for liability in liabilities where !liabilitiesWithHistory.contains(liability.id) {
+            backupLiabilityBalanceSnapshots.append(
+                BackupLiabilityBalanceSnapshot(
+                    id: UUID(),
+                    balance: liability.currentBalance,
+                    date: liability.balanceDate,
+                    sourceRawValue: ManualWealthSnapshotSource.baseline.rawValue,
+                    note: "",
+                    liabilityID: liability.id,
+                    createdAt: liability.createdAt,
+                    updatedAt: liability.updatedAt
+                )
+            )
+            if liability.isArchived {
+                backupLiabilityBalanceSnapshots.append(
+                    BackupLiabilityBalanceSnapshot(
+                        id: UUID(),
+                        balance: 0,
+                        date: liability.updatedAt,
+                        sourceRawValue: ManualWealthSnapshotSource.archived.rawValue,
+                        note: "",
+                        liabilityID: liability.id,
+                        createdAt: liability.updatedAt,
+                        updatedAt: liability.updatedAt
+                    )
+                )
+            }
         }
 
         let payload = BackupPayload(
@@ -561,6 +693,8 @@ enum BackupService {
                 )
             },
             holdingPriceSnapshots: backupPriceSnapshots,
+            assetValueSnapshots: backupAssetValueSnapshots,
+            liabilityBalanceSnapshots: backupLiabilityBalanceSnapshots,
             settings: BackupSettings(
                 baseCurrency: normalizedBaseCurrency,
                 defaultTransactionAccountID: defaultTransactionAccountID
@@ -689,6 +823,8 @@ enum BackupService {
         let holdings = payload.holdings ?? []
         let investmentTransactions = payload.investmentTransactions ?? []
         let holdingPriceSnapshots = payload.holdingPriceSnapshots ?? []
+        let assetValueSnapshots = payload.assetValueSnapshots ?? []
+        let liabilityBalanceSnapshots = payload.liabilityBalanceSnapshots ?? []
 
         let accountIDs = Set(payload.accounts.map(\.id))
         let categoryIDs = Set(payload.categories.map(\.id))
@@ -701,6 +837,8 @@ enum BackupService {
         let holdingIDs = Set(holdings.map(\.id))
         let investmentTransactionIDs = Set(investmentTransactions.map(\.id))
         let holdingPriceSnapshotIDs = Set(holdingPriceSnapshots.map(\.id))
+        let assetValueSnapshotIDs = Set(assetValueSnapshots.map(\.id))
+        let liabilityBalanceSnapshotIDs = Set(liabilityBalanceSnapshots.map(\.id))
 
         guard accountIDs.count == payload.accounts.count,
               categoryIDs.count == payload.categories.count,
@@ -712,7 +850,9 @@ enum BackupService {
               liabilityIDs.count == liabilities.count,
               holdingIDs.count == holdings.count,
               investmentTransactionIDs.count == investmentTransactions.count,
-              holdingPriceSnapshotIDs.count == holdingPriceSnapshots.count else {
+              holdingPriceSnapshotIDs.count == holdingPriceSnapshots.count,
+              assetValueSnapshotIDs.count == assetValueSnapshots.count,
+              liabilityBalanceSnapshotIDs.count == liabilityBalanceSnapshots.count else {
             throw BackupError.invalidPayload("Backup vsebuje podvojene identifikatorje.")
         }
 
@@ -731,6 +871,10 @@ enum BackupService {
         }
         if payload.version >= 8, payload.holdingPriceSnapshots == nil {
             throw BackupError.invalidPayload("Backup ne vsebuje zgodovine cen investicij, zahtevane za V8.")
+        }
+        if payload.version >= 9,
+           payload.assetValueSnapshots == nil || payload.liabilityBalanceSnapshots == nil {
+            throw BackupError.invalidPayload("Backup ne vsebuje zgodovine premoženja in obveznosti, zahtevane za V9.")
         }
 
         guard let baseCurrency = preferredBaseCurrency(from: payload) else {
@@ -953,6 +1097,38 @@ enum BackupService {
         }
 
 
+        for snapshot in assetValueSnapshots {
+            guard snapshot.value >= 0,
+                  ManualWealthSnapshotSource(rawValue: snapshot.sourceRawValue) != nil,
+                  assetIDs.contains(snapshot.assetID) else {
+                throw BackupError.invalidPayload("Backup vsebuje neveljavno zgodovinsko cenitev premoženja.")
+            }
+            guard snapshot.date <= payload.exportedAt else {
+                throw BackupError.invalidPayload("Backup vsebuje cenitev premoženja v prihodnosti.")
+            }
+        }
+
+        for snapshot in liabilityBalanceSnapshots {
+            guard snapshot.balance >= 0,
+                  ManualWealthSnapshotSource(rawValue: snapshot.sourceRawValue) != nil,
+                  liabilityIDs.contains(snapshot.liabilityID) else {
+                throw BackupError.invalidPayload("Backup vsebuje neveljavno zgodovinsko stanje obveznosti.")
+            }
+            guard snapshot.date <= payload.exportedAt else {
+                throw BackupError.invalidPayload("Backup vsebuje stanje obveznosti v prihodnosti.")
+            }
+        }
+
+        if payload.version >= 9 {
+            let assetsWithHistory = Set(assetValueSnapshots.map(\.assetID))
+            let liabilitiesWithHistory = Set(liabilityBalanceSnapshots.map(\.liabilityID))
+            guard assetIDs.isSubset(of: assetsWithHistory),
+                  liabilityIDs.isSubset(of: liabilitiesWithHistory) else {
+                throw BackupError.invalidPayload("Backup V9 ne vsebuje začetne zgodovine za vse postavke premoženja in obveznosti.")
+            }
+        }
+
+
         for holding in holdings {
             guard HoldingType(rawValue: holding.typeRawValue) != nil else {
                 throw BackupError.invalidPayload("Backup vsebuje neznano vrsto investicije.")
@@ -1110,6 +1286,8 @@ enum BackupService {
         let oldHoldings = try context.fetch(FetchDescriptor<Holding>())
         let oldInvestmentTransactions = try context.fetch(FetchDescriptor<InvestmentTransaction>())
         let oldHoldingPriceSnapshots = try context.fetch(FetchDescriptor<HoldingPriceSnapshot>())
+        let oldAssetValueSnapshots = try context.fetch(FetchDescriptor<AssetValueSnapshot>())
+        let oldLiabilityBalanceSnapshots = try context.fetch(FetchDescriptor<LiabilityBalanceSnapshot>())
         let oldCategories = try context.fetch(FetchDescriptor<Category>())
         let oldAccounts = try context.fetch(FetchDescriptor<Account>())
 
@@ -1122,6 +1300,8 @@ enum BackupService {
         let oldHoldingMap = Dictionary(uniqueKeysWithValues: oldHoldings.map { ($0.id, $0) })
         let oldInvestmentTransactionMap = Dictionary(uniqueKeysWithValues: oldInvestmentTransactions.map { ($0.id, $0) })
         let oldHoldingPriceSnapshotMap = Dictionary(uniqueKeysWithValues: oldHoldingPriceSnapshots.map { ($0.id, $0) })
+        let oldAssetValueSnapshotMap = Dictionary(uniqueKeysWithValues: oldAssetValueSnapshots.map { ($0.id, $0) })
+        let oldLiabilityBalanceSnapshotMap = Dictionary(uniqueKeysWithValues: oldLiabilityBalanceSnapshots.map { ($0.id, $0) })
         let oldCategoryMap = Dictionary(uniqueKeysWithValues: oldCategories.map { ($0.id, $0) })
         let oldAccountMap = Dictionary(uniqueKeysWithValues: oldAccounts.map { ($0.id, $0) })
 
@@ -1188,11 +1368,13 @@ enum BackupService {
                 categoryMap[item.id] = category
             }
 
+            var assetMap: [UUID: Asset] = [:]
             for item in payload.assets ?? [] {
                 guard let assetType = AssetType(rawValue: item.typeRawValue) else {
                     throw BackupError.invalidPayload("Backup vsebuje neveljavno premoženje.")
                 }
 
+                let asset: Asset
                 if let existing = oldAssetMap[item.id] {
                     existing.name = item.name.trimmingCharacters(in: .whitespacesAndNewlines)
                     existing.type = assetType
@@ -1207,9 +1389,9 @@ enum BackupService {
                     existing.isArchived = item.isArchived
                     existing.createdAt = item.createdAt
                     existing.updatedAt = item.updatedAt
+                    asset = existing
                 } else {
-                    context.insert(
-                        Asset(
+                    asset = Asset(
                             id: item.id,
                             name: item.name,
                             type: assetType,
@@ -1225,15 +1407,18 @@ enum BackupService {
                             createdAt: item.createdAt,
                             updatedAt: item.updatedAt
                         )
-                    )
+                    context.insert(asset)
                 }
+                assetMap[item.id] = asset
             }
 
+            var liabilityMap: [UUID: Liability] = [:]
             for item in payload.liabilities ?? [] {
                 guard let liabilityType = LiabilityType(rawValue: item.typeRawValue) else {
                     throw BackupError.invalidPayload("Backup vsebuje neveljavno obveznost.")
                 }
 
+                let liability: Liability
                 if let existing = oldLiabilityMap[item.id] {
                     existing.name = item.name.trimmingCharacters(in: .whitespacesAndNewlines)
                     existing.type = liabilityType
@@ -1251,9 +1436,9 @@ enum BackupService {
                     existing.isArchived = item.isArchived
                     existing.createdAt = item.createdAt
                     existing.updatedAt = item.updatedAt
+                    liability = existing
                 } else {
-                    context.insert(
-                        Liability(
+                    liability = Liability(
                             id: item.id,
                             name: item.name,
                             type: liabilityType,
@@ -1272,8 +1457,9 @@ enum BackupService {
                             createdAt: item.createdAt,
                             updatedAt: item.updatedAt
                         )
-                    )
+                    context.insert(liability)
                 }
+                liabilityMap[item.id] = liability
             }
 
             var holdingMap: [UUID: Holding] = [:]
@@ -1407,6 +1593,127 @@ enum BackupService {
                     )
                     context.insert(snapshot)
                     restoredPriceSnapshotIDs.insert(snapshot.id)
+                }
+            }
+
+            var restoredAssetValueSnapshotIDs = Set<UUID>()
+            if let backupSnapshots = payload.assetValueSnapshots {
+                for item in backupSnapshots {
+                    guard let asset = assetMap[item.assetID],
+                          let source = ManualWealthSnapshotSource(rawValue: item.sourceRawValue) else {
+                        throw BackupError.invalidPayload("Backup vsebuje neveljavno zgodovinsko cenitev premoženja.")
+                    }
+
+                    if let existing = oldAssetValueSnapshotMap[item.id] {
+                        existing.value = item.value.magnitude
+                        existing.date = item.date
+                        existing.source = source
+                        existing.note = item.note.trimmingCharacters(in: .whitespacesAndNewlines)
+                        existing.asset = asset
+                        existing.createdAt = item.createdAt
+                        existing.updatedAt = item.updatedAt
+                    } else {
+                        context.insert(
+                            AssetValueSnapshot(
+                                id: item.id,
+                                value: item.value,
+                                date: item.date,
+                                source: source,
+                                note: item.note,
+                                asset: asset,
+                                createdAt: item.createdAt,
+                                updatedAt: item.updatedAt
+                            )
+                        )
+                    }
+                    restoredAssetValueSnapshotIDs.insert(item.id)
+                }
+            } else {
+                // V1-V8 backups predate explicit manual wealth history.
+                for asset in assetMap.values {
+                    let baseline = AssetValueSnapshot(
+                        value: asset.currentValue,
+                        date: asset.valuationDate,
+                        source: .baseline,
+                        asset: asset,
+                        createdAt: asset.createdAt,
+                        updatedAt: asset.updatedAt
+                    )
+                    context.insert(baseline)
+                    restoredAssetValueSnapshotIDs.insert(baseline.id)
+
+                    if asset.isArchived {
+                        let archived = AssetValueSnapshot(
+                            value: 0,
+                            date: asset.updatedAt,
+                            source: .archived,
+                            asset: asset,
+                            createdAt: asset.updatedAt,
+                            updatedAt: asset.updatedAt
+                        )
+                        context.insert(archived)
+                        restoredAssetValueSnapshotIDs.insert(archived.id)
+                    }
+                }
+            }
+
+            var restoredLiabilityBalanceSnapshotIDs = Set<UUID>()
+            if let backupSnapshots = payload.liabilityBalanceSnapshots {
+                for item in backupSnapshots {
+                    guard let liability = liabilityMap[item.liabilityID],
+                          let source = ManualWealthSnapshotSource(rawValue: item.sourceRawValue) else {
+                        throw BackupError.invalidPayload("Backup vsebuje neveljavno zgodovinsko stanje obveznosti.")
+                    }
+
+                    if let existing = oldLiabilityBalanceSnapshotMap[item.id] {
+                        existing.balance = item.balance.magnitude
+                        existing.date = item.date
+                        existing.source = source
+                        existing.note = item.note.trimmingCharacters(in: .whitespacesAndNewlines)
+                        existing.liability = liability
+                        existing.createdAt = item.createdAt
+                        existing.updatedAt = item.updatedAt
+                    } else {
+                        context.insert(
+                            LiabilityBalanceSnapshot(
+                                id: item.id,
+                                balance: item.balance,
+                                date: item.date,
+                                source: source,
+                                note: item.note,
+                                liability: liability,
+                                createdAt: item.createdAt,
+                                updatedAt: item.updatedAt
+                            )
+                        )
+                    }
+                    restoredLiabilityBalanceSnapshotIDs.insert(item.id)
+                }
+            } else {
+                for liability in liabilityMap.values {
+                    let baseline = LiabilityBalanceSnapshot(
+                        balance: liability.currentBalance,
+                        date: liability.balanceDate,
+                        source: .baseline,
+                        liability: liability,
+                        createdAt: liability.createdAt,
+                        updatedAt: liability.updatedAt
+                    )
+                    context.insert(baseline)
+                    restoredLiabilityBalanceSnapshotIDs.insert(baseline.id)
+
+                    if liability.isArchived {
+                        let archived = LiabilityBalanceSnapshot(
+                            balance: 0,
+                            date: liability.updatedAt,
+                            source: .archived,
+                            liability: liability,
+                            createdAt: liability.updatedAt,
+                            updatedAt: liability.updatedAt
+                        )
+                        context.insert(archived)
+                        restoredLiabilityBalanceSnapshotIDs.insert(archived.id)
+                    }
                 }
             }
 
@@ -1566,6 +1873,8 @@ enum BackupService {
             let holdingIDs = Set((payload.holdings ?? []).map(\.id))
             let investmentTransactionIDs = Set((payload.investmentTransactions ?? []).map(\.id))
             let holdingPriceSnapshotIDs = restoredPriceSnapshotIDs
+            let assetValueSnapshotIDs = restoredAssetValueSnapshotIDs
+            let liabilityBalanceSnapshotIDs = restoredLiabilityBalanceSnapshotIDs
             let categoryIDs = Set(payload.categories.map(\.id))
             let accountIDs = Set(payload.accounts.map(\.id))
 
@@ -1591,6 +1900,12 @@ enum BackupService {
                 context.delete(item)
             }
             for item in oldHoldingPriceSnapshots where !holdingPriceSnapshotIDs.contains(item.id) {
+                context.delete(item)
+            }
+            for item in oldAssetValueSnapshots where !assetValueSnapshotIDs.contains(item.id) {
+                context.delete(item)
+            }
+            for item in oldLiabilityBalanceSnapshots where !liabilityBalanceSnapshotIDs.contains(item.id) {
                 context.delete(item)
             }
             for item in oldHoldings where !holdingIDs.contains(item.id) {

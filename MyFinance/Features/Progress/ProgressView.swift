@@ -12,6 +12,10 @@ struct ProgressView: View {
     @Query private var investmentTransactions: [InvestmentTransaction]
     @Query private var holdings: [Holding]
     @Query private var priceSnapshots: [HoldingPriceSnapshot]
+    @Query private var assets: [Asset]
+    @Query private var liabilities: [Liability]
+    @Query private var assetValueSnapshots: [AssetValueSnapshot]
+    @Query private var liabilityBalanceSnapshots: [LiabilityBalanceSnapshot]
 
     @State private var period: ProgressPeriod = .month
     @State private var selectedDate = Date.now
@@ -30,6 +34,10 @@ struct ProgressView: View {
             investmentTransactions: investmentTransactions,
             holdings: holdings,
             priceSnapshots: priceSnapshots,
+            assets: assets,
+            liabilities: liabilities,
+            assetValueSnapshots: assetValueSnapshots,
+            liabilityBalanceSnapshots: liabilityBalanceSnapshots,
             period: period,
             selectedDate: selectedDate,
             baseCurrency: baseCurrency,
@@ -44,7 +52,7 @@ struct ProgressView: View {
         NavigationStack {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 16) {
-                    if accounts.isEmpty && holdings.isEmpty {
+                    if accounts.isEmpty && holdings.isEmpty && assets.isEmpty && liabilities.isEmpty {
                         EmptyStateView(
                             systemImage: "chart.xyaxis.line",
                             title: "Napredek potrebuje podatke",

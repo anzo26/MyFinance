@@ -6,6 +6,10 @@ final class ProgressAnalytics {
     let investmentTransactions: [InvestmentTransaction]
     let holdings: [Holding]
     let priceSnapshots: [HoldingPriceSnapshot]
+    let assets: [Asset]
+    let liabilities: [Liability]
+    let assetValueSnapshots: [AssetValueSnapshot]
+    let liabilityBalanceSnapshots: [LiabilityBalanceSnapshot]
     let period: ProgressPeriod
     let selectedDate: Date
     let baseCurrency: String
@@ -18,6 +22,10 @@ final class ProgressAnalytics {
         investmentTransactions: [InvestmentTransaction] = [],
         holdings: [Holding] = [],
         priceSnapshots: [HoldingPriceSnapshot] = [],
+        assets: [Asset] = [],
+        liabilities: [Liability] = [],
+        assetValueSnapshots: [AssetValueSnapshot] = [],
+        liabilityBalanceSnapshots: [LiabilityBalanceSnapshot] = [],
         period: ProgressPeriod,
         selectedDate: Date,
         baseCurrency: String,
@@ -29,6 +37,10 @@ final class ProgressAnalytics {
         self.investmentTransactions = investmentTransactions
         self.holdings = holdings
         self.priceSnapshots = priceSnapshots
+        self.assets = assets
+        self.liabilities = liabilities
+        self.assetValueSnapshots = assetValueSnapshots
+        self.liabilityBalanceSnapshots = liabilityBalanceSnapshots
         self.period = period
         self.selectedDate = selectedDate
         self.baseCurrency = baseCurrency
@@ -62,23 +74,34 @@ final class ProgressAnalytics {
 
     lazy var totalSpending: Decimal = spending.reduce(Decimal.zero) { $0 + $1.amount }
 
-    lazy var netWorth: Decimal = InvestmentHistory.financialNetWorth(
+    lazy var netWorthSnapshot: HistoricalWealthSnapshot = WealthHistory.snapshot(
         accounts: accounts,
         financeTransactions: transactions,
+        assets: assets,
+        liabilities: liabilities,
         holdings: holdings,
         investmentTransactions: investmentTransactions,
         priceSnapshots: priceSnapshots,
+        assetValueSnapshots: assetValueSnapshots,
+        liabilityBalanceSnapshots: liabilityBalanceSnapshots,
         asOf: periodRange.end,
         calendar: calendar
     )
 
+    lazy var netWorth: Decimal = netWorthSnapshot.netWorth
+    lazy var netWorthIsComplete: Bool = netWorthSnapshot.isComplete
+
     lazy var netWorthChange: Decimal = {
-        let startNetWorth = InvestmentHistory.financialNetWorth(
+        let startNetWorth = WealthHistory.netWorth(
             accounts: accounts,
             financeTransactions: transactions,
+            assets: assets,
+            liabilities: liabilities,
             holdings: holdings,
             investmentTransactions: investmentTransactions,
             priceSnapshots: priceSnapshots,
+            assetValueSnapshots: assetValueSnapshots,
+            liabilityBalanceSnapshots: liabilityBalanceSnapshots,
             asOf: periodRange.start.addingTimeInterval(-1),
             calendar: calendar
         )
@@ -224,9 +247,9 @@ final class ProgressAnalytics {
 
     private func makeNetWorthSubtitle() -> String {
         switch period {
-        case .month: return "Računi + investicije skozi izbrani mesec"
-        case .year: return "Računi + investicije skozi izbrano leto"
-        case .all: return "Dolgoročni razvoj računov in investicij"
+        case .month: return "Računi + investicije + premoženje − obveznosti"
+        case .year: return "Celotni neto položaj skozi izbrano leto"
+        case .all: return "Dolgoročni razvoj celotnega neto premoženja"
         }
     }
 
@@ -242,11 +265,18 @@ final class ProgressAnalytics {
     }
 
     private var earliestDataDate: Date {
-        let accountDates = accounts.map(\.createdAt)
-        let transactionDates = transactions.map(\.date)
-        let investmentDates = investmentTransactions.map(\.date)
-        let priceDates = priceSnapshots.map(\.date)
-        return (accountDates + transactionDates + investmentDates + priceDates).min() ?? now
+        WealthHistory.earliestRelevantDate(
+            accounts: accounts,
+            financeTransactions: transactions,
+            holdings: holdings,
+            investmentTransactions: investmentTransactions,
+            priceSnapshots: priceSnapshots,
+            assets: assets,
+            liabilities: liabilities,
+            assetValueSnapshots: assetValueSnapshots,
+            liabilityBalanceSnapshots: liabilityBalanceSnapshots,
+            fallback: now
+        )
     }
 
     private func makeNetWorthHistory(range: DateInterval) -> [ProgressNetWorthPoint] {
@@ -344,17 +374,23 @@ final class ProgressAnalytics {
     }
 
     private func netWorthPoint(date: Date, label: String) -> ProgressNetWorthPoint {
-        ProgressNetWorthPoint(
+        let snapshot = WealthHistory.snapshot(
+            accounts: accounts,
+            financeTransactions: transactions,
+            assets: assets,
+            liabilities: liabilities,
+            holdings: holdings,
+            investmentTransactions: investmentTransactions,
+            priceSnapshots: priceSnapshots,
+            assetValueSnapshots: assetValueSnapshots,
+            liabilityBalanceSnapshots: liabilityBalanceSnapshots,
+            asOf: date,
+            calendar: calendar
+        )
+        return ProgressNetWorthPoint(
             label: label,
-            value: InvestmentHistory.financialNetWorth(
-                accounts: accounts,
-                financeTransactions: transactions,
-                holdings: holdings,
-                investmentTransactions: investmentTransactions,
-                priceSnapshots: priceSnapshots,
-                asOf: date,
-                calendar: calendar
-            )
+            value: snapshot.netWorth,
+            isComplete: snapshot.isComplete
         )
     }
 

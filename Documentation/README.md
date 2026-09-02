@@ -22,3 +22,6 @@
 | `MyFinance_Project_Documentation_V1.docx` | zgodovinska V1 projektna dokumentacija |
 
 Ob spremembi funkcionalnosti posodobi relevantno dokumentacijo v istem commitu.
+
+| `V2_FULL_NET_WORTH_HISTORY.md` | Asset/Liability history, full net-worth trend, schema 3.3.0 in Backup V9 |
+| `V2_RELEASE_READINESS.md` | Zaključni V2 QA in release gate za `develop -> main` |

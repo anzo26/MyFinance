@@ -44,6 +44,13 @@ enum ProgressSection: String, CaseIterable, Identifiable {
 struct ProgressNetWorthPoint: Identifiable {
     let label: String
     let value: Decimal
+    let isComplete: Bool
+
+    init(label: String, value: Decimal, isComplete: Bool = true) {
+        self.label = label
+        self.value = value
+        self.isComplete = isComplete
+    }
 
     var id: String { label }
 }

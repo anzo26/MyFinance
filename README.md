@@ -126,7 +126,7 @@ Product → Build
 Product → Test (Cmd-U)
 ```
 
-Trenutni V2 milestone vsebuje **111 unit testov**. Poleg obstoječih finančnih pravil pokrivajo avtomatske migracijske poti, price-history bootstrap, moving-average cost basis, realized/unrealized P&L, historical portfolio valuation, portfolio allocation/ranking/concentration, preprečevanje oversella, broker-cash settlement, vključitev investicij v finančni trend ter Backup V8/restore.
+Trenutni V2 milestone vsebuje **129 unit testov**. Poleg obstoječih finančnih pravil pokrivajo avtomatske migracijske poti, price-history bootstrap, moving-average cost basis, realized/unrealized P&L, historical portfolio valuation, portfolio allocation/ranking/concentration, preprečevanje oversella, broker-cash settlement, vključitev investicij v finančni trend ter Backup V9/restore.
 
 Ročni regresijski scenariji: [`Documentation/TEST_CHECKLIST.md`](Documentation/TEST_CHECKLIST.md).
 
@@ -140,9 +140,9 @@ Backup uporablja:
 - 256-bitni ključ,
 - AES-256-GCM,
 - format `.myfinancebackup`,
-- payload version 8 z restore podporo za stare payload verzije 1–7.
+- payload version 9 z restore podporo za payload verzije 1–9.
 
-V8 backup vsebuje finančne modele, vključno z `Asset`, `Liability`, `Holding`, zgodovino `InvestmentTransaction` in `HoldingPriceSnapshot`, osnovno valuto ter veljaven privzeti račun za hiter vnos. Face ID, videz in nastavitev skritih zneskov ostanejo nastavitve posamezne naprave. Payload se validira že pred izvozom in ponovno pred restore-om.
+V9 backup vsebuje finančne modele, vključno z `Asset`, `Liability`, `Holding`, zgodovino `InvestmentTransaction`, `HoldingPriceSnapshot`, `AssetValueSnapshot` in `LiabilityBalanceSnapshot`, osnovno valuto ter veljaven privzeti račun za hiter vnos. Face ID, videz in nastavitev skritih zneskov ostanejo nastavitve posamezne naprave. Payload se validira že pred izvozom in ponovno pred restore-om.
 
 Podrobnosti: [`Documentation/SECURITY.md`](Documentation/SECURITY.md).
 
@@ -157,7 +157,7 @@ Podrobnosti: [`Documentation/SECURITY.md`](Documentation/SECURITY.md).
 - tržne cene in zgodovinske cenitve se vnašajo ročno; ni market-data API-ja,
 - brez widgetov in Apple Watch podpore.
 
-Naslednji večji V2 korak je zaključni polish zgodovinskega wealth modela: po potrebi zgodovina vrednotenj za `Asset`/`Liability`, nato release QA in priprava V2 za `main`.
+Naslednji korak je zaključni V2 release QA, version/build nastavitev in priprava `develop → main`.
 
 ## Projektna struktura
 
@@ -190,3 +190,8 @@ Ostane:
 ### Investment Cash Integration
 
 Buy/Sell se lahko poravna prek investicijskega cash računa. Nakup preveri razpoložljiva sredstva, prodaja pripiše neto izkupiček, oba pa ostaneta izključena iz income/expense analitike. Obstoječa V6 investicijska zgodovina se ob nadgradnji ne odšteje ponovno od casha.
+
+
+### V2 full net worth history
+
+Current V2 schema 3.3.0 vsebuje tudi `AssetValueSnapshot` in `LiabilityBalanceSnapshot`. Zgodovinski `Napredek` zato računa celotni net worth iz računov, investicij, ročnega premoženja in obveznosti. Backup V9 ohrani celoten valuation audit trail.
