@@ -4,6 +4,8 @@ final class ProgressAnalytics {
     let accounts: [Account]
     let transactions: [FinanceTransaction]
     let investmentTransactions: [InvestmentTransaction]
+    let holdings: [Holding]
+    let priceSnapshots: [HoldingPriceSnapshot]
     let period: ProgressPeriod
     let selectedDate: Date
     let baseCurrency: String
@@ -14,6 +16,8 @@ final class ProgressAnalytics {
         accounts: [Account],
         transactions: [FinanceTransaction],
         investmentTransactions: [InvestmentTransaction] = [],
+        holdings: [Holding] = [],
+        priceSnapshots: [HoldingPriceSnapshot] = [],
         period: ProgressPeriod,
         selectedDate: Date,
         baseCurrency: String,
@@ -23,6 +27,8 @@ final class ProgressAnalytics {
         self.accounts = accounts
         self.transactions = transactions
         self.investmentTransactions = investmentTransactions
+        self.holdings = holdings
+        self.priceSnapshots = priceSnapshots
         self.period = period
         self.selectedDate = selectedDate
         self.baseCurrency = baseCurrency
@@ -56,20 +62,24 @@ final class ProgressAnalytics {
 
     lazy var totalSpending: Decimal = spending.reduce(Decimal.zero) { $0 + $1.amount }
 
-    lazy var netWorth: Decimal = FinanceCalculator.netWorth(
+    lazy var netWorth: Decimal = InvestmentHistory.financialNetWorth(
         accounts: accounts,
-        transactions: transactions,
+        financeTransactions: transactions,
+        holdings: holdings,
         investmentTransactions: investmentTransactions,
-        upTo: periodRange.end,
+        priceSnapshots: priceSnapshots,
+        asOf: periodRange.end,
         calendar: calendar
     )
 
     lazy var netWorthChange: Decimal = {
-        let startNetWorth = FinanceCalculator.netWorth(
+        let startNetWorth = InvestmentHistory.financialNetWorth(
             accounts: accounts,
-            transactions: transactions,
+            financeTransactions: transactions,
+            holdings: holdings,
             investmentTransactions: investmentTransactions,
-            upTo: periodRange.start.addingTimeInterval(-1),
+            priceSnapshots: priceSnapshots,
+            asOf: periodRange.start.addingTimeInterval(-1),
             calendar: calendar
         )
         return netWorth - startNetWorth
@@ -214,9 +224,9 @@ final class ProgressAnalytics {
 
     private func makeNetWorthSubtitle() -> String {
         switch period {
-        case .month: return "Gibanje denarnih stanj skozi izbrani mesec"
-        case .year: return "Gibanje denarnih stanj skozi izbrano leto"
-        case .all: return "Dolgoročni razvoj stanja računov"
+        case .month: return "Računi + investicije skozi izbrani mesec"
+        case .year: return "Računi + investicije skozi izbrano leto"
+        case .all: return "Dolgoročni razvoj računov in investicij"
         }
     }
 
@@ -234,10 +244,9 @@ final class ProgressAnalytics {
     private var earliestDataDate: Date {
         let accountDates = accounts.map(\.createdAt)
         let transactionDates = transactions.map(\.date)
-        let investmentDates = investmentTransactions
-            .filter { $0.settlementMode == .cashAccount }
-            .map(\.date)
-        return (accountDates + transactionDates + investmentDates).min() ?? now
+        let investmentDates = investmentTransactions.map(\.date)
+        let priceDates = priceSnapshots.map(\.date)
+        return (accountDates + transactionDates + investmentDates + priceDates).min() ?? now
     }
 
     private func makeNetWorthHistory(range: DateInterval) -> [ProgressNetWorthPoint] {
@@ -337,11 +346,13 @@ final class ProgressAnalytics {
     private func netWorthPoint(date: Date, label: String) -> ProgressNetWorthPoint {
         ProgressNetWorthPoint(
             label: label,
-            value: FinanceCalculator.netWorth(
+            value: InvestmentHistory.financialNetWorth(
                 accounts: accounts,
-                transactions: transactions,
+                financeTransactions: transactions,
+                holdings: holdings,
                 investmentTransactions: investmentTransactions,
-                upTo: date,
+                priceSnapshots: priceSnapshots,
+                asOf: date,
                 calendar: calendar
             )
         )

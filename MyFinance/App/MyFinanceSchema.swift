@@ -2,13 +2,13 @@ import SwiftData
 
 /// The single current SwiftData schema for the in-development V2 app.
 ///
-/// V2 has not shipped from `main` yet, so the intermediate Foundation and
-/// Wealth schemas are development milestones rather than released persistence
-/// versions. Holdings are an additive model change, which SwiftData/Core Data
-/// can migrate automatically. Keeping one current schema avoids staged-schema
-/// checksum collisions while V2 is still being developed.
+/// V2 has not shipped from `main` yet, so the Foundation, Wealth and investment milestones are development steps rather than released
+/// persistence versions. The current milestone adds `HoldingPriceSnapshot` as
+/// an additive model, which SwiftData/Core Data can migrate automatically.
+/// Keeping one current schema avoids staged-schema checksum collisions while
+/// V2 is still being developed.
 enum MyFinanceSchema {
-    static let version = Schema.Version(3, 1, 0)
+    static let version = Schema.Version(3, 2, 0)
 
     static var models: [any PersistentModel.Type] {
         [
@@ -21,7 +21,8 @@ enum MyFinanceSchema {
             Asset.self,
             Liability.self,
             Holding.self,
-            InvestmentTransaction.self
+            InvestmentTransaction.self,
+            HoldingPriceSnapshot.self
         ]
     }
 

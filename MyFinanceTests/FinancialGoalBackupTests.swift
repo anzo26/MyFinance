@@ -35,7 +35,7 @@ final class FinancialGoalBackupTests: XCTestCase {
         )
         let payload = try BackupService.decodePayloadData(data)
 
-        XCTAssertEqual(payload.version, 7)
+        XCTAssertEqual(payload.version, 8)
         XCTAssertEqual(payload.goals?.count, 1)
         XCTAssertEqual(payload.goals?.first?.id, goal.id)
         XCTAssertEqual(payload.goals?.first?.linkedAccountID, account.id)

@@ -117,9 +117,9 @@ Napredek cilja se izračuna sproti. Brisanje povezanega računa je blokirano.
 
 `Asset` predstavlja ročno vrednoteno premoženje, `Liability` pa trenutno stanje dolga. Obe entiteti lahko uporabnik izključi iz neto premoženja ali arhivira. `WealthCalculator` uporablja pozitivna stanja računov in assete kot sredstva, negativna stanja računov ter liabilities pa kot obveznosti.
 
-Investicijske pozicije namenoma niso `Asset`. `Holding` hrani identiteto in trenutno ročno ceno, `InvestmentTransaction` pa auditable nakupe/prodaje. `InvestmentCalculator` iz zgodovine izračuna količino, cost basis in P&L.
+Investicijske pozicije namenoma niso `Asset`. `Holding` hrani identiteto in current-price cache, `InvestmentTransaction` auditable nakupe/prodaje, `HoldingPriceSnapshot` pa eksplicitne datirane cenitve. `InvestmentCalculator` iz zgodovine izračuna količino, cost basis in P&L, `InvestmentHistory` pa zgodovinsko tržno vrednost.
 
-Trenutni asset/liability model in holding valuation nimajo zgodovine cenitev, zato zgodovinski mesečni net-worth change ostaja account-based oziroma brez pretekle tržne vrednosti portfelja.
+`Asset`/`Liability` še nimata zgodovine vrednotenj. Zato historical Progress trend prikazuje račune + investicije; današnji Wealth summary pa še naprej vključuje tudi current asset/liability vrednosti.
 
 ## 7. Napredek in lokalni vpogledi
 
@@ -140,16 +140,17 @@ UI pred destruktivno operacijo uporabi summary in uporabnika usmeri v arhiviranj
 
 ## 9. Backup
 
-V7 payload vsebuje:
+V8 payload vsebuje:
 
-- vse persistentne finančne modele, vključno z `Asset`, `Liability`, `Holding` in `InvestmentTransaction`,
+- vse persistentne finančne modele, vključno z `Asset`, `Liability`, `Holding`, `InvestmentTransaction` in `HoldingPriceSnapshot`,
 - settlement mode in settlement account za posamezen Buy/Sell,
+- datirano zgodovino cen vsakega holdinga,
 - osnovno valuto,
 - opcijski veljaven privzeti račun.
 
 Pred izvozom in pred restore-om se preverijo ID-ji, vrste, zneski, povezave, valute, datumske meje, struktura transferjev ter veljavnost investicijske poravnave. Restore je replace operacija z enim persistence boundaryjem in rollbackom ob napaki.
 
-Stare payload verzije 1–6 ostanejo obnovljive. V6 investicijske transakcije so ob restore-u cash-neutral, V7 pa dodatno validira settlement account in način poravnave.
+Stare payload verzije 1–7 ostanejo obnovljive. V6 investicijske transakcije so ob restore-u cash-neutral, V7 ohrani settlement podatke, V1–V7 pa ob restore-u dobijo baseline price snapshot iz shranjene current cene.
 
 ## 10. Zasebnost
 
@@ -157,9 +158,9 @@ Stare payload verzije 1–6 ostanejo obnovljive. V6 investicijske transakcije so
 
 ## 11. Tehnični dolg za naslednje V2 korake
 
-1. dodati valuation/price history za investicije ter ročno premoženje/obveznosti,
+1. po potrebi dodati valuation history še za ročno premoženje/obveznosti,
 2. določiti strategijo za več valut oziroma FX,
-3. dodati zgodovinske portfolio/wealth grafe po uvedbi valuation snapshotov,
+3. dodati TWR/IRR šele, ko bo metodologija in vhodni podatki dovolj zanesljivi,
 4. omejiti polno nalaganje vseh transakcij, ko bo količina podatkov večja,
 5. zamenjati `fatalError` ob odpiranju store-a z uporabniku prijaznim recovery tokom.
 
@@ -173,3 +174,10 @@ To prepreči dve napaki: Buy/Sell se ne pojavita med prihodki/odhodki, sprememba
 ## Portfolio analytics
 
 `InvestmentAnalytics` ne shranjuje novih podatkov. Iz trenutnih holdings in buy/sell zgodovine izračuna portfolio allocation, status odprta/zaprta/arhivirana, simple total return, largest/best/worst, Top-3 concentration ter starost ročno vnesene cene. Allocation temelji samo na odprtih market-value pozicijah; realized P&L zaprtih/arhiviranih pozicij pa ostane v lifetime summaryju.
+
+
+## Historical investment valuation
+
+`HoldingPriceSnapshot` je eksplicitna datirana cenitev ene enote. `HoldingPriceHistoryService` zagotavlja eno cenitev na dan in sinhronizira denormalizirano current ceno. `InvestmentHistory` za poljuben datum združi Buy/Sell quantity/cost basis z zadnjo znano cenitvijo; pred prvo oziroma med redkimi ročnimi cenitvami lahko uporabi samo dejansko execution ceno posla kot transparenten fallback. Neznane cene niso interpolirane ali izmišljene.
+
+Zgodovinski `ProgressAnalytics` uporablja account cash zgodovino + investment market value. Ročni `Asset`/`Liability` podatki so iz tega trenda izključeni, dokler ne dobijo lastnega zgodovinskega modela.

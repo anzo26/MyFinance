@@ -40,7 +40,7 @@ final class WealthBackupTests: XCTestCase {
         )
         let payload = try BackupService.decodePayloadData(data)
 
-        XCTAssertEqual(payload.version, 7)
+        XCTAssertEqual(payload.version, 8)
         XCTAssertEqual(payload.assets?.count, 1)
         XCTAssertEqual(payload.assets?.first?.id, asset.id)
         XCTAssertEqual(payload.assets?.first?.currentValue, 220_000)

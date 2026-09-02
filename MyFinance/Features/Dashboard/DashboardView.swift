@@ -19,6 +19,7 @@ struct DashboardView: View {
     @Query private var liabilities: [Liability]
     @Query private var holdings: [Holding]
     @Query private var investmentTransactions: [InvestmentTransaction]
+    @Query private var priceSnapshots: [HoldingPriceSnapshot]
 
     private var activeAccounts: [Account] {
         accounts.filter { !$0.isArchived }
@@ -53,22 +54,30 @@ struct DashboardView: View {
         )
     }
 
-    /// Manual assets/liabilities do not have historical valuation snapshots yet.
-    /// Therefore the monthly change remains account-based and is labelled as such.
-    private var monthAccountChange: Decimal {
-        let start = Calendar.current.startOfMonth(for: .now)
-        let currentAccountNetWorth = FinanceCalculator.netWorth(
+    /// Manual assets/liabilities still do not have historical valuation trails.
+    /// The monthly change therefore covers accounts + investment market value.
+    private var monthFinancialWealthChange: Decimal {
+        let calendar = Calendar.current
+        let start = calendar.startOfMonth(for: .now)
+        let currentValue = InvestmentHistory.financialNetWorth(
             accounts: accounts,
-            transactions: transactions,
-            investmentTransactions: investmentTransactions
-        )
-        let previousAccountNetWorth = FinanceCalculator.netWorth(
-            accounts: accounts,
-            transactions: transactions,
+            financeTransactions: transactions,
+            holdings: holdings,
             investmentTransactions: investmentTransactions,
-            upTo: start.addingTimeInterval(-1)
+            priceSnapshots: priceSnapshots,
+            asOf: .now,
+            calendar: calendar
         )
-        return currentAccountNetWorth - previousAccountNetWorth
+        let previousValue = InvestmentHistory.financialNetWorth(
+            accounts: accounts,
+            financeTransactions: transactions,
+            holdings: holdings,
+            investmentTransactions: investmentTransactions,
+            priceSnapshots: priceSnapshots,
+            asOf: start.addingTimeInterval(-1),
+            calendar: calendar
+        )
+        return currentValue - previousValue
     }
 
     private func protectedAmount(_ value: String) -> String {
@@ -109,8 +118,8 @@ struct DashboardView: View {
                                 title: "Neto premoženje",
                                 value: protectedAmount(MoneyFormatter.string(currentNetWorth, currencyCode: baseCurrency)),
                                 subtitle: amountsHidden
-                                    ? "Računi ta mesec: ******"
-                                    : "Računi ta mesec: \(MoneyFormatter.signedString(monthAccountChange, currencyCode: baseCurrency))",
+                                    ? "Računi + investicije: ******"
+                                    : "Računi + investicije: \(MoneyFormatter.signedString(monthFinancialWealthChange, currencyCode: baseCurrency))",
                                 systemImage: "chart.line.uptrend.xyaxis",
                                 accent: .teal
                             )

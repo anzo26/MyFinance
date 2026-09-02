@@ -27,6 +27,13 @@ struct PortfolioAnalyticsView: View {
             if let snapshot {
                 Section {
                     overviewCard(snapshot)
+
+                    NavigationLink {
+                        PortfolioHistoryView()
+                    } label: {
+                        Label("Zgodovina portfelja", systemImage: "chart.xyaxis.line")
+                            .font(.subheadline.weight(.semibold))
+                    }
                 }
 
                 if snapshot.openPositionCount > 0 {

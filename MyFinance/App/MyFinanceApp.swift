@@ -65,6 +65,9 @@ struct MyFinanceApp: App {
                 .task {
                     await MainActor.run {
                         SeedService.seedIfNeeded(context: sharedModelContainer.mainContext)
+                        HoldingPriceHistoryService.bootstrapIfNeeded(
+                            context: sharedModelContainer.mainContext
+                        )
                     }
                 }
         }

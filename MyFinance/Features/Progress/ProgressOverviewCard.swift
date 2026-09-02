@@ -10,7 +10,7 @@ struct ProgressNetWorthCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             ProgressCardHeader(
-                title: "Stanje računov",
+                title: "Finančno premoženje",
                 subtitle: analytics.netWorthSubtitle
             )
 

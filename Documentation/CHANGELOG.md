@@ -1,5 +1,16 @@
 # Changelog
 
+## V2 Milestone 5 — Historical Valuation & Portfolio History
+
+- dodan `HoldingPriceSnapshot` in schema `3.2.0` kot aditivna lightweight sprememba brez staged migration plana,
+- dodan `HoldingPriceHistoryService` z baseline bootstrapom, eno cenitvijo na dan ter sinhronizacijo current cene,
+- dodan `InvestmentHistory` za historical quantity/cost basis/market value/P&L z execution-price fallbackom brez izmišljanja cen,
+- dodana `Zgodovina cene` za posamezen holding in `Zgodovina portfelja` z 1M/3M/1L/Vse periodami,
+- Napredek in mesečna sprememba na Dashboardu zdaj vključujeta zgodovinska stanja računov + investicij; manual assets/liabilities ostajajo samo v current wealth summaryju,
+- Backup V8 shrani price history in ohrani restore kompatibilnost V1–V7 z baseline backfillom,
+- privacy skrije tudi obliko historical chartov,
+- dodanih 19 novih/regresijskih testov; skupno 111 unit testov.
+
 ## V2 Milestone 4 — Portfolio Analytics & UX Polish
 
 - dodan read-only `InvestmentAnalytics` brez spremembe SwiftData sheme ali Backup V7,

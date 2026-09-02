@@ -105,6 +105,12 @@ struct HoldingDetailView: View {
                     metricRow("Trenutna cena", value: protectedMoney(holding.currentPrice))
                     metricRow("Posodobljeno", value: priceUpdatedText)
 
+                    NavigationLink {
+                        HoldingPriceHistoryView(holding: holding)
+                    } label: {
+                        Label("Zgodovina cen", systemImage: "chart.xyaxis.line")
+                    }
+
                     if positionAnalytics?.isPriceStale == true {
                         Label(
                             "Cena je starejša od \(InvestmentAnalytics.stalePriceThresholdDays) dni. Posodobi jo za bolj aktualno analitiko.",
@@ -148,7 +154,7 @@ struct HoldingDetailView: View {
                 Button {
                     showPriceEditor = true
                 } label: {
-                    Label("Posodobi trenutno ceno", systemImage: "arrow.triangle.2.circlepath")
+                    Label("Dodaj / posodobi ceno", systemImage: "arrow.triangle.2.circlepath")
                 }
             } header: {
                 Text("Dejanja")

@@ -82,7 +82,7 @@ Zato velja:
 
 ## SwiftData migracija
 
-Ker V2 še ni izdan na `main`, Foundation in Wealth nista produkcijski schema release različici, ampak razvojna milestone-a. Investments zato uporablja **eno trenutno SwiftData shemo** (`MyFinanceSchema`, version `3.1.0`) z vsemi desetimi persistentnimi modeli in brez `SchemaMigrationPlan`.
+Ker V2 še ni izdan na `main`, Foundation in Wealth nista produkcijski schema release različici, ampak razvojna milestone-a. Investments uporablja **eno trenutno SwiftData shemo**; po Milestone 5 je to `MyFinanceSchema` version `3.2.0` z enajstimi persistentnimi modeli in brez `SchemaMigrationPlan`.
 
 Sprememba je aditivna: obstoječim modelom se dodata samo `Holding` in `InvestmentTransaction`. SwiftData/ModelContainer za takšne spremembe uporablja avtomatsko lightweight migracijo.
 
@@ -137,12 +137,12 @@ Trenutna cena holdinga je ročna in v osnovni valuti aplikacije.
 
 - samodejni market-data feed,
 - FX/multi-currency,
-- price/valuation history,
+- samodejni market-data feed in intraday price history,
 - dividendni dogodki, split/reverse split,
 - tax lots/FIFO davčna analiza,
 - avtomatsko knjiženje brokerskega casha v `FinanceTransaction`.
 
-Brez price history ni mogoče pošteno rekonstruirati historical market value portfelja, zato obstoječi Progress net-worth trend še ne uporablja današnje cene za pretekla obdobja.
+Price history in zgodovinski finančni trend sta dodana v Milestone 5; `Asset`/`Liability` še vedno nimata lastne zgodovine vrednotenj.
 
 ## Obvezen QA
 
@@ -169,3 +169,8 @@ Povezava Buy/Sell z brokerskim cash stanjem, legacy kompatibilnost in Backup V7 
 ## Milestone 4 — Portfolio Analytics & UX Polish
 
 Read-only analytics, allocation, performance ranking, concentration, stale-price signal, search/sort/filter in izboljšan holding detail so podrobno opisani v `V2_PORTFOLIO_ANALYTICS.md`. Milestone ne spreminja SwiftData sheme ali Backup V7 formata.
+
+
+## Milestone 5 — Historical Valuation & Portfolio History
+
+Datirane cene, portfolio history, historical financial wealth trend in Backup V8 so dokumentirani v `V2_HISTORICAL_VALUATION.md`.

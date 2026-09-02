@@ -1,10 +1,10 @@
-# V2 portfolio test checklist
+# V2 historical valuation test checklist
 
 ## 1. Build gate
 
 - [ ] `Product → Clean Build Folder`.
 - [ ] `Product → Build` brez opozoril, ki jih je povzročila nova koda.
-- [ ] `Product → Test` — vseh **92 testov** zelenih.
+- [ ] `Product → Test` — vseh **111 testov** zelenih.
 - [ ] Preveri target membership novih app in testnih datotek.
 
 ## 2. Core smoke test
@@ -110,19 +110,20 @@
 - [ ] Povezan račun je lahko samo vrste `Investicije`; arhiviran že povezan račun ostane v editorju viden.
 - [ ] Če ima povezani investicijski račun cash stanje, UI opozori na možno dvojno štetje.
 
-## 12. Backup V7
+## 12. Backup V8
 
 - [ ] Izvoz z geslom pod 12 znaki ni dovoljen.
-- [ ] V7 izvoz vključuje assets, liabilities, holdings in investment transactions.
-- [ ] V7 zavrne holding, povezan z računom, ki ni vrste `Investicije`.
-- [ ] V7 zavrne oversold investicijsko zgodovino in odprt arhiviran holding.
+- [ ] V8 izvoz vključuje assets, liabilities, holdings, investment transactions in price history.
+- [ ] V8 zavrne holding, povezan z računom, ki ni vrste `Investicije`.
+- [ ] V8 zavrne oversold investicijsko zgodovino in odprt arhiviran holding.
 - [ ] Restore z napačnim geslom ne spremeni podatkov.
 - [ ] Restore poškodovane datoteke ne spremeni podatkov.
-- [ ] V7 obnovi recurring pravila, cilje, wealth podatke, holdings, buy/sell zgodovino, settlement račune, osnovno valuto in privzeti račun.
+- [ ] V8 obnovi recurring pravila, cilje, wealth podatke, holdings, buy/sell zgodovino, price history, settlement račune, osnovno valuto in privzeti račun.
 - [ ] Face ID, appearance in hidden-amount nastavitev po restore-u ostanejo lokalne.
-- [ ] Stari V1–V6 backup se še vedno obnovi.
+- [ ] Stari V1–V7 backup se še vedno obnovi.
 - [ ] V5 replace restore odstrani trenutne holdings/investment transactions.
 - [ ] V6 restore ohrani investicijsko zgodovino cash-neutral.
+- [ ] V7 restore ustvari baseline price history iz shranjene current cene.
 - [ ] Neveljavni podatki so zavrnjeni že pri pripravi izvoza.
 
 ## 13. Investment cash settlement
@@ -152,7 +153,25 @@
 - [ ] `Skrij zneske` skrije money, return %, allocation %, concentration ter allocation progress bare.
 - [ ] Empty state je smiseln za prazen portfelj, prazne statusne filtre in search brez rezultatov.
 
-## 15. UI matrika
+
+## 15. Historical valuation
+
+- [ ] Po nadgradnji obstoječ V7 holding dobi eno baseline cenitev brez spremembe current market value.
+- [ ] Dodaj starejšo ročno ceno; current price ostane najnovejša cenitev.
+- [ ] Dodaj novo najnovejšo ceno; current price, market value in P&L se osvežijo.
+- [ ] Urejanje starejše cenitve ne spremeni current price, če obstaja novejša.
+- [ ] Brisanje najnovejše cenitve vrne current price na prejšnjo cenitev.
+- [ ] Zadnje preostale cenitve ni mogoče izbrisati.
+- [ ] Dve cenitvi za isti koledarski dan se ne podvojita; vnos posodobi obstoječo cenitev.
+- [ ] Pred prvo ročno cenitvijo portfolio history uporablja zadnjo dejansko Buy/Sell execution ceno kot fallback.
+- [ ] `Zgodovina portfelja` pravilno preklaplja `1M / 3M / 1L / Vse`.
+- [ ] Tržna vrednost in remaining cost basis na znanem zgodovinskem datumu se ujemata z ročnim izračunom.
+- [ ] Progress `Finančno premoženje` vključuje historical account cash + investments brez dvojnega štetja Buy/Sell settlementa.
+- [ ] Current Dashboard net worth še vedno vključuje tudi current `Asset` in `Liability`.
+- [ ] `Skrij zneske` skrije celotno obliko price-history in portfolio-history grafov.
+- [ ] V8 backup/restore povrne točno vse cenitve in njihove datume.
+
+## 16. UI matrika
 
 - [ ] iPhone SE / manjši zaslon.
 - [ ] sodoben 6,1-palčni iPhone.
@@ -162,11 +181,11 @@
 - [ ] prazni, dolgi in zelo veliki zneski.
 - [ ] najmanj 100+ finančnih transakcij ter 50+ holdings za performance smoke test.
 
-## 16. Milestone gate
+## 17. Milestone gate
 
-- [ ] Vseh **92 unit testov** je uspešnih.
+- [ ] Vseh **111 unit testov** je uspešnih.
 - [ ] Targeted Device Family je iPhone, razen če je iPad posebej testiran.
-- [ ] Commit vključuje `project.pbxproj`, analytics service/view ter analytics teste.
-- [ ] V7 backup + restore sta preverjena na fizičnem telefonu.
-- [ ] V1–V6 restore kompatibilnost je smoke-testana.
+- [ ] Commit vključuje `project.pbxproj`, price-history model/service, historical views ter nove teste.
+- [ ] V8 backup + restore sta preverjena na fizičnem telefonu.
+- [ ] V1–V7 restore kompatibilnost je smoke-testana.
 - [ ] Milestone commit/push na `develop` naredi po uspešnem QA; `develop → main` šele ob končnem V2 release gate-u.

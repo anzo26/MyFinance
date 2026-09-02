@@ -178,6 +178,16 @@ struct BackupInvestmentTransaction: Codable {
     }
 }
 
+struct BackupHoldingPriceSnapshot: Codable {
+    let id: UUID
+    let price: Decimal
+    let date: Date
+    let sourceRawValue: String
+    let holdingID: UUID
+    let createdAt: Date
+    let updatedAt: Date
+}
+
 struct BackupSettings: Codable, Equatable {
     let baseCurrency: String
     let defaultTransactionAccountID: UUID?
@@ -199,6 +209,8 @@ struct BackupPayload: Codable {
     // Optional so V1-V5 backups remain decodable. V6 exports always contain both arrays.
     let holdings: [BackupHolding]?
     let investmentTransactions: [BackupInvestmentTransaction]?
+    // Optional so V1-V7 backups remain decodable. V8 exports price history.
+    let holdingPriceSnapshots: [BackupHoldingPriceSnapshot]?
     let settings: BackupSettings?
 
     init(
@@ -214,6 +226,7 @@ struct BackupPayload: Codable {
         liabilities: [BackupLiability]? = nil,
         holdings: [BackupHolding]? = nil,
         investmentTransactions: [BackupInvestmentTransaction]? = nil,
+        holdingPriceSnapshots: [BackupHoldingPriceSnapshot]? = nil,
         settings: BackupSettings? = nil
     ) {
         self.version = version
@@ -228,6 +241,7 @@ struct BackupPayload: Codable {
         self.liabilities = liabilities
         self.holdings = holdings
         self.investmentTransactions = investmentTransactions
+        self.holdingPriceSnapshots = holdingPriceSnapshots
         self.settings = settings
     }
 
@@ -244,6 +258,7 @@ struct BackupPayload: Codable {
         case liabilities
         case holdings
         case investmentTransactions
+        case holdingPriceSnapshots
         case settings
     }
 
@@ -278,6 +293,10 @@ struct BackupPayload: Codable {
         investmentTransactions = try container.decodeIfPresent(
             [BackupInvestmentTransaction].self,
             forKey: .investmentTransactions
+        )
+        holdingPriceSnapshots = try container.decodeIfPresent(
+            [BackupHoldingPriceSnapshot].self,
+            forKey: .holdingPriceSnapshots
         )
         settings = try container.decodeIfPresent(
             BackupSettings.self,
@@ -316,7 +335,7 @@ struct BackupDocument: FileDocument {
 enum BackupService {
     static let minimumBackupPasswordLength = 12
 
-    private static let payloadVersion = 7
+    private static let payloadVersion = 8
     private static let minimumSupportedPayloadVersion = 1
     private static let envelopeFormat = "com.myfinance.encrypted-backup"
     private static let envelopeVersion = 1
@@ -338,6 +357,7 @@ enum BackupService {
         liabilities: [Liability] = [],
         holdings: [Holding] = [],
         investmentTransactions: [InvestmentTransaction] = [],
+        holdingPriceSnapshots: [HoldingPriceSnapshot] = [],
         baseCurrency: String? = nil,
         defaultTransactionAccountID: UUID? = nil
     ) throws -> Data {
@@ -350,6 +370,35 @@ enum BackupService {
                 ?? holdings.first?.currencyCode
                 ?? "EUR"
         )
+
+        var backupPriceSnapshots = try holdingPriceSnapshots.map { snapshot -> BackupHoldingPriceSnapshot in
+            guard let holdingID = snapshot.holding?.id else {
+                throw BackupError.invalidPayload("Cenitev investicije ni povezana s pozicijo.")
+            }
+            return BackupHoldingPriceSnapshot(
+                id: snapshot.id,
+                price: snapshot.price,
+                date: snapshot.date,
+                sourceRawValue: snapshot.source.rawValue,
+                holdingID: holdingID,
+                createdAt: snapshot.createdAt,
+                updatedAt: snapshot.updatedAt
+            )
+        }
+        let holdingsWithPriceHistory = Set(backupPriceSnapshots.map(\.holdingID))
+        for holding in holdings where !holdingsWithPriceHistory.contains(holding.id) {
+            backupPriceSnapshots.append(
+                BackupHoldingPriceSnapshot(
+                    id: UUID(),
+                    price: holding.currentPrice,
+                    date: holding.priceUpdatedAt,
+                    sourceRawValue: HoldingPriceSnapshotSource.baseline.rawValue,
+                    holdingID: holding.id,
+                    createdAt: holding.createdAt,
+                    updatedAt: holding.updatedAt
+                )
+            )
+        }
 
         let payload = BackupPayload(
             version: payloadVersion,
@@ -511,6 +560,7 @@ enum BackupService {
                     updatedAt: $0.updatedAt
                 )
             },
+            holdingPriceSnapshots: backupPriceSnapshots,
             settings: BackupSettings(
                 baseCurrency: normalizedBaseCurrency,
                 defaultTransactionAccountID: defaultTransactionAccountID
@@ -638,6 +688,7 @@ enum BackupService {
         let liabilities = payload.liabilities ?? []
         let holdings = payload.holdings ?? []
         let investmentTransactions = payload.investmentTransactions ?? []
+        let holdingPriceSnapshots = payload.holdingPriceSnapshots ?? []
 
         let accountIDs = Set(payload.accounts.map(\.id))
         let categoryIDs = Set(payload.categories.map(\.id))
@@ -649,6 +700,7 @@ enum BackupService {
         let liabilityIDs = Set(liabilities.map(\.id))
         let holdingIDs = Set(holdings.map(\.id))
         let investmentTransactionIDs = Set(investmentTransactions.map(\.id))
+        let holdingPriceSnapshotIDs = Set(holdingPriceSnapshots.map(\.id))
 
         guard accountIDs.count == payload.accounts.count,
               categoryIDs.count == payload.categories.count,
@@ -659,7 +711,8 @@ enum BackupService {
               assetIDs.count == assets.count,
               liabilityIDs.count == liabilities.count,
               holdingIDs.count == holdings.count,
-              investmentTransactionIDs.count == investmentTransactions.count else {
+              investmentTransactionIDs.count == investmentTransactions.count,
+              holdingPriceSnapshotIDs.count == holdingPriceSnapshots.count else {
             throw BackupError.invalidPayload("Backup vsebuje podvojene identifikatorje.")
         }
 
@@ -675,6 +728,9 @@ enum BackupService {
         }
         if payload.version >= 6, payload.holdings == nil || payload.investmentTransactions == nil {
             throw BackupError.invalidPayload("Backup ne vsebuje investicij in njihove zgodovine, zahtevanih za V6.")
+        }
+        if payload.version >= 8, payload.holdingPriceSnapshots == nil {
+            throw BackupError.invalidPayload("Backup ne vsebuje zgodovine cen investicij, zahtevane za V8.")
         }
 
         guard let baseCurrency = preferredBaseCurrency(from: payload) else {
@@ -916,6 +972,32 @@ enum BackupService {
             }
         }
 
+        var priceSnapshotDatesByHolding: [UUID: Set<Date>] = [:]
+        for snapshot in holdingPriceSnapshots {
+            guard snapshot.price > 0,
+                  HoldingPriceSnapshotSource(rawValue: snapshot.sourceRawValue) != nil,
+                  holdingByID[snapshot.holdingID] != nil else {
+                throw BackupError.invalidPayload("Backup vsebuje neveljavno zgodovinsko cenitev investicije.")
+            }
+            guard snapshot.date <= payload.exportedAt else {
+                throw BackupError.invalidPayload("Backup vsebuje cenitev investicije v prihodnosti.")
+            }
+
+            var dates = priceSnapshotDatesByHolding[snapshot.holdingID, default: []]
+            guard !dates.contains(snapshot.date) else {
+                throw BackupError.invalidPayload("Backup vsebuje podvojeno cenitev investicije za isti datum.")
+            }
+            dates.insert(snapshot.date)
+            priceSnapshotDatesByHolding[snapshot.holdingID] = dates
+        }
+
+        if payload.version >= 8 {
+            let holdingsWithHistory = Set(holdingPriceSnapshots.map(\.holdingID))
+            guard holdingIDs.isSubset(of: holdingsWithHistory) else {
+                throw BackupError.invalidPayload("Backup V8 ne vsebuje začetne cenitve za vse investicije.")
+            }
+        }
+
         var investmentTransactionsByHolding: [UUID: [BackupInvestmentTransaction]] = [:]
         for transaction in investmentTransactions {
             guard let investmentType = InvestmentTransactionType(rawValue: transaction.typeRawValue),
@@ -1027,6 +1109,7 @@ enum BackupService {
         let oldLiabilities = try context.fetch(FetchDescriptor<Liability>())
         let oldHoldings = try context.fetch(FetchDescriptor<Holding>())
         let oldInvestmentTransactions = try context.fetch(FetchDescriptor<InvestmentTransaction>())
+        let oldHoldingPriceSnapshots = try context.fetch(FetchDescriptor<HoldingPriceSnapshot>())
         let oldCategories = try context.fetch(FetchDescriptor<Category>())
         let oldAccounts = try context.fetch(FetchDescriptor<Account>())
 
@@ -1038,6 +1121,7 @@ enum BackupService {
         let oldLiabilityMap = Dictionary(uniqueKeysWithValues: oldLiabilities.map { ($0.id, $0) })
         let oldHoldingMap = Dictionary(uniqueKeysWithValues: oldHoldings.map { ($0.id, $0) })
         let oldInvestmentTransactionMap = Dictionary(uniqueKeysWithValues: oldInvestmentTransactions.map { ($0.id, $0) })
+        let oldHoldingPriceSnapshotMap = Dictionary(uniqueKeysWithValues: oldHoldingPriceSnapshots.map { ($0.id, $0) })
         let oldCategoryMap = Dictionary(uniqueKeysWithValues: oldCategories.map { ($0.id, $0) })
         let oldAccountMap = Dictionary(uniqueKeysWithValues: oldAccounts.map { ($0.id, $0) })
 
@@ -1281,6 +1365,51 @@ enum BackupService {
                 }
             }
 
+            var restoredPriceSnapshotIDs = Set<UUID>()
+            if let backupPriceSnapshots = payload.holdingPriceSnapshots {
+                for item in backupPriceSnapshots {
+                    guard let holding = holdingMap[item.holdingID],
+                          let source = HoldingPriceSnapshotSource(rawValue: item.sourceRawValue) else {
+                        throw BackupError.invalidPayload("Backup vsebuje neveljavno zgodovinsko cenitev investicije.")
+                    }
+
+                    if let existing = oldHoldingPriceSnapshotMap[item.id] {
+                        existing.price = item.price.magnitude
+                        existing.date = item.date
+                        existing.source = source
+                        existing.holding = holding
+                        existing.createdAt = item.createdAt
+                        existing.updatedAt = item.updatedAt
+                    } else {
+                        context.insert(
+                            HoldingPriceSnapshot(
+                                id: item.id,
+                                price: item.price,
+                                date: item.date,
+                                source: source,
+                                holding: holding,
+                                createdAt: item.createdAt,
+                                updatedAt: item.updatedAt
+                            )
+                        )
+                    }
+                    restoredPriceSnapshotIDs.insert(item.id)
+                }
+            } else {
+                // V1-V7 backups predate explicit price history. Restore one
+                // baseline observation from each holding's current valuation.
+                for holding in holdingMap.values where holding.currentPrice > 0 {
+                    let snapshot = HoldingPriceSnapshot(
+                        price: holding.currentPrice,
+                        date: holding.priceUpdatedAt,
+                        source: .baseline,
+                        holding: holding
+                    )
+                    context.insert(snapshot)
+                    restoredPriceSnapshotIDs.insert(snapshot.id)
+                }
+            }
+
             for item in payload.goals ?? [] {
                 guard let color = GoalColor(rawValue: item.colorRawValue),
                       let trackingMode = GoalTrackingMode(rawValue: item.trackingModeRawValue) else {
@@ -1436,6 +1565,7 @@ enum BackupService {
             let liabilityIDs = Set((payload.liabilities ?? []).map(\.id))
             let holdingIDs = Set((payload.holdings ?? []).map(\.id))
             let investmentTransactionIDs = Set((payload.investmentTransactions ?? []).map(\.id))
+            let holdingPriceSnapshotIDs = restoredPriceSnapshotIDs
             let categoryIDs = Set(payload.categories.map(\.id))
             let accountIDs = Set(payload.accounts.map(\.id))
 
@@ -1458,6 +1588,9 @@ enum BackupService {
                 context.delete(item)
             }
             for item in oldInvestmentTransactions where !investmentTransactionIDs.contains(item.id) {
+                context.delete(item)
+            }
+            for item in oldHoldingPriceSnapshots where !holdingPriceSnapshotIDs.contains(item.id) {
                 context.delete(item)
             }
             for item in oldHoldings where !holdingIDs.contains(item.id) {

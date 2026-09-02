@@ -6,15 +6,17 @@ struct HoldingPriceEditorView: View {
     @Environment(\.modelContext) private var modelContext
 
     let holding: Holding
+    let snapshot: HoldingPriceSnapshot?
 
     @State private var price: Decimal
     @State private var priceDate: Date
     @State private var saveErrorMessage: String?
 
-    init(holding: Holding) {
+    init(holding: Holding, snapshot: HoldingPriceSnapshot? = nil) {
         self.holding = holding
-        _price = State(initialValue: holding.currentPrice)
-        _priceDate = State(initialValue: holding.priceUpdatedAt)
+        self.snapshot = snapshot
+        _price = State(initialValue: snapshot?.price ?? holding.currentPrice)
+        _priceDate = State(initialValue: snapshot?.date ?? .now)
     }
 
     var body: some View {
@@ -31,10 +33,10 @@ struct HoldingPriceEditorView: View {
                         displayedComponents: .date
                     )
                 } footer: {
-                    Text("Posodobitev cene spremeni trenutno tržno vrednost in nerealiziran dobiček ali izgubo. Količine in nabavna cena ostanejo nespremenjene.")
+                    Text("Cena se shrani v zgodovino vrednotenja. Če dodaš starejši datum, trenutna cena ostane najnovejša shranjena cenitev.")
                 }
             }
-            .navigationTitle("Posodobi ceno")
+            .navigationTitle(snapshot == nil ? "Dodaj ceno" : "Uredi ceno")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -60,21 +62,20 @@ struct HoldingPriceEditorView: View {
     }
 
     private func save() {
-        guard price > 0 else {
-            saveErrorMessage = "Vnesi veljavno ceno."
-            return
-        }
-
-        holding.currentPrice = price.magnitude
-        holding.priceUpdatedAt = min(priceDate, .now)
-        holding.updatedAt = .now
-
         do {
+            try HoldingPriceHistoryService.upsertPrice(
+                for: holding,
+                price: price,
+                date: priceDate,
+                source: .manual,
+                editing: snapshot,
+                context: modelContext
+            )
             try modelContext.save()
             dismiss()
         } catch {
             modelContext.rollback()
-            saveErrorMessage = "Shranjevanje ni uspelo: \(error.localizedDescription)"
+            saveErrorMessage = error.localizedDescription
         }
     }
 }

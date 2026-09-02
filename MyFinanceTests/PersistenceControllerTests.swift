@@ -49,6 +49,13 @@ final class PersistenceControllerTests: XCTestCase {
                 account: broker
             )
         )
+        context.insert(
+            HoldingPriceSnapshot(
+                price: 120,
+                date: Date(timeIntervalSince1970: 1_700_000_000),
+                holding: holding
+            )
+        )
 
         try context.save()
 
@@ -64,6 +71,45 @@ final class PersistenceControllerTests: XCTestCase {
         XCTAssertEqual(investmentTransactions.first?.holding?.id, holding.id)
         XCTAssertEqual(investmentTransactions.first?.settlementMode, .cashAccount)
         XCTAssertEqual(investmentTransactions.first?.account?.id, broker.id)
+        XCTAssertEqual(try context.fetchCount(FetchDescriptor<HoldingPriceSnapshot>()), 1)
+    }
+
+    func testInternalInvestmentsStoreMigratesAndCanBootstrapPriceHistory() throws {
+        let directoryURL = try makeTemporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: directoryURL) }
+
+        let storeURL = directoryURL.appendingPathComponent("InvestmentsV31.store")
+        let configurationName = "InvestmentsToPriceHistoryMigrationTest"
+
+        try createInternalInvestmentsStore(
+            at: storeURL,
+            configurationName: configurationName
+        )
+
+        let migratedContainer = try makeCurrentDiskContainer(
+            storeURL: storeURL,
+            configurationName: configurationName
+        )
+        let context = migratedContainer.mainContext
+
+        let holdings = try context.fetch(FetchDescriptor<Holding>())
+        let transactions = try context.fetch(FetchDescriptor<InvestmentTransaction>())
+        XCTAssertEqual(holdings.count, 1)
+        XCTAssertEqual(holdings.first?.symbol, "VWCE")
+        XCTAssertEqual(transactions.count, 1)
+        XCTAssertEqual(transactions.first?.settlementMode, .cashAccount)
+        XCTAssertEqual(try context.fetchCount(FetchDescriptor<HoldingPriceSnapshot>()), 0)
+
+        HoldingPriceHistoryService.bootstrapIfNeeded(
+            context: context,
+            now: Date(timeIntervalSince1970: 1_800_000_000)
+        )
+
+        let prices = try context.fetch(FetchDescriptor<HoldingPriceSnapshot>())
+        XCTAssertEqual(prices.count, 1)
+        XCTAssertEqual(prices.first?.holding?.id, holdings.first?.id)
+        XCTAssertEqual(prices.first?.price, 120)
+        XCTAssertEqual(prices.first?.source, .baseline)
     }
 
     func testReleasedV1StyleStoreAutomaticallyMigratesAndPreservesData() throws {
@@ -236,6 +282,66 @@ final class PersistenceControllerTests: XCTestCase {
         context.insert(account)
         context.insert(category)
         context.insert(transaction)
+        try context.save()
+    }
+
+    private func createInternalInvestmentsStore(
+        at storeURL: URL,
+        configurationName: String
+    ) throws {
+        let investmentsSchema = Schema(
+            [
+                Account.self,
+                MyFinance.Category.self,
+                FinanceTransaction.self,
+                BalanceSnapshot.self,
+                RecurringTransaction.self,
+                FinancialGoal.self,
+                Asset.self,
+                Liability.self,
+                Holding.self,
+                InvestmentTransaction.self
+            ],
+            version: Schema.Version(3, 1, 0)
+        )
+        let configuration = ModelConfiguration(
+            configurationName,
+            schema: investmentsSchema,
+            url: storeURL
+        )
+        let container = try ModelContainer(
+            for: investmentsSchema,
+            configurations: [configuration]
+        )
+        let context = container.mainContext
+
+        let broker = Account(
+            name: "Broker",
+            type: .investments,
+            openingBalance: 2_000,
+            createdAt: Date(timeIntervalSince1970: 1_700_000_000)
+        )
+        let holding = Holding(
+            name: "Vanguard FTSE All-World",
+            symbol: "VWCE",
+            type: .etf,
+            currentPrice: 120,
+            priceUpdatedAt: Date(timeIntervalSince1970: 1_750_000_000),
+            account: broker
+        )
+        let buy = InvestmentTransaction(
+            type: .buy,
+            quantity: 10,
+            pricePerUnit: 100,
+            date: Date(timeIntervalSince1970: 1_710_000_000),
+            holding: holding,
+            settlementMode: .cashAccount,
+            account: broker
+        )
+
+        context.insert(broker)
+        context.insert(holding)
+        context.insert(buy)
         try context.save()
     }
 

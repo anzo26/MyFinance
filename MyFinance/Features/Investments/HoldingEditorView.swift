@@ -255,7 +255,7 @@ struct HoldingEditorView: View {
                 } header: {
                     Text("Vrednotenje")
                 } footer: {
-                    Text("My Finance še ne uporablja menjalnih tečajev ali tržnih podatkov. Ceno vnesi v osnovni valuti aplikacije.")
+                    Text("Cena se shrani tudi v zgodovino vrednotenja. Pri starejšem datumu najnovejša cenitev ostane trenutna. My Finance še ne uporablja samodejnih tržnih podatkov ali menjalnih tečajev.")
                 }
 
                 Section {
@@ -343,12 +343,24 @@ struct HoldingEditorView: View {
             holding.symbol = normalizedSymbol
             holding.type = type
             holding.account = selectedAccount
-            holding.currentPrice = currentPrice.magnitude
-            holding.priceUpdatedAt = min(priceUpdatedAt, .now)
             holding.currencyCode = normalizedCurrencyCode(baseCurrency)
             holding.note = note.trimmingCharacters(in: .whitespacesAndNewlines)
             holding.isIncludedInNetWorth = isIncludedInNetWorth
             holding.updatedAt = .now
+
+            do {
+                try HoldingPriceHistoryService.upsertPrice(
+                    for: holding,
+                    price: currentPrice,
+                    date: min(priceUpdatedAt, .now),
+                    source: .manual,
+                    context: modelContext
+                )
+            } catch {
+                modelContext.rollback()
+                saveErrorMessage = error.localizedDescription
+                return
+            }
         } else {
             let nextSortOrder = (holdings.map(\.sortOrder).max() ?? -1) + 1
             let newHolding = Holding(
@@ -364,6 +376,14 @@ struct HoldingEditorView: View {
                 sortOrder: nextSortOrder
             )
             modelContext.insert(newHolding)
+            modelContext.insert(
+                HoldingPriceSnapshot(
+                    price: currentPrice,
+                    date: min(priceUpdatedAt, .now),
+                    source: .baseline,
+                    holding: newHolding
+                )
+            )
 
             let isSettledPurchase = initialEntryMode == .purchase
             modelContext.insert(

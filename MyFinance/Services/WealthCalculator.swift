@@ -34,9 +34,10 @@ enum WealthCalculator {
     /// assets/liabilities and investment positions.
     ///
     /// All included values are expected to use the app's base currency. FX
-    /// conversion remains outside this milestone. Holdings use their latest
-    /// manually entered price; historical market-price snapshots are not yet
-    /// available, so this service is intended for current wealth views.
+    /// conversion remains outside this milestone. This service intentionally
+    /// uses each holding's denormalized current price and is therefore intended
+    /// for current wealth views. Historical investment valuation is handled by
+    /// `InvestmentHistory`.
     static func summary(
         accounts: [Account],
         transactions: [FinanceTransaction],

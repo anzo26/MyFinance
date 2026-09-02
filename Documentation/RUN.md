@@ -14,7 +14,7 @@ Projekt nima third-party Swift Package odvisnosti.
 - deployment target: `iOS 17.0`
 - bundle identifier: `com.anzo.MyFinance`
 - stabilna osnova: `V1.5.4`
-- trenutni milestone: V2 investments; marketing verzijo za končni V2 release določimo pozneje
+- trenutni milestone: V2 historical valuation; marketing verzijo za končni V2 release določimo pozneje
 - app icon: `AppIcon`
 
 ## Zagon
@@ -35,19 +35,19 @@ Product → Build
 Product → Test (Cmd-U)
 ```
 
-Po vključitvi V2 portfolio analytics milestone-a pričakuj **92 unit testov**.
+Po vključitvi V2 historical valuation milestone-a pričakuj **111 unit testov**.
 
 ## Backup smoke test
 
 1. Ustvari račun, recurring pravilo, cilj, asset, liability in investicijsko pozicijo.
-2. Poziciji dodaj vsaj en nakup in eno delno prodajo ter posodobi trenutno ceno.
+2. Poziciji dodaj vsaj en nakup in eno delno prodajo ter dodaj več datiranih cenitev.
 3. Nastavi valuto in privzeti račun.
-4. Izvozi V7 `.myfinancebackup` z najmanj 12-znakovnim geslom.
+4. Izvozi V8 `.myfinancebackup` z najmanj 12-znakovnim geslom.
 5. Spremeni ali izbriši podatke.
 6. Obnovi backup.
-7. Preveri račune, recurring, cilje, asset, liability, holding, buy/sell zgodovino, settlement račune, brokerski cash, P&L, valuto in privzeti račun.
+7. Preveri račune, recurring, cilje, asset, liability, holding, buy/sell zgodovino, price history, settlement račune, brokerski cash, P&L, valuto in privzeti račun.
 8. Preveri, da Face ID/appearance/privacy nastavitve niso bile prepisane.
-9. Dodatno preveri restore starega V5 in V6 backupa na simulatorju/testni kopiji; replace restore namerno odstrani podatke, ki jih zgodovinski format ni vseboval.
+9. Dodatno preveri restore starega V5, V6 in V7 backupa na simulatorju/testni kopiji; replace restore namerno odstrani podatke, ki jih zgodovinski format ni vseboval.
 
 ## Device family
 

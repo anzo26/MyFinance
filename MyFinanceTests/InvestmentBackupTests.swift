@@ -57,7 +57,7 @@ final class InvestmentBackupTests: XCTestCase {
         )
         let payload = try BackupService.decodePayloadData(data)
 
-        XCTAssertEqual(payload.version, 7)
+        XCTAssertEqual(payload.version, 8)
         XCTAssertEqual(payload.holdings?.count, 1)
         XCTAssertEqual(payload.holdings?.first?.symbol, "VWCE")
         XCTAssertEqual(payload.holdings?.first?.accountID, account.id)

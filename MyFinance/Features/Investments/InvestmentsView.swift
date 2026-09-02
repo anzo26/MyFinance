@@ -55,6 +55,7 @@ struct InvestmentsView: View {
     private var holdings: [Holding]
     @Query(sort: \InvestmentTransaction.date, order: .reverse)
     private var investmentTransactions: [InvestmentTransaction]
+    @Query private var priceSnapshots: [HoldingPriceSnapshot]
 
     @State private var showNewHolding = false
     @State private var holdingToDelete: Holding?
@@ -187,7 +188,7 @@ struct InvestmentsView: View {
                 holdingToDelete = nil
             }
         } message: {
-            Text("Pozicija in celotna zgodovina njenih nakupov ter prodaj bodo trajno izbrisani. Tega koraka ni mogoče razveljaviti.")
+            Text("Pozicija, njena zgodovina nakupov/prodaj in vse shranjene cenitve bodo trajno izbrisane. Tega koraka ni mogoče razveljaviti.")
         }
         .alert(
             "Spremembe ni mogoče shraniti",
@@ -480,6 +481,9 @@ struct InvestmentsView: View {
 
     private func deletePendingHolding() {
         guard let holdingToDelete else { return }
+        for snapshot in priceSnapshots where snapshot.holding?.id == holdingToDelete.id {
+            modelContext.delete(snapshot)
+        }
         modelContext.delete(holdingToDelete)
         self.holdingToDelete = nil
         saveContext(errorPrefix: "Brisanje investicije ni uspelo")

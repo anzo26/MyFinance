@@ -95,6 +95,14 @@
 		F0E02D39527072DB6C47DC5D /* AppRootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = EE1C1FBDBAF1CCFFBEF81C7F /* AppRootView.swift */; };
 		F8C1505ECCE90B679F3F3A5D /* Date+Finance.swift in Sources */ = {isa = PBXBuildFile; fileRef = CD75C2CDA0922F07DAFE01EF /* Date+Finance.swift */; };
 		F8F84188F9414D5FAAD5EA78 /* TransactionRow.swift in Sources */ = {isa = PBXBuildFile; fileRef = F5C3BF9DE17E416A0F4B413C /* TransactionRow.swift */; };
+		F50000000000000000000001 /* HoldingPriceSnapshot.swift in Sources */ = {isa = PBXBuildFile; fileRef = F40000000000000000000001 /* HoldingPriceSnapshot.swift */; };
+		F50000000000000000000002 /* HoldingPriceHistoryService.swift in Sources */ = {isa = PBXBuildFile; fileRef = F40000000000000000000002 /* HoldingPriceHistoryService.swift */; };
+		F50000000000000000000003 /* InvestmentHistory.swift in Sources */ = {isa = PBXBuildFile; fileRef = F40000000000000000000003 /* InvestmentHistory.swift */; };
+		F50000000000000000000004 /* HoldingPriceHistoryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F40000000000000000000004 /* HoldingPriceHistoryView.swift */; };
+		F50000000000000000000005 /* PortfolioHistoryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F40000000000000000000005 /* PortfolioHistoryView.swift */; };
+		F50000000000000000000006 /* InvestmentHistoryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F40000000000000000000006 /* InvestmentHistoryTests.swift */; };
+		F50000000000000000000007 /* HoldingPriceHistoryServiceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F40000000000000000000007 /* HoldingPriceHistoryServiceTests.swift */; };
+		F50000000000000000000008 /* InvestmentHistoryBackupTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F40000000000000000000008 /* InvestmentHistoryBackupTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -198,6 +206,14 @@
 		ECB0C3B914E022B0912FB176 /* CurrencySettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CurrencySettingsView.swift; sourceTree = "<group>"; };
 		EE1C1FBDBAF1CCFFBEF81C7F /* AppRootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppRootView.swift; sourceTree = "<group>"; };
 		F5C3BF9DE17E416A0F4B413C /* TransactionRow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TransactionRow.swift; sourceTree = "<group>"; };
+		F40000000000000000000001 /* HoldingPriceSnapshot.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HoldingPriceSnapshot.swift; sourceTree = "<group>"; };
+		F40000000000000000000002 /* HoldingPriceHistoryService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HoldingPriceHistoryService.swift; sourceTree = "<group>"; };
+		F40000000000000000000003 /* InvestmentHistory.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InvestmentHistory.swift; sourceTree = "<group>"; };
+		F40000000000000000000004 /* HoldingPriceHistoryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HoldingPriceHistoryView.swift; sourceTree = "<group>"; };
+		F40000000000000000000005 /* PortfolioHistoryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PortfolioHistoryView.swift; sourceTree = "<group>"; };
+		F40000000000000000000006 /* InvestmentHistoryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InvestmentHistoryTests.swift; sourceTree = "<group>"; };
+		F40000000000000000000007 /* HoldingPriceHistoryServiceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HoldingPriceHistoryServiceTests.swift; sourceTree = "<group>"; };
+		F40000000000000000000008 /* InvestmentHistoryBackupTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InvestmentHistoryBackupTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -364,8 +380,10 @@
 				F10000000000000000000005 /* HoldingDetailView.swift */,
 				F10000000000000000000006 /* HoldingEditorView.swift */,
 				F10000000000000000000007 /* HoldingPriceEditorView.swift */,
+				F40000000000000000000004 /* HoldingPriceHistoryView.swift */,
 				F10000000000000000000008 /* InvestmentTransactionEditorView.swift */,
 				F1000000000000000000000B /* PortfolioAnalyticsView.swift */,
+				F40000000000000000000005 /* PortfolioHistoryView.swift */,
 			);
 			path = Investments;
 			sourceTree = "<group>";
@@ -394,6 +412,7 @@
 				D10000000000000000000003 /* Liability.swift */,
 				F10000000000000000000001 /* Holding.swift */,
 				F10000000000000000000002 /* InvestmentTransaction.swift */,
+				F40000000000000000000001 /* HoldingPriceSnapshot.swift */,
 			);
 			path = Models;
 			sourceTree = "<group>";
@@ -413,6 +432,8 @@
 				D10000000000000000000005 /* WealthCalculator.swift */,
 				F10000000000000000000003 /* InvestmentCalculator.swift */,
 				F1000000000000000000000C /* InvestmentAnalytics.swift */,
+				F40000000000000000000002 /* HoldingPriceHistoryService.swift */,
+				F40000000000000000000003 /* InvestmentHistory.swift */,
 			);
 			path = Services;
 			sourceTree = "<group>";
@@ -446,6 +467,9 @@
 				F10000000000000000000009 /* InvestmentCalculatorTests.swift */,
 				F1000000000000000000000A /* InvestmentBackupTests.swift */,
 				F1000000000000000000000D /* InvestmentAnalyticsTests.swift */,
+				F40000000000000000000006 /* InvestmentHistoryTests.swift */,
+				F40000000000000000000007 /* HoldingPriceHistoryServiceTests.swift */,
+				F40000000000000000000008 /* InvestmentHistoryBackupTests.swift */,
 			);
 			path = MyFinanceTests;
 			sourceTree = "<group>";
@@ -562,6 +586,9 @@
 				F20000000000000000000009 /* InvestmentCalculatorTests.swift in Sources */,
 				F2000000000000000000000A /* InvestmentBackupTests.swift in Sources */,
 				F2000000000000000000000D /* InvestmentAnalyticsTests.swift in Sources */,
+				F50000000000000000000006 /* InvestmentHistoryTests.swift in Sources */,
+				F50000000000000000000007 /* HoldingPriceHistoryServiceTests.swift in Sources */,
+				F50000000000000000000008 /* InvestmentHistoryBackupTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -623,13 +650,18 @@
 				D20000000000000000000003 /* Liability.swift in Sources */,
 				F20000000000000000000001 /* Holding.swift in Sources */,
 				F20000000000000000000002 /* InvestmentTransaction.swift in Sources */,
+				F50000000000000000000001 /* HoldingPriceSnapshot.swift in Sources */,
 				F20000000000000000000003 /* InvestmentCalculator.swift in Sources */,
+				F50000000000000000000002 /* HoldingPriceHistoryService.swift in Sources */,
+				F50000000000000000000003 /* InvestmentHistory.swift in Sources */,
 				F2000000000000000000000C /* InvestmentAnalytics.swift in Sources */,
 				F20000000000000000000004 /* InvestmentsView.swift in Sources */,
 				F2000000000000000000000B /* PortfolioAnalyticsView.swift in Sources */,
 				F20000000000000000000005 /* HoldingDetailView.swift in Sources */,
 				F20000000000000000000006 /* HoldingEditorView.swift in Sources */,
 				F20000000000000000000007 /* HoldingPriceEditorView.swift in Sources */,
+				F50000000000000000000004 /* HoldingPriceHistoryView.swift in Sources */,
+				F50000000000000000000005 /* PortfolioHistoryView.swift in Sources */,
 				F20000000000000000000008 /* InvestmentTransactionEditorView.swift in Sources */,
 				C77ECAE93036F2EF00F730A2 /* GoalEditorView.swift in Sources */,
 				C77ECB013037145300F730A2 /* DataIntegrityService.swift in Sources */,
