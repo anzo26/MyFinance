@@ -3,13 +3,24 @@ import SwiftUI
 struct GoalsSummaryCard: View {
     let goals: [FinancialGoal]
     let transactions: [FinanceTransaction]
+    let investmentTransactions: [InvestmentTransaction]
+
+    init(
+        goals: [FinancialGoal],
+        transactions: [FinanceTransaction],
+        investmentTransactions: [InvestmentTransaction] = []
+    ) {
+        self.goals = goals
+        self.transactions = transactions
+        self.investmentTransactions = investmentTransactions
+    }
 
     private var visibleGoals: [FinancialGoal] {
         goals
             .filter { !$0.isArchived }
             .sorted { lhs, rhs in
-                let lhsCompleted = GoalService.snapshot(for: lhs, transactions: transactions).isCompleted
-                let rhsCompleted = GoalService.snapshot(for: rhs, transactions: transactions).isCompleted
+                let lhsCompleted = GoalService.snapshot(for: lhs, transactions: transactions, investmentTransactions: investmentTransactions).isCompleted
+                let rhsCompleted = GoalService.snapshot(for: rhs, transactions: transactions, investmentTransactions: investmentTransactions).isCompleted
 
                 if lhsCompleted != rhsCompleted {
                     return !lhsCompleted
@@ -82,6 +93,7 @@ struct GoalsSummaryCard: View {
                         GoalProgressCard(
                             goal: goal,
                             transactions: transactions,
+                            investmentTransactions: investmentTransactions,
                             showsDetails: true
                         )
                     }

@@ -5,6 +5,7 @@ struct GoalDetailView: View {
     @AppStorage(AppStorageKeys.amountsHidden) private var amountsHidden = false
     @Environment(\.modelContext) private var modelContext
     @Query private var transactions: [FinanceTransaction]
+    @Query private var investmentTransactions: [InvestmentTransaction]
 
     let goal: FinancialGoal
 
@@ -13,11 +14,11 @@ struct GoalDetailView: View {
     @State private var persistenceErrorMessage: String?
 
     private var snapshot: GoalProgressSnapshot {
-        GoalService.snapshot(for: goal, transactions: transactions)
+        GoalService.snapshot(for: goal, transactions: transactions, investmentTransactions: investmentTransactions)
     }
 
     private var monthlyContribution: Decimal? {
-        GoalService.requiredMonthlyContribution(for: goal, transactions: transactions)
+        GoalService.requiredMonthlyContribution(for: goal, transactions: transactions, investmentTransactions: investmentTransactions)
     }
 
     var body: some View {
@@ -152,7 +153,7 @@ struct GoalDetailView: View {
             )
 
             HStack(spacing: 8) {
-                ForEach(GoalService.milestones(for: goal, transactions: transactions)) { milestone in
+                ForEach(GoalService.milestones(for: goal, transactions: transactions, investmentTransactions: investmentTransactions)) { milestone in
                     VStack(spacing: 6) {
                         Image(systemName: milestone.isReached ? "checkmark.circle.fill" : "circle")
                             .font(.title3)

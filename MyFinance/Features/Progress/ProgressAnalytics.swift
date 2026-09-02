@@ -3,6 +3,13 @@ import Foundation
 final class ProgressAnalytics {
     let accounts: [Account]
     let transactions: [FinanceTransaction]
+    let investmentTransactions: [InvestmentTransaction]
+    let holdings: [Holding]
+    let priceSnapshots: [HoldingPriceSnapshot]
+    let assets: [Asset]
+    let liabilities: [Liability]
+    let assetValueSnapshots: [AssetValueSnapshot]
+    let liabilityBalanceSnapshots: [LiabilityBalanceSnapshot]
     let period: ProgressPeriod
     let selectedDate: Date
     let baseCurrency: String
@@ -12,6 +19,13 @@ final class ProgressAnalytics {
     init(
         accounts: [Account],
         transactions: [FinanceTransaction],
+        investmentTransactions: [InvestmentTransaction] = [],
+        holdings: [Holding] = [],
+        priceSnapshots: [HoldingPriceSnapshot] = [],
+        assets: [Asset] = [],
+        liabilities: [Liability] = [],
+        assetValueSnapshots: [AssetValueSnapshot] = [],
+        liabilityBalanceSnapshots: [LiabilityBalanceSnapshot] = [],
         period: ProgressPeriod,
         selectedDate: Date,
         baseCurrency: String,
@@ -20,6 +34,13 @@ final class ProgressAnalytics {
     ) {
         self.accounts = accounts
         self.transactions = transactions
+        self.investmentTransactions = investmentTransactions
+        self.holdings = holdings
+        self.priceSnapshots = priceSnapshots
+        self.assets = assets
+        self.liabilities = liabilities
+        self.assetValueSnapshots = assetValueSnapshots
+        self.liabilityBalanceSnapshots = liabilityBalanceSnapshots
         self.period = period
         self.selectedDate = selectedDate
         self.baseCurrency = baseCurrency
@@ -53,18 +74,35 @@ final class ProgressAnalytics {
 
     lazy var totalSpending: Decimal = spending.reduce(Decimal.zero) { $0 + $1.amount }
 
-    lazy var netWorth: Decimal = FinanceCalculator.netWorth(
+    lazy var netWorthSnapshot: HistoricalWealthSnapshot = WealthHistory.snapshot(
         accounts: accounts,
-        transactions: transactions,
-        upTo: periodRange.end,
+        financeTransactions: transactions,
+        assets: assets,
+        liabilities: liabilities,
+        holdings: holdings,
+        investmentTransactions: investmentTransactions,
+        priceSnapshots: priceSnapshots,
+        assetValueSnapshots: assetValueSnapshots,
+        liabilityBalanceSnapshots: liabilityBalanceSnapshots,
+        asOf: periodRange.end,
         calendar: calendar
     )
 
+    lazy var netWorth: Decimal = netWorthSnapshot.netWorth
+    lazy var netWorthIsComplete: Bool = netWorthSnapshot.isComplete
+
     lazy var netWorthChange: Decimal = {
-        let startNetWorth = FinanceCalculator.netWorth(
+        let startNetWorth = WealthHistory.netWorth(
             accounts: accounts,
-            transactions: transactions,
-            upTo: periodRange.start.addingTimeInterval(-1),
+            financeTransactions: transactions,
+            assets: assets,
+            liabilities: liabilities,
+            holdings: holdings,
+            investmentTransactions: investmentTransactions,
+            priceSnapshots: priceSnapshots,
+            assetValueSnapshots: assetValueSnapshots,
+            liabilityBalanceSnapshots: liabilityBalanceSnapshots,
+            asOf: periodRange.start.addingTimeInterval(-1),
             calendar: calendar
         )
         return netWorth - startNetWorth
@@ -209,9 +247,9 @@ final class ProgressAnalytics {
 
     private func makeNetWorthSubtitle() -> String {
         switch period {
-        case .month: return "Gibanje skozi izbrani mesec"
-        case .year: return "Gibanje skozi izbrano leto"
-        case .all: return "Dolgoročni razvoj premoženja"
+        case .month: return "Računi + investicije + premoženje − obveznosti"
+        case .year: return "Celotni neto položaj skozi izbrano leto"
+        case .all: return "Dolgoročni razvoj celotnega neto premoženja"
         }
     }
 
@@ -227,9 +265,18 @@ final class ProgressAnalytics {
     }
 
     private var earliestDataDate: Date {
-        let accountDates = accounts.map(\.createdAt)
-        let transactionDates = transactions.map(\.date)
-        return (accountDates + transactionDates).min() ?? now
+        WealthHistory.earliestRelevantDate(
+            accounts: accounts,
+            financeTransactions: transactions,
+            holdings: holdings,
+            investmentTransactions: investmentTransactions,
+            priceSnapshots: priceSnapshots,
+            assets: assets,
+            liabilities: liabilities,
+            assetValueSnapshots: assetValueSnapshots,
+            liabilityBalanceSnapshots: liabilityBalanceSnapshots,
+            fallback: now
+        )
     }
 
     private func makeNetWorthHistory(range: DateInterval) -> [ProgressNetWorthPoint] {
@@ -327,14 +374,23 @@ final class ProgressAnalytics {
     }
 
     private func netWorthPoint(date: Date, label: String) -> ProgressNetWorthPoint {
-        ProgressNetWorthPoint(
+        let snapshot = WealthHistory.snapshot(
+            accounts: accounts,
+            financeTransactions: transactions,
+            assets: assets,
+            liabilities: liabilities,
+            holdings: holdings,
+            investmentTransactions: investmentTransactions,
+            priceSnapshots: priceSnapshots,
+            assetValueSnapshots: assetValueSnapshots,
+            liabilityBalanceSnapshots: liabilityBalanceSnapshots,
+            asOf: date,
+            calendar: calendar
+        )
+        return ProgressNetWorthPoint(
             label: label,
-            value: FinanceCalculator.netWorth(
-                accounts: accounts,
-                transactions: transactions,
-                upTo: date,
-                calendar: calendar
-            )
+            value: snapshot.netWorth,
+            isComplete: snapshot.isComplete
         )
     }
 

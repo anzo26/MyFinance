@@ -1,4 +1,4 @@
-# Zagon projekta — My Finance V1.5.3
+# Zagon projekta — My Finance V2.0
 
 ## Zahteve
 
@@ -13,8 +13,9 @@ Projekt nima third-party Swift Package odvisnosti.
 - scheme: `MyFinance`
 - deployment target: `iOS 17.0`
 - bundle identifier: `com.anzo.MyFinance`
-- priporočena Marketing Version: `1.5.3`
-- priporočena naslednja Build številka: `2`
+- release candidate: `2.0.0 (3)`
+- SwiftData schema: `3.3.0`
+- backup payload: `V9`
 - app icon: `AppIcon`
 
 ## Zagon
@@ -35,21 +36,23 @@ Product → Build
 Product → Test (Cmd-U)
 ```
 
-Po V1.5.3 pričakuj 46 unit testov.
+Za release candidate pričakuj **129 unit testov**.
 
 ## Backup smoke test
 
-1. Ustvari račun, recurring pravilo in cilj.
-2. Nastavi valuto in privzeti račun.
-3. Izvozi `.myfinancebackup` z najmanj 12-znakovnim geslom.
-4. Spremeni podatke.
-5. Obnovi backup.
-6. Preveri podatke, valuto in privzeti račun.
-7. Preveri, da Face ID/appearance/privacy nastavitve niso bile prepisane.
+1. Ustvari račun, recurring pravilo, cilj, asset, liability in investicijsko pozicijo.
+2. Poziciji dodaj vsaj en nakup in eno delno prodajo, več datiranih cenitev ter vsaj dve zgodovinski Asset/Liability vrednotenji.
+3. Nastavi valuto in privzeti račun.
+4. Izvozi V9 `.myfinancebackup` z najmanj 12-znakovnim geslom.
+5. Spremeni ali izbriši podatke.
+6. Obnovi backup.
+7. Preveri račune, recurring, cilje, asset, liability, holding, buy/sell zgodovino, price history, Asset/Liability history, settlement račune, brokerski cash, P&L, valuto in privzeti račun.
+8. Preveri, da Face ID/appearance/privacy nastavitve niso bile prepisane.
+9. Dodatno preveri restore starega V5, V6, V7 in V8 backupa na simulatorju/testni kopiji; replace restore namerno odstrani podatke, ki jih zgodovinski format ni vseboval.
 
 ## Device family
 
-Projekt je trenutno nastavljen za iPhone in iPad, vendar ima samo portrait orientation in UX ni dokumentirano preverjen na iPadu. Za V1.5.3 nastavi **Devices = iPhone**, razen če izvedeš ločen iPad QA in dodaš ustrezne orientation nastavitve.
+Projekt je nastavljen za **iPhone** (`TARGETED_DEVICE_FAMILY = 1`) in portrait orientation. iPad ni del V2.0 release scope-a.
 
 ## Pred distribucijo
 
@@ -58,3 +61,7 @@ Projekt je trenutno nastavljen za iPhone in iPad, vendar ima samo portrait orien
 - preveri privacy metadata,
 - preveri aktualne Apple zahteve za encryption export compliance,
 - arhiviraj release build na fizičnem macOS/Xcode okolju.
+
+## V2 final validation
+
+Pred merge v `main` zaženi vseh 129 testov, izvedi device QA iz `V2_RELEASE_READINESS.md` in nato sledi `V2_RELEASE_PROCEDURE.md`.

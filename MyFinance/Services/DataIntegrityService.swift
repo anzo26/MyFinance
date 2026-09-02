@@ -5,12 +5,16 @@ struct AccountDependencySummary: Equatable {
     let snapshotCount: Int
     let recurringTransactionCount: Int
     let goalCount: Int
+    let holdingCount: Int
+    let investmentTransactionCount: Int
 
     var hasDependencies: Bool {
         transactionCount > 0
             || snapshotCount > 0
             || recurringTransactionCount > 0
             || goalCount > 0
+            || holdingCount > 0
+            || investmentTransactionCount > 0
     }
 }
 
@@ -29,7 +33,9 @@ enum DataIntegrityService {
         transactions: [FinanceTransaction],
         snapshots: [BalanceSnapshot],
         recurringTransactions: [RecurringTransaction],
-        goals: [FinancialGoal]
+        goals: [FinancialGoal],
+        holdings: [Holding] = [],
+        investmentTransactions: [InvestmentTransaction] = []
     ) -> AccountDependencySummary {
         AccountDependencySummary(
             transactionCount: transactions.filter {
@@ -39,7 +45,11 @@ enum DataIntegrityService {
             recurringTransactionCount: recurringTransactions.filter {
                 $0.account?.id == account.id || $0.transferAccount?.id == account.id
             }.count,
-            goalCount: goals.filter { $0.linkedAccount?.id == account.id }.count
+            goalCount: goals.filter { $0.linkedAccount?.id == account.id }.count,
+            holdingCount: holdings.filter { $0.account?.id == account.id }.count,
+            investmentTransactionCount: investmentTransactions.filter {
+                $0.account?.id == account.id
+            }.count
         )
     }
 

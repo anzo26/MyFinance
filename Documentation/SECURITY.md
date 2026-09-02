@@ -1,4 +1,4 @@
-# Varnost — My Finance V1.5.3
+# Varnost — My Finance V2.0
 
 ## 1. Model zaščite
 
@@ -25,7 +25,8 @@ LocalAuthentication lahko glede na napravo uporabi Face ID, Touch ID ali geslo n
 
 Nastavitev `amountsHidden` prikrije zneske na:
 
-- dashboardu in seznamu računov,
+- dashboardu, wealth/investicijskem pregledu in seznamu računov,
+- portfolio analytics: money, P&L, return %, allocation %, concentration in allocation progress bari,
 - vrsticah transakcij,
 - recurring pravilih,
 - karticah in detailu finančnih ciljev,
@@ -48,19 +49,24 @@ Uporabljeni parametri:
 
 Geslo ni shranjeno. Pozabljenega gesla aplikacija ne more obnoviti.
 
-## 5. Payload version 4
+## 5. Payload version 9
 
-V4 vsebuje:
+V9 vsebuje:
 
 - račune, kategorije, transakcije in snapshots,
 - recurring pravila,
 - finančne cilje,
+- ročno premoženje (`Asset`) in obveznosti (`Liability`),
+- zgodovino vrednosti ročnega premoženja (`AssetValueSnapshot`),
+- zgodovino stanja obveznosti (`LiabilityBalanceSnapshot`),
+- investicijske pozicije (`Holding`) in celotno buy/sell zgodovino (`InvestmentTransaction`),
+- datirano zgodovino cen (`HoldingPriceSnapshot`),
 - osnovno valuto,
 - opcijski veljaven aktivni privzeti račun.
 
 Face ID, appearance in skrivanje zneskov ostanejo napravi specifične nastavitve in niso del backupa.
 
-Restore podpira payload verzije 1–4. Pri starih backupih se osnovna valuta varno inferira iz računov/ciljev, privzeti račun pa se ponastavi na samodejno izbiro.
+Restore podpira payload verzije 1–9. Pri starejših backupih se manjkajoče nove history kolekcije varno inicializirajo iz podatkov, ki jih je tisti format dejansko poznal. Ker je restore replace operacija, starejši backup obnovi točno podatke svojega formata in ne ohranja kasneje dodanih podatkov.
 
 ## 6. Validacija
 
@@ -75,11 +81,17 @@ Preveri se:
 - veljavnost enum vrednosti,
 - pozitivni zneski,
 - povezave računov, kategorij, transferjev, recurring pravil in ciljev,
+- veljavnost assets/liabilities, njihovih enumov, zneskov, datumov in valute,
+- veljavnost holdings, bazne valute in opcijskega povezanega računa vrste `Investicije`,
+- buy/sell količine, cene, provizije, povezave ter kronološko zaščito pred oversellom,
+- pravilo, da je arhivirana investicijska pozicija zaprta (količina 0),
 - ujemanje vrste kategorije s transakcijo,
 - enotna osnovna valuta,
 - veljavnost privzetega računa,
 - datumi glede na začetek računov,
-- struktura recurring razporeda.
+- struktura recurring razporeda,
+- veljavnost price-history cen, datumov, source vrednosti in holding referenc,
+- veljavnost Asset/Liability history vrednosti, datumov, source dogodkov in parent referenc.
 
 ## 7. Restore safety
 
@@ -103,7 +115,7 @@ Autosave je med restore-om začasno izključen. Napaka sproži rollback na zadnj
 
 ## 8. Omejitve
 
-V1.5.3 ne zagotavlja:
+V2.0 ne zagotavlja:
 
 - dodatnega field-level šifriranja SwiftData store-a,
 - zaščite pred kompromitiranim/jailbroken OS-om,
@@ -112,3 +124,19 @@ V1.5.3 ne zagotavlja:
 - cloud key managementa.
 
 Pred App Store objavo preveri aktualne Apple zahteve za encryption export compliance, privacy disclosure in LocalAuthentication.
+
+## Backup V7 settlement podatki
+
+V7 šifrira tudi način poravnave investicijske transakcije in ID settlement računa. Stari V6 backupi ostanejo obnovljivi in se obravnavajo kot cash-neutral investicijska zgodovina.
+
+
+## Backup V8 — zgodovina cen
+
+V8 razširi V7 payload z `HoldingPriceSnapshot`. Vsaka cenitev mora imeti veljavno pozitivno ceno, datum največ `exportedAt`, veljaven source in referenco na obstoječ holding. V8 mora vsebovati vsaj eno cenitev za vsak holding.
+
+Restore V1–V7 ostane podprt; ker ti formati niso poznali eksplicitne price history, se iz shranjene `currentPrice`/`priceUpdatedAt` ustvari en baseline snapshot. V8 restore povrne točno shranjeno zgodovino. Price history je finančni podatek in ga `Skrij zneske` v grafih zaščiti tudi vizualno — graf se skrije v celoti.
+
+
+## Backup V9 — zgodovina ročnega premoženja
+
+V9 razširi V8 z `AssetValueSnapshot` in `LiabilityBalanceSnapshot`. Vsak zapis mora imeti nenegativno vrednost, veljaven source, datum največ `exportedAt` in referenco na obstoječ Asset/Liability. V9 mora vsebovati zgodovino za vsako postavko. Restore starejših formatov ustvari baseline zgodovino. `Skrij zneske` skrije tudi obliko teh grafov, da trend ne razkriva približnih finančnih vrednosti.

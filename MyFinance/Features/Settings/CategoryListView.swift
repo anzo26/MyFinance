@@ -287,6 +287,7 @@ private struct CategoryEditorView: View {
     @State private var type: CategoryType
     @State private var selectedColor: CategoryColor
     @State private var saveErrorMessage: String?
+    @State private var isIconPickerPresented = false
 
     private var existingCategoryIsUsed: Bool {
         guard let category else { return false }
@@ -330,17 +331,36 @@ private struct CategoryEditorView: View {
                 }
 
                 Section("Videz") {
-                    HStack(spacing: 12) {
-                        TextField("SF Symbol", text: $icon)
+                    Button {
+                        isIconPickerPresented = true
+                    } label: {
+                        HStack(spacing: 12) {
+                            CategoryIconBadge(
+                                systemImage: icon.isEmpty ? "tag" : icon,
+                                color: selectedColor.color,
+                                size: 38,
+                                cornerRadius: 11,
+                                font: .headline
+                            )
 
-                        CategoryIconBadge(
-                            systemImage: icon.isEmpty ? "tag" : icon,
-                            color: selectedColor.color,
-                            size: 38,
-                            cornerRadius: 11,
-                            font: .headline
-                        )
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("Ikona")
+                                    .foregroundStyle(.primary)
+                                Text("Izberi iz seznama")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
+
+                            Spacer()
+
+                            Image(systemName: "chevron.right")
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(.tertiary)
+                        }
+                        .contentShape(Rectangle())
                     }
+                    .buttonStyle(.plain)
+                    .accessibilityHint("Odpre vizualni izbor ikon")
 
                     LazyVGrid(columns: colorColumns, spacing: 12) {
                         ForEach(CategoryColor.allCases) { color in
@@ -384,6 +404,9 @@ private struct CategoryEditorView: View {
                     Button("Shrani") { save() }
                         .disabled(name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 }
+            }
+            .sheet(isPresented: $isIconPickerPresented) {
+                CategoryIconPickerView(type: type, tint: selectedColor.color, selection: $icon)
             }
             .alert(
                 "Kategorije ni mogoče shraniti",

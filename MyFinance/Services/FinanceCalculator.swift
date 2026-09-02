@@ -30,7 +30,9 @@ enum FinanceCalculator {
     static func balance(
         for account: Account,
         transactions: [FinanceTransaction],
+        investmentTransactions: [InvestmentTransaction] = [],
         upTo date: Date? = nil,
+        excludingInvestmentTransactionID: UUID? = nil,
         calendar: Calendar = .current
     ) -> Decimal {
         let cutoff = date ?? .now
@@ -60,12 +62,23 @@ enum FinanceCalculator {
             }
         }
 
+        for transaction in investmentTransactions where
+            transaction.id != excludingInvestmentTransactionID
+                && transaction.date >= accountStart
+                && transaction.date <= cutoff
+                && transaction.account?.id == account.id
+                && transaction.settlementMode == .cashAccount
+        {
+            result += transaction.accountCashImpact
+        }
+
         return result
     }
 
     static func netWorth(
         accounts: [Account],
         transactions: [FinanceTransaction],
+        investmentTransactions: [InvestmentTransaction] = [],
         upTo date: Date? = nil,
         includeArchived: Bool = true,
         calendar: Calendar = .current
@@ -76,6 +89,7 @@ enum FinanceCalculator {
                 partial + balance(
                     for: account,
                     transactions: transactions,
+                    investmentTransactions: investmentTransactions,
                     upTo: date,
                     calendar: calendar
                 )
@@ -162,6 +176,7 @@ enum FinanceCalculator {
     static func netWorthHistory(
         accounts: [Account],
         transactions: [FinanceTransaction],
+        investmentTransactions: [InvestmentTransaction] = [],
         months: Int = 6,
         endingAt endDate: Date = .now,
         calendar: Calendar = .current
@@ -182,6 +197,7 @@ enum FinanceCalculator {
                 value: netWorth(
                     accounts: accounts,
                     transactions: transactions,
+                    investmentTransactions: investmentTransactions,
                     upTo: pointDate,
                     calendar: calendar
                 )

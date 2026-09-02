@@ -5,10 +5,27 @@ struct GoalProgressCard: View {
 
     let goal: FinancialGoal
     let transactions: [FinanceTransaction]
-    var showsDetails = true
+    let investmentTransactions: [InvestmentTransaction]
+    var showsDetails: Bool
+
+    init(
+        goal: FinancialGoal,
+        transactions: [FinanceTransaction],
+        investmentTransactions: [InvestmentTransaction] = [],
+        showsDetails: Bool = true
+    ) {
+        self.goal = goal
+        self.transactions = transactions
+        self.investmentTransactions = investmentTransactions
+        self.showsDetails = showsDetails
+    }
 
     private var snapshot: GoalProgressSnapshot {
-        GoalService.snapshot(for: goal, transactions: transactions)
+        GoalService.snapshot(
+            for: goal,
+            transactions: transactions,
+            investmentTransactions: investmentTransactions
+        )
     }
 
     var body: some View {

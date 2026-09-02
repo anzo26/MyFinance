@@ -5,7 +5,7 @@ import XCTest
 
 @MainActor
 final class BackupSettingsTests: XCTestCase {
-    func testVersionFourBackupIncludesRestorablePreferences() throws {
+    func testVersionSixBackupIncludesRestorablePreferences() throws {
         let account = Account(
             name: "TRR",
             type: .checking,
@@ -23,7 +23,7 @@ final class BackupSettingsTests: XCTestCase {
         )
         let payload = try BackupService.decodePayloadData(data)
 
-        XCTAssertEqual(payload.version, 4)
+        XCTAssertEqual(payload.version, 9)
         XCTAssertEqual(payload.settings?.baseCurrency, "USD")
         XCTAssertEqual(payload.settings?.defaultTransactionAccountID, account.id)
         XCTAssertEqual(BackupService.preferredBaseCurrency(from: payload), "USD")

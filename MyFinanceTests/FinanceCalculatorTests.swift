@@ -394,6 +394,121 @@ final class FinanceCalculatorTests: XCTestCase {
         XCTAssertEqual(transaction.amount, Decimal(string: "42.75")!)
     }
 
+    func testSettledInvestmentTradesChangeBrokerCashButNotIncomeOrExpenses() {
+        let broker = Account(
+            name: "Broker",
+            type: .investments,
+            openingBalance: 1_000,
+            createdAt: date(2026, 1, 1, 0)
+        )
+        let holding = Holding(
+            name: "ETF",
+            type: .etf,
+            currentPrice: 120,
+            account: broker
+        )
+        let buy = InvestmentTransaction(
+            type: .buy,
+            quantity: 10,
+            pricePerUnit: 90,
+            fee: 5,
+            date: date(2026, 1, 10, 12),
+            holding: holding,
+            settlementMode: .cashAccount,
+            account: broker
+        )
+        let sell = InvestmentTransaction(
+            type: .sell,
+            quantity: 2,
+            pricePerUnit: 120,
+            fee: 5,
+            date: date(2026, 2, 10, 12),
+            holding: holding,
+            settlementMode: .cashAccount,
+            account: broker
+        )
+
+        XCTAssertEqual(
+            FinanceCalculator.balance(
+                for: broker,
+                transactions: [],
+                investmentTransactions: [buy, sell],
+                upTo: date(2026, 3, 1, 12),
+                calendar: calendar
+            ),
+            330
+        )
+
+        let cashFlow = FinanceCalculator.incomeAndExpenses(
+            transactions: [],
+            from: date(2026, 1, 1, 0),
+            to: date(2026, 3, 1, 12)
+        )
+        XCTAssertEqual(cashFlow.income, 0)
+        XCTAssertEqual(cashFlow.expenses, 0)
+    }
+
+    func testExternalInvestmentTradeDoesNotChangeBrokerCash() {
+        let broker = Account(
+            name: "Broker",
+            type: .investments,
+            openingBalance: 1_000,
+            createdAt: date(2026, 1, 1, 0)
+        )
+        let holding = Holding(name: "ETF", type: .etf, currentPrice: 100, account: broker)
+        let importedBuy = InvestmentTransaction(
+            type: .buy,
+            quantity: 10,
+            pricePerUnit: 90,
+            date: date(2026, 1, 10, 12),
+            holding: holding,
+            settlementMode: .external
+        )
+
+        XCTAssertEqual(
+            FinanceCalculator.balance(
+                for: broker,
+                transactions: [],
+                investmentTransactions: [importedBuy],
+                upTo: date(2026, 2, 1, 12),
+                calendar: calendar
+            ),
+            1_000
+        )
+    }
+
+    func testExcludingEditedInvestmentTradeReturnsPreTradeCashBalance() {
+        let broker = Account(
+            name: "Broker",
+            type: .investments,
+            openingBalance: 1_000,
+            createdAt: date(2026, 1, 1, 0)
+        )
+        let holding = Holding(name: "ETF", type: .etf, currentPrice: 100, account: broker)
+        let buy = InvestmentTransaction(
+            type: .buy,
+            quantity: 10,
+            pricePerUnit: 90,
+            fee: 5,
+            date: date(2026, 1, 10, 12),
+            holding: holding,
+            settlementMode: .cashAccount,
+            account: broker
+        )
+
+        XCTAssertEqual(
+            FinanceCalculator.balance(
+                for: broker,
+                transactions: [],
+                investmentTransactions: [buy],
+                upTo: date(2026, 1, 10, 12),
+                excludingInvestmentTransactionID: buy.id,
+                calendar: calendar
+            ),
+            1_000
+        )
+    }
+
     private func date(
         _ year: Int,
         _ month: Int,
@@ -415,16 +530,7 @@ final class FinanceCalculatorTests: XCTestCase {
 @MainActor
 final class BackupServiceTests: XCTestCase {
     func testInvalidBackupIsRejectedBeforeCurrentDataChanges() throws {
-        let schema = Schema([
-            Account.self,
-            Category.self,
-            FinanceTransaction.self,
-            BalanceSnapshot.self,
-            RecurringTransaction.self,
-            FinancialGoal.self
-        ])
-        let configuration = ModelConfiguration(schema: schema, isStoredInMemoryOnly: true)
-        let container = try ModelContainer(for: schema, configurations: [configuration])
+        let container = try PersistenceController.makeContainer(inMemory: true)
         let context = container.mainContext
 
         let existing = Account(name: "Obstoječi TRR", type: .checking, openingBalance: 500)
@@ -461,16 +567,7 @@ final class BackupServiceTests: XCTestCase {
     }
 
     func testValidBackupRestoreReplacesExistingData() throws {
-        let schema = Schema([
-            Account.self,
-            Category.self,
-            FinanceTransaction.self,
-            BalanceSnapshot.self,
-            RecurringTransaction.self,
-            FinancialGoal.self
-        ])
-        let configuration = ModelConfiguration(schema: schema, isStoredInMemoryOnly: true)
-        let container = try ModelContainer(for: schema, configurations: [configuration])
+        let container = try PersistenceController.makeContainer(inMemory: true)
         let context = container.mainContext
 
         context.insert(Account(name: "Star račun", type: .checking, openingBalance: 100))

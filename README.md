@@ -2,18 +2,18 @@
 
 Local-first iOS aplikacija za osebne finance, denarni tok, ponavljajoče transakcije, finančne cilje in razvoj premoženja.
 
-**Status:** V1.5.3 — stability, data integrity & privacy polish  
-**Platforma:** iPhone, iOS 17+  
-**UI:** SwiftUI  
-**Persistenca:** SwiftData  
-**Zunanje odvisnosti:** brez third-party paketov  
+**Status:** V2.0.0 release candidate
+**Platforma:** iPhone, iOS 17+
+**UI:** SwiftUI
+**Persistenca:** SwiftData
+**Zunanje odvisnosti:** brez third-party paketov
 **Backend / bančne povezave:** ne
 
 ## Kaj aplikacija omogoča
 
 - račune: TRR, varčevanje, gotovina, investicije in drugo,
 - prihodke, odhodke in prenose med lastnimi računi,
-- kategorije z lastnimi SF Symbols ikonami in barvami,
+- kategorije z vizualnim izborom SF Symbols ikon, iskanjem in lastnimi barvami,
 - iskanje, filtre in grupiranje transakcij,
 - ponavljajoče transakcije z ročno potrditvijo ali preskokom,
 - dashboard z neto premoženjem, mesečnim cashflowom in stopnjo prihranka,
@@ -23,6 +23,8 @@ Local-first iOS aplikacija za osebne finance, denarni tok, ponavljajoče transak
 - lokalno izračunane finančne vpoglede brez AI-ja in brez strežnika,
 - Face ID / Touch ID / geslo naprave,
 - skrivanje finančnih zneskov,
+- ročno premoženje in obveznosti z vključitvijo v neto premoženje,
+- investicijske pozicije z nakupi, prodajami, realized/unrealized P&L ter ročno zgodovino cen,
 - šifriran, verzioniran backup in restore.
 
 Vsi finančni podatki ostanejo v lokalnem SwiftData store-u. Aplikacija nima uporabniških računov, strežnika, bančnega synca ali iCloud sinhronizacije.
@@ -68,6 +70,14 @@ SwiftData Models
       ├── ProgressAnalytics
       ├── LocalInsightService
       ├── DataIntegrityService
+      ├── PersistenceController
+      ├── WealthCalculator
+      ├── InvestmentCalculator
+      ├── InvestmentAnalytics
+      ├── InvestmentHistory
+      ├── HoldingPriceHistoryService
+      ├── ManualWealthHistoryService
+      ├── WealthHistory
       ├── BackupService
       └── BiometricAuthService
       │
@@ -87,6 +97,13 @@ Podrobnosti: [`Documentation/ARCHITECTURE.md`](Documentation/ARCHITECTURE.md).
 | `BalanceSnapshot` | zgodovinski posnetek stanja |
 | `RecurringTransaction` | razpored oziroma predloga ponavljajoče transakcije |
 | `FinancialGoal` | finančni cilj z ročnim ali account-based napredkom |
+| `Asset` | ročno vrednoteno nefinančno premoženje za V2 |
+| `Liability` | dolg oziroma druga finančna obveznost za V2 |
+| `Holding` | investicijska pozicija z ročnim trenutnim vrednotenjem |
+| `InvestmentTransaction` | audit zgodovina nakupov in prodaj pozicije |
+| `HoldingPriceSnapshot` | datirana ročna cenitev ene investicijske enote |
+| `AssetValueSnapshot` | datirana vrednost ročnega premoženja |
+| `LiabilityBalanceSnapshot` | datirano stanje obveznosti |
 
 `LocalInsight` je presentation model in ni SwiftData entiteta. Vpogledi se vedno izračunajo sproti.
 
@@ -113,7 +130,7 @@ Product → Build
 Product → Test (Cmd-U)
 ```
 
-Projekt po V1.5.3 vsebuje **46 unit testov**. Pokriti so finančni izračuni, prenosi, datumske meje, recurring schedule, cilji, lokalni vpogledi, data-integrity povezave ter backup/restore.
+V2.0.0 release candidate vsebuje **129 unit testov**. Poleg obstoječih finančnih pravil pokrivajo avtomatske migracijske poti, price-history bootstrap, moving-average cost basis, realized/unrealized P&L, historical portfolio valuation, portfolio allocation/ranking/concentration, preprečevanje oversella, broker-cash settlement, vključitev investicij v finančni trend ter Backup V9/restore.
 
 Ročni regresijski scenariji: [`Documentation/TEST_CHECKLIST.md`](Documentation/TEST_CHECKLIST.md).
 
@@ -127,9 +144,9 @@ Backup uporablja:
 - 256-bitni ključ,
 - AES-256-GCM,
 - format `.myfinancebackup`,
-- payload version 4 z združljivostjo za stare payload verzije 1–3.
+- payload version 9 z restore podporo za payload verzije 1–9.
 
-V4 backup vsebuje finančne modele, osnovno valuto in veljaven privzeti račun za hiter vnos. Face ID, videz in nastavitev skritih zneskov ostanejo nastavitve posamezne naprave. Payload se validira že pred izvozom in ponovno pred restore-om.
+V9 backup vsebuje finančne modele, vključno z `Asset`, `Liability`, `Holding`, zgodovino `InvestmentTransaction`, `HoldingPriceSnapshot`, `AssetValueSnapshot` in `LiabilityBalanceSnapshot`, osnovno valuto ter veljaven privzeti račun za hiter vnos. Face ID, videz in nastavitev skritih zneskov ostanejo nastavitve posamezne naprave. Payload se validira že pred izvozom in ponovno pred restore-om.
 
 Podrobnosti: [`Documentation/SECURITY.md`](Documentation/SECURITY.md).
 
@@ -140,11 +157,11 @@ Podrobnosti: [`Documentation/SECURITY.md`](Documentation/SECURITY.md).
 - brez backenda in uporabniških računov,
 - brez iCloud synca,
 - brez menjalnih tečajev in večvalutnega net worth izračuna,
-- investicijski račun je še navaden račun; holdings in donosnost niso modelirani,
-- brez ločenega liability modela,
+- investicijski račun predstavlja brokerski cash; settled Buy/Sell vplivata na cash stanje, vendar ne na income/expense analitiko,
+- tržne cene in zgodovinske cenitve se vnašajo ročno; ni market-data API-ja,
 - brez widgetov in Apple Watch podpore.
 
-Naslednji večji sklop po stabilizaciji V1.5 je V2: holdings, assets/liabilities in naprednejša analiza premoženja.
+Naslednji korak je zaključni V2 release QA in nato `develop → main` ter tag `v2.0.0`.
 
 ## Projektna struktura
 
@@ -166,10 +183,14 @@ MyFinance/
 
 ## Verzija
 
-Pred zaključkom V1.5.3 v Xcode nastavi:
+Release candidate je pripravljen kot:
 
-- Marketing Version: `1.5.3`
-- Build: naslednja zaporedna številka, npr. `2`
+- Marketing Version: `2.0.0`
+- Build: `3`
 - Deployment Target: `iOS 17.0`
 - Bundle Identifier: `com.anzo.MyFinance`
-- Devices: `iPhone`, dokler iPad UI ni posebej preverjen in podprt
+- Devices: `iPhone`
+- SwiftData schema: `3.3.0`
+- Backup payload: `V9`
+
+Podrobnosti finalnega release postopka: [`Documentation/V2_RELEASE_PROCEDURE.md`](Documentation/V2_RELEASE_PROCEDURE.md).

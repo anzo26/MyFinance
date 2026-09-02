@@ -6,6 +6,9 @@ struct CurrencySettingsView: View {
     @AppStorage(AppStorageKeys.baseCurrency) private var baseCurrency = "EUR"
     @Query private var accounts: [Account]
     @Query private var goals: [FinancialGoal]
+    @Query private var assets: [Asset]
+    @Query private var liabilities: [Liability]
+    @Query private var holdings: [Holding]
 
     @State private var pendingCurrency: String?
     @State private var showConfirmation = false
@@ -36,7 +39,7 @@ struct CurrencySettingsView: View {
             } header: {
                 Text("Privzeta valuta")
             } footer: {
-                Text("Aplikacija ne uporablja menjalnih tečajev. Sprememba posodobi oznako valute vseh računov in finančnih ciljev; številčnih vrednosti ne pretvarja.")
+                Text("Aplikacija ne uporablja menjalnih tečajev. Sprememba posodobi oznako valute računov, ciljev, premoženja, obveznosti in investicij; številčnih vrednosti ne pretvarja.")
             }
         }
         .navigationTitle("Valuta")
@@ -72,6 +75,18 @@ struct CurrencySettingsView: View {
         for goal in goals {
             goal.currencyCode = pendingCurrency
             goal.updatedAt = updatedAt
+        }
+        for asset in assets {
+            asset.currencyCode = pendingCurrency
+            asset.updatedAt = updatedAt
+        }
+        for liability in liabilities {
+            liability.currencyCode = pendingCurrency
+            liability.updatedAt = updatedAt
+        }
+        for holding in holdings {
+            holding.currencyCode = pendingCurrency
+            holding.updatedAt = updatedAt
         }
 
         do {

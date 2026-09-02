@@ -28,14 +28,20 @@ struct TransactionEditorView: View {
         case note
     }
 
-    init(transaction: FinanceTransaction? = nil) {
+    init(
+        transaction: FinanceTransaction? = nil,
+        initialType: TransactionType? = nil,
+        initialAccountID: UUID? = nil,
+        initialTransferAccountID: UUID? = nil,
+        initialAmount: Decimal? = nil
+    ) {
         self.transaction = transaction
-        _type = State(initialValue: transaction?.type ?? .expense)
-        _amountText = State(initialValue: Self.formatAmount(transaction?.amount))
+        _type = State(initialValue: transaction?.type ?? initialType ?? .expense)
+        _amountText = State(initialValue: Self.formatAmount(transaction?.amount ?? initialAmount))
         _date = State(initialValue: min(transaction?.date ?? .now, .now))
         _note = State(initialValue: transaction?.note ?? "")
-        _accountID = State(initialValue: transaction?.account?.id)
-        _transferAccountID = State(initialValue: transaction?.transferAccount?.id)
+        _accountID = State(initialValue: transaction?.account?.id ?? initialAccountID)
+        _transferAccountID = State(initialValue: transaction?.transferAccount?.id ?? initialTransferAccountID)
         _categoryID = State(initialValue: transaction?.category?.id)
     }
 
@@ -583,20 +589,26 @@ struct TransactionEditorView: View {
     private func selectDefaultAccountIfNeeded() {
         guard transaction == nil, accountID == nil else { return }
 
+        // For a prefilled transfer (for example, funding a broker account),
+        // never auto-select the destination as the source account.
+        let eligibleAccounts = activeAccounts.filter { account in
+            type != .transfer || account.id != transferAccountID
+        }
+
         if !defaultTransactionAccountID.isEmpty,
-           let configuredAccount = activeAccounts.first(where: {
+           let configuredAccount = eligibleAccounts.first(where: {
                $0.id.uuidString == defaultTransactionAccountID
            }) {
             accountID = configuredAccount.id
             return
         }
 
-        if let checkingAccount = activeAccounts.first(where: { $0.type == .checking }) {
+        if let checkingAccount = eligibleAccounts.first(where: { $0.type == .checking }) {
             accountID = checkingAccount.id
             return
         }
 
-        accountID = activeAccounts.first?.id
+        accountID = eligibleAccounts.first?.id
     }
 
     private static func formatAmount(_ amount: Decimal?) -> String {

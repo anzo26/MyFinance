@@ -5,7 +5,7 @@ import XCTest
 
 @MainActor
 final class FinancialGoalBackupTests: XCTestCase {
-    func testGoalIsIncludedInVersionFourBackupPayload() throws {
+    func testGoalIsIncludedInVersionSixBackupPayload() throws {
         let account = Account(
             name: "Varčevanje",
             type: .savings,
@@ -35,7 +35,7 @@ final class FinancialGoalBackupTests: XCTestCase {
         )
         let payload = try BackupService.decodePayloadData(data)
 
-        XCTAssertEqual(payload.version, 4)
+        XCTAssertEqual(payload.version, 9)
         XCTAssertEqual(payload.goals?.count, 1)
         XCTAssertEqual(payload.goals?.first?.id, goal.id)
         XCTAssertEqual(payload.goals?.first?.linkedAccountID, account.id)
@@ -45,16 +45,7 @@ final class FinancialGoalBackupTests: XCTestCase {
     }
 
     func testRestoreRecreatesGoalAndLinkedAccount() throws {
-        let schema = Schema([
-            Account.self,
-            Category.self,
-            FinanceTransaction.self,
-            BalanceSnapshot.self,
-            RecurringTransaction.self,
-            FinancialGoal.self
-        ])
-        let configuration = ModelConfiguration(schema: schema, isStoredInMemoryOnly: true)
-        let container = try ModelContainer(for: schema, configurations: [configuration])
+        let container = try PersistenceController.makeContainer(inMemory: true)
         let context = container.mainContext
 
         let accountID = UUID()

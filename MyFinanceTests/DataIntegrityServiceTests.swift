@@ -54,6 +54,56 @@ final class DataIntegrityServiceTests: XCTestCase {
         XCTAssertTrue(result.hasDependencies)
     }
 
+
+    func testAccountDependenciesIncludeLinkedHoldings() {
+        let account = Account(name: "Broker", type: .investments)
+        let holding = Holding(
+            name: "ETF",
+            symbol: "VWCE",
+            type: .etf,
+            currentPrice: 100,
+            account: account
+        )
+
+        let result = DataIntegrityService.dependencies(
+            for: account,
+            transactions: [],
+            snapshots: [],
+            recurringTransactions: [],
+            goals: [],
+            holdings: [holding]
+        )
+
+        XCTAssertEqual(result.holdingCount, 1)
+        XCTAssertTrue(result.hasDependencies)
+    }
+
+    func testAccountDependenciesIncludeInvestmentSettlementHistory() {
+        let account = Account(name: "Broker", type: .investments)
+        let holding = Holding(name: "ETF", type: .etf, currentPrice: 100, account: account)
+        let settlement = InvestmentTransaction(
+            type: .buy,
+            quantity: 1,
+            pricePerUnit: 100,
+            holding: holding,
+            settlementMode: .cashAccount,
+            account: account
+        )
+
+        let result = DataIntegrityService.dependencies(
+            for: account,
+            transactions: [],
+            snapshots: [],
+            recurringTransactions: [],
+            goals: [],
+            holdings: [],
+            investmentTransactions: [settlement]
+        )
+
+        XCTAssertEqual(result.investmentTransactionCount, 1)
+        XCTAssertTrue(result.hasDependencies)
+    }
+
     func testEmptyAccountHasNoDependencies() {
         let account = Account(name: "Prazen", type: .cash)
         XCTAssertFalse(summary(for: account).hasDependencies)

@@ -9,6 +9,13 @@ struct ProgressView: View {
     @Query private var accounts: [Account]
     @Query private var transactions: [FinanceTransaction]
     @Query(sort: \FinancialGoal.sortOrder) private var goals: [FinancialGoal]
+    @Query private var investmentTransactions: [InvestmentTransaction]
+    @Query private var holdings: [Holding]
+    @Query private var priceSnapshots: [HoldingPriceSnapshot]
+    @Query private var assets: [Asset]
+    @Query private var liabilities: [Liability]
+    @Query private var assetValueSnapshots: [AssetValueSnapshot]
+    @Query private var liabilityBalanceSnapshots: [LiabilityBalanceSnapshot]
 
     @State private var period: ProgressPeriod = .month
     @State private var selectedDate = Date.now
@@ -24,6 +31,13 @@ struct ProgressView: View {
         let analytics = ProgressAnalytics(
             accounts: accounts,
             transactions: transactions,
+            investmentTransactions: investmentTransactions,
+            holdings: holdings,
+            priceSnapshots: priceSnapshots,
+            assets: assets,
+            liabilities: liabilities,
+            assetValueSnapshots: assetValueSnapshots,
+            liabilityBalanceSnapshots: liabilityBalanceSnapshots,
             period: period,
             selectedDate: selectedDate,
             baseCurrency: baseCurrency,
@@ -31,13 +45,14 @@ struct ProgressView: View {
         )
         let insights = LocalInsightService.makeInsights(
             analytics: analytics,
-            goals: goals
+            goals: goals,
+            investmentTransactions: investmentTransactions
         )
 
         NavigationStack {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 16) {
-                    if accounts.isEmpty {
+                    if accounts.isEmpty && holdings.isEmpty && assets.isEmpty && liabilities.isEmpty {
                         EmptyStateView(
                             systemImage: "chart.xyaxis.line",
                             title: "Napredek potrebuje podatke",
@@ -47,7 +62,8 @@ struct ProgressView: View {
 
                         GoalsSummaryCard(
                             goals: goals,
-                            transactions: transactions
+                            transactions: transactions,
+                            investmentTransactions: investmentTransactions
                         )
                     } else {
                         periodControls(analytics: analytics)
@@ -61,7 +77,8 @@ struct ProgressView: View {
                             )
                             GoalsSummaryCard(
                                 goals: goals,
-                                transactions: transactions
+                                transactions: transactions,
+                                investmentTransactions: investmentTransactions
                             )
                             ProgressNetWorthCard(
                                 analytics: analytics,

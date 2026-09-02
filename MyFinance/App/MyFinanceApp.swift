@@ -49,19 +49,8 @@ struct MyFinanceApp: App {
     let sharedModelContainer: ModelContainer
 
     init() {
-        let schema = Schema([
-            Account.self,
-            Category.self,
-            FinanceTransaction.self,
-            BalanceSnapshot.self,
-            RecurringTransaction.self,
-            FinancialGoal.self
-        ])
-
-        let configuration = ModelConfiguration(schema: schema, isStoredInMemoryOnly: false)
-
         do {
-            sharedModelContainer = try ModelContainer(for: schema, configurations: [configuration])
+            sharedModelContainer = try PersistenceController.makeContainer()
         } catch {
             fatalError("SwiftData ModelContainer ni bilo mogoče ustvariti: \(error)")
         }
@@ -76,6 +65,12 @@ struct MyFinanceApp: App {
                 .task {
                     await MainActor.run {
                         SeedService.seedIfNeeded(context: sharedModelContainer.mainContext)
+                        HoldingPriceHistoryService.bootstrapIfNeeded(
+                            context: sharedModelContainer.mainContext
+                        )
+                        ManualWealthHistoryService.bootstrapIfNeeded(
+                            context: sharedModelContainer.mainContext
+                        )
                     }
                 }
         }
