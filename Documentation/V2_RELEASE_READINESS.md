@@ -1,4 +1,4 @@
-# V2 Release Readiness
+# V2.0.0 Release Readiness
 
 ## Release gate
 
@@ -46,5 +46,12 @@ V2 je kandidat za merge `develop -> main` šele, ko so izpolnjeni vsi spodnji po
 
 - `git status` je čist.
 - `develop` je pushan in CI (če je nastavljen) zelen.
-- Marketing Version / Build Number se spremeni šele v Xcode na release commitu, da patch ne prepisuje lokalnih signing nastavitev.
-- Ustvari se finalni V2 tag šele po fizičnem device QA.
+- Release candidate v Xcode kaže `2.0.0 (3)` v Debug in Release konfiguraciji.
+- `Settings → O aplikaciji` oziroma prikaz različice pokaže `2.0.0 (3)`.
+- Ustvari se tag `v2.0.0` šele po fizičnem device QA in uspešnem merge-u v `main`.
+- Po tagu se `develop` in `main` ne smeta razlikovati v release vsebini.
+
+
+## Release izvedba
+
+Ko je checklist v celoti zelen, nadaljuj z `V2_RELEASE_PROCEDURE.md`. Uporabniški povzetek izdaje je v `RELEASE_NOTES_V2.md`.

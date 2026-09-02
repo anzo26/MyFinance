@@ -1,4 +1,4 @@
-# Arhitektura — My Finance V2 development
+# Arhitektura — My Finance V2.0
 
 ## 1. Arhitekturni cilj
 

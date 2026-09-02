@@ -1,4 +1,4 @@
-# Zagon projekta — My Finance V2 development
+# Zagon projekta — My Finance V2.0
 
 ## Zahteve
 
@@ -13,8 +13,9 @@ Projekt nima third-party Swift Package odvisnosti.
 - scheme: `MyFinance`
 - deployment target: `iOS 17.0`
 - bundle identifier: `com.anzo.MyFinance`
-- stabilna osnova: `V1.5.4`
-- trenutni milestone: V2 full net worth history / release candidate; marketing verzijo za končni V2 release določimo pozneje
+- release candidate: `2.0.0 (3)`
+- SwiftData schema: `3.3.0`
+- backup payload: `V9`
 - app icon: `AppIcon`
 
 ## Zagon
@@ -35,7 +36,7 @@ Product → Build
 Product → Test (Cmd-U)
 ```
 
-Po vključitvi V2 full net worth history milestone-a pričakuj **129 unit testov**.
+Za release candidate pričakuj **129 unit testov**.
 
 ## Backup smoke test
 
@@ -51,7 +52,7 @@ Po vključitvi V2 full net worth history milestone-a pričakuj **129 unit testov
 
 ## Device family
 
-Projekt je trenutno nastavljen za iPhone in iPad, vendar ima samo portrait orientation in UX ni dokumentirano preverjen na iPadu. Za trenutni V2 development build nastavi **Devices = iPhone**, razen če izvedeš ločen iPad QA in dodaš ustrezne orientation nastavitve.
+Projekt je nastavljen za **iPhone** (`TARGETED_DEVICE_FAMILY = 1`) in portrait orientation. iPad ni del V2.0 release scope-a.
 
 ## Pred distribucijo
 
@@ -63,4 +64,4 @@ Projekt je trenutno nastavljen za iPhone in iPad, vendar ima samo portrait orien
 
 ## V2 final validation
 
-Pred merge v `main` zaženi vseh 129 testov in izvedi device QA iz `V2_RELEASE_READINESS.md`.
+Pred merge v `main` zaženi vseh 129 testov, izvedi device QA iz `V2_RELEASE_READINESS.md` in nato sledi `V2_RELEASE_PROCEDURE.md`.

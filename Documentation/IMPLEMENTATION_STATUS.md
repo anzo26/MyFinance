@@ -1,4 +1,4 @@
-# Implementation status — V2 release candidate
+# Implementation status — V2.0.0 release candidate
 
 ## Trenutno stanje
 
@@ -15,6 +15,9 @@ Projekt temelji na stabilni V1.5.4 osnovi in ima zaključeno V2 jedro za wealth,
 - Backup V9 z restore podporo za payload verzije 1–9.
 
 ## Tehnični podatki
+
+- Marketing Version `2.0.0`,
+- Build `3`,
 
 - iOS deployment target 17.0,
 - SwiftUI + SwiftData,
@@ -72,4 +75,4 @@ Pričakovan rezultat je 129 zelenih testov. Nato izvedi celoten `TEST_CHECKLIST.
 
 ## Naslednji korak
 
-Zaključni release QA iz `V2_RELEASE_READINESS.md`, nato release version/build nastavitev v Xcode in `develop → main`.
+Zaključni release QA iz `V2_RELEASE_READINESS.md`, nato postopek iz `V2_RELEASE_PROCEDURE.md`: release commit na `develop`, merge v `main` in tag `v2.0.0`.

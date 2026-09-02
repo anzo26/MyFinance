@@ -14,6 +14,7 @@
 		3B43B8B5424E5499E28DA472 /* EmptyStateView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 89F6BE7B0ABCFDD5A490494C /* EmptyStateView.swift */; };
 		418900D90859587D24DB22EE /* FinanceTransaction.swift in Sources */ = {isa = PBXBuildFile; fileRef = BC92BE173CDD13DE5BAC9AB9 /* FinanceTransaction.swift */; };
 		6D467D75C920D6302B1E43E4 /* CategoryListView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E18504D950DBC17267CC9B9B /* CategoryListView.swift */; };
+		A91C0D3E4F5A6B7C8D9E0002 /* CategoryIconPickerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A91C0D3E4F5A6B7C8D9E0001 /* CategoryIconPickerView.swift */; };
 		702135E968A25E58088E4088 /* OnboardingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CD24F0669E5B09E3D7A2BC06 /* OnboardingView.swift */; };
 		73EF7BC891A0D7C7BE4FBA61 /* Account.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2EC632260217216F55065FCC /* Account.swift */; };
 		7A9F89D03F84A6ABE3C54924 /* FinanceCalculator.swift in Sources */ = {isa = PBXBuildFile; fileRef = C35DF0B8620B6F93D364AC08 /* FinanceCalculator.swift */; };
@@ -215,6 +216,7 @@
 		CD9FE9CE849B3880542CA359 /* Money.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Money.swift; sourceTree = "<group>"; };
 		CFDA41A421D546B24F1116C0 /* AccountDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccountDetailView.swift; sourceTree = "<group>"; };
 		E18504D950DBC17267CC9B9B /* CategoryListView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CategoryListView.swift; sourceTree = "<group>"; };
+		A91C0D3E4F5A6B7C8D9E0001 /* CategoryIconPickerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CategoryIconPickerView.swift; sourceTree = "<group>"; };
 		EC9BD7D569E2A406EC1B9977 /* TransactionsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TransactionsView.swift; sourceTree = "<group>"; };
 		ECB0C3B914E022B0912FB176 /* CurrencySettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CurrencySettingsView.swift; sourceTree = "<group>"; };
 		EE1C1FBDBAF1CCFFBEF81C7F /* AppRootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppRootView.swift; sourceTree = "<group>"; };
@@ -382,6 +384,7 @@
 			isa = PBXGroup;
 			children = (
 				E18504D950DBC17267CC9B9B /* CategoryListView.swift */,
+				A91C0D3E4F5A6B7C8D9E0001 /* CategoryIconPickerView.swift */,
 				ECB0C3B914E022B0912FB176 /* CurrencySettingsView.swift */,
 				6DF32AC218812F027F6F60A9 /* SettingsView.swift */,
 			);
@@ -674,6 +677,7 @@
 				702135E968A25E58088E4088 /* OnboardingView.swift in Sources */,
 				2125C0D1B8E8B89FE92271AE /* ProgressView.swift in Sources */,
 				6D467D75C920D6302B1E43E4 /* CategoryListView.swift in Sources */,
+				A91C0D3E4F5A6B7C8D9E0002 /* CategoryIconPickerView.swift in Sources */,
 				C77ECAE73036F2E200F730A2 /* GoalsView.swift in Sources */,
 				C77ECACF3035CDE600F730A2 /* RecurringTransaction.swift in Sources */,
 				BEA702ADFC4EFB14072AFDC1 /* CurrencySettingsView.swift in Sources */,
@@ -747,7 +751,7 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS = YES;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 2;
+				CURRENT_PROJECT_VERSION = 3;
 				DEVELOPMENT_TEAM = 4XDU6J4ZTV;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
@@ -762,7 +766,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.5.3;
+				MARKETING_VERSION = 2.0.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.anzo.MyFinance;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
@@ -781,7 +785,7 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS = YES;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 2;
+				CURRENT_PROJECT_VERSION = 3;
 				DEVELOPMENT_TEAM = 4XDU6J4ZTV;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = "My Finance";
@@ -795,7 +799,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.5.3;
+				MARKETING_VERSION = 2.0.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.anzo.MyFinance;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";

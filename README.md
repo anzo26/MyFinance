@@ -2,7 +2,7 @@
 
 Local-first iOS aplikacija za osebne finance, denarni tok, ponavljajoče transakcije, finančne cilje in razvoj premoženja.
 
-**Status:** V2 historical portfolio valuation — development on top of V1.5.4
+**Status:** V2.0.0 release candidate
 **Platforma:** iPhone, iOS 17+
 **UI:** SwiftUI
 **Persistenca:** SwiftData
@@ -13,7 +13,7 @@ Local-first iOS aplikacija za osebne finance, denarni tok, ponavljajoče transak
 
 - račune: TRR, varčevanje, gotovina, investicije in drugo,
 - prihodke, odhodke in prenose med lastnimi računi,
-- kategorije z lastnimi SF Symbols ikonami in barvami,
+- kategorije z vizualnim izborom SF Symbols ikon, iskanjem in lastnimi barvami,
 - iskanje, filtre in grupiranje transakcij,
 - ponavljajoče transakcije z ročno potrditvijo ali preskokom,
 - dashboard z neto premoženjem, mesečnim cashflowom in stopnjo prihranka,
@@ -76,6 +76,8 @@ SwiftData Models
       ├── InvestmentAnalytics
       ├── InvestmentHistory
       ├── HoldingPriceHistoryService
+      ├── ManualWealthHistoryService
+      ├── WealthHistory
       ├── BackupService
       └── BiometricAuthService
       │
@@ -100,6 +102,8 @@ Podrobnosti: [`Documentation/ARCHITECTURE.md`](Documentation/ARCHITECTURE.md).
 | `Holding` | investicijska pozicija z ročnim trenutnim vrednotenjem |
 | `InvestmentTransaction` | audit zgodovina nakupov in prodaj pozicije |
 | `HoldingPriceSnapshot` | datirana ročna cenitev ene investicijske enote |
+| `AssetValueSnapshot` | datirana vrednost ročnega premoženja |
+| `LiabilityBalanceSnapshot` | datirano stanje obveznosti |
 
 `LocalInsight` je presentation model in ni SwiftData entiteta. Vpogledi se vedno izračunajo sproti.
 
@@ -126,7 +130,7 @@ Product → Build
 Product → Test (Cmd-U)
 ```
 
-Trenutni V2 milestone vsebuje **129 unit testov**. Poleg obstoječih finančnih pravil pokrivajo avtomatske migracijske poti, price-history bootstrap, moving-average cost basis, realized/unrealized P&L, historical portfolio valuation, portfolio allocation/ranking/concentration, preprečevanje oversella, broker-cash settlement, vključitev investicij v finančni trend ter Backup V9/restore.
+V2.0.0 release candidate vsebuje **129 unit testov**. Poleg obstoječih finančnih pravil pokrivajo avtomatske migracijske poti, price-history bootstrap, moving-average cost basis, realized/unrealized P&L, historical portfolio valuation, portfolio allocation/ranking/concentration, preprečevanje oversella, broker-cash settlement, vključitev investicij v finančni trend ter Backup V9/restore.
 
 Ročni regresijski scenariji: [`Documentation/TEST_CHECKLIST.md`](Documentation/TEST_CHECKLIST.md).
 
@@ -157,7 +161,7 @@ Podrobnosti: [`Documentation/SECURITY.md`](Documentation/SECURITY.md).
 - tržne cene in zgodovinske cenitve se vnašajo ročno; ni market-data API-ja,
 - brez widgetov in Apple Watch podpore.
 
-Naslednji korak je zaključni V2 release QA, version/build nastavitev in priprava `develop → main`.
+Naslednji korak je zaključni V2 release QA in nato `develop → main` ter tag `v2.0.0`.
 
 ## Projektna struktura
 
@@ -179,19 +183,14 @@ MyFinance/
 
 ## Verzija
 
-Stabilna osnova za ta razvojni korak je **V1.5.4**. V2 foundation in wealth management sta razvojna milestone-a; marketing verzije še ni treba dvigniti na 2.0, dokler niso zaključeni holdings, investicijska analiza in V2 release QA.
+Release candidate je pripravljen kot:
 
-Ostane:
-
+- Marketing Version: `2.0.0`
+- Build: `3`
 - Deployment Target: `iOS 17.0`
 - Bundle Identifier: `com.anzo.MyFinance`
-- Devices: `iPhone`, dokler iPad UI ni posebej preverjen in podprt
+- Devices: `iPhone`
+- SwiftData schema: `3.3.0`
+- Backup payload: `V9`
 
-### Investment Cash Integration
-
-Buy/Sell se lahko poravna prek investicijskega cash računa. Nakup preveri razpoložljiva sredstva, prodaja pripiše neto izkupiček, oba pa ostaneta izključena iz income/expense analitike. Obstoječa V6 investicijska zgodovina se ob nadgradnji ne odšteje ponovno od casha.
-
-
-### V2 full net worth history
-
-Current V2 schema 3.3.0 vsebuje tudi `AssetValueSnapshot` in `LiabilityBalanceSnapshot`. Zgodovinski `Napredek` zato računa celotni net worth iz računov, investicij, ročnega premoženja in obveznosti. Backup V9 ohrani celoten valuation audit trail.
+Podrobnosti finalnega release postopka: [`Documentation/V2_RELEASE_PROCEDURE.md`](Documentation/V2_RELEASE_PROCEDURE.md).

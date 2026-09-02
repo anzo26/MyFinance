@@ -1,15 +1,43 @@
+# Changelog
 
-## V2 full net worth history — Unreleased
+## 2.0.0 — 2026-09-02
+
+### Added
+
+- ročno premoženje in obveznosti z datirano zgodovino vrednosti oziroma stanja,
+- investicijske pozicije z auditable Buy/Sell zgodovino, broker-cash settlementom in zaščito pred oversellom,
+- portfolio analytics: tržna vrednost, cost basis, realized/unrealized P&L, donos, allocation, ranking in concentration,
+- zgodovina cen posameznih holdingov in zgodovina vrednosti portfelja,
+- full net-worth history: računi + investicije + premoženje - obveznosti,
+- Asset/Liability archive/reactivate audit dogodki,
+- Backup V9 z restore podporo za payload verzije 1–9.
+- vizualni picker ikon kategorij s predlogi za odhodke/prihodke in iskanjem po slovenskih pojmih.
+
+### Changed
+
+- Dashboard in Napredek uporabljata usklajeno definicijo neto premoženja,
+- investicijski račun predstavlja brokerski cash; settled Buy/Sell ne štejeta kot prihodek ali odhodek,
+- privacy način skrije zneske, odstotke in obliko finančnih grafov,
+- SwiftData uporablja eno trenutno aditivno shemo 3.3.0 brez staged migration plana med neizdanimi V2 milestone-i.
+
+### Quality
+
+- release gate: 129 unit testov,
+- podprta je avtomatska migracija iz prejšnje V2 razvojne sheme 3.2.0 na 3.3.0,
+- release kandidat uporablja Marketing Version `2.0.0` in Build `3`.
+
+## V2 development history
+
+## V2 Milestone 6 — Full Net Worth History & Final Polish
 
 - dodana `AssetValueSnapshot` in `LiabilityBalanceSnapshot`,
-- Asset/Liability detail in zgodovinski grafi z audit trailom,
-- `Napredek` prikazuje celotni net worth: računi + investicije + premoženje - obveznosti,
-- Dashboard mesečna sprememba uporablja isti full-net-worth model,
-- Backup V9 shrani in obnovi ročno wealth history ter ostane združljiv z V1-V8,
+- dodan `ManualWealthHistoryService` z ročnimi cenitvami in sistemskimi archive/reactivate audit dogodki,
+- dodan `WealthHistory` za full historical net worth: računi + investicije + premoženje - obveznosti,
+- Dashboard in Napredek uporabljata usklajeno zgodovinsko definicijo neto premoženja,
+- Backup V9 shrani in obnovi celoten manual-wealth audit trail ter ostane združljiv z V1–V8,
 - schema 3.3.0 ostane na avtomatski aditivni migraciji brez staged migration plana,
-- privacy polish skrije tudi obliko net-worth in manual-wealth grafov,
+- privacy skrije tudi obliko full-net-worth in manual-wealth grafov,
 - regresijski paket razširjen na 129 testov.
-# Changelog
 
 ## V2 Milestone 5 — Historical Valuation & Portfolio History
 
@@ -43,7 +71,7 @@
 - Testni paket je razširjen na 84 testnih metod.
 
 
-## V2 investments — Unreleased
+## V2 Milestone 3 — Investments
 
 - trenutna V2 SwiftData schema razširjena z `Holding` in `InvestmentTransaction`; uporabljen je avtomatski lightweight migration brez staged V3 plana,
 - dodana modela `Holding` in `InvestmentTransaction` z audit-first buy/sell zgodovino,
@@ -56,7 +84,7 @@
 - dodana validacija celotne investicijske zgodovine, povezanega investicijskega računa in arhiviranih zaprtih pozicij,
 - testni paket razširjen na 76 unit testov.
 
-## V2 wealth management — Unreleased
+## V2 Milestone 2 — Wealth Management
 
 - dodan `WealthView` z bruto sredstvi, obveznostmi in neto premoženjem,
 - dodana CRUD vmesnika za `Asset` in `Liability`,
@@ -65,7 +93,7 @@
 - dodan Backup payload V5 z assets/liabilities in restore podporo za verzije 1–5,
 - dodanih 5 novih wealth backup/restore testov; skupaj 60 unit testov.
 
-## V2 foundation — Unreleased
+## V2 Milestone 1 — Foundation
 
 - dodana eksplicitna SwiftData schema verzija in migracijski plan,
 - dodana modela `Asset` in `Liability`,

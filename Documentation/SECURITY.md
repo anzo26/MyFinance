@@ -1,4 +1,4 @@
-# Varnost — My Finance V2 development
+# Varnost — My Finance V2.0
 
 ## 1. Model zaščite
 
@@ -115,7 +115,7 @@ Autosave je med restore-om začasno izključen. Napaka sproži rollback na zadnj
 
 ## 8. Omejitve
 
-Trenutni V2 development build ne zagotavlja:
+V2.0 ne zagotavlja:
 
 - dodatnega field-level šifriranja SwiftData store-a,
 - zaščite pred kompromitiranim/jailbroken OS-om,

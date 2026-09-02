@@ -1,4 +1,4 @@
-# Dokumentacija — My Finance V2 development
+# Dokumentacija — My Finance V2.0
 
 `README.md` v korenu je glavni vstopni dokument. Ta mapa vsebuje podrobnosti po področjih.
 
@@ -6,22 +6,23 @@
 |---|---|
 | `ARCHITECTURE.md` | modeli, podatkovni tok, invarianti in odgovornosti servisov |
 | `RUN.md` | zagon, signing, build, testi in backup |
-| `V1_SCOPE.md` | implementiran V1.5 obseg in meje |
-| `V2_FOUNDATION.md` | prvi V2 podatkovni milestone, migracija in varnostne meje |
-| `V2_WEALTH_MANAGEMENT.md` | Backup V5, asset/liability CRUD in wealth UI |
-| `V2_INVESTMENTS.md` | Holdings, buy/sell audit zgodovina, P&L in investicijski UX |
-| `V2_INVESTMENT_CASH_INTEGRATION.md` | Settlement account, preverjanje sredstev, cash-neutral legacy podatki in Backup V7 |
-| `V2_PORTFOLIO_ANALYTICS.md` | Portfolio summary, allocation, performance ranking, concentration in UX polish |
-| `V2_HISTORICAL_VALUATION.md` | Zgodovina cen, portfolio history, finančni trend, Backup V8 in migracija 3.2.0 |
+| `V1_SCOPE.md` | zgodovinski V1.5 obseg in meje |
+| `V2_FOUNDATION.md` | V2 podatkovni temelj in migracijska zgodovina |
+| `V2_WEALTH_MANAGEMENT.md` | asset/liability CRUD in wealth UI |
+| `V2_INVESTMENTS.md` | holdings, Buy/Sell audit zgodovina, P&L in investicijski UX |
+| `V2_INVESTMENT_CASH_INTEGRATION.md` | settlement account, preverjanje sredstev in broker cash |
+| `V2_PORTFOLIO_ANALYTICS.md` | portfolio summary, allocation, ranking in concentration |
+| `V2_HISTORICAL_VALUATION.md` | zgodovina cen, portfolio history in Backup V8 |
+| `V2_FULL_NET_WORTH_HISTORY.md` | Asset/Liability history, full net-worth trend, schema 3.3.0 in Backup V9 |
+| `V2_RELEASE_READINESS.md` | release gate in device QA |
+| `V2_RELEASE_PROCEDURE.md` | končni Git/Xcode postopek za `develop -> main` in tag `v2.0.0` |
+| `RELEASE_NOTES_V2.md` | uporabniški povzetek izdaje V2.0.0 |
 | `SECURITY.md` | app lock, privacy in šifriran backup |
 | `TEST_CHECKLIST.md` | release/regresijski checklist |
 | `BRANCHING.md` | Git workflow |
-| `CHANGELOG.md` | zgodovina V1–V1.5.4 in V2 razvojnih milestone-ov |
-| `IMPLEMENTATION_STATUS.md` | trenutni tehnični status in preostali dolg |
+| `CHANGELOG.md` | zgodovina izdaj in V2 razvojnih milestone-ov |
+| `IMPLEMENTATION_STATUS.md` | trenutni tehnični status in omejitve |
 | `MyFinance_Product_Blueprint_V1.docx` | zgodovinski produktni blueprint |
 | `MyFinance_Project_Documentation_V1.docx` | zgodovinska V1 projektna dokumentacija |
 
 Ob spremembi funkcionalnosti posodobi relevantno dokumentacijo v istem commitu.
-
-| `V2_FULL_NET_WORTH_HISTORY.md` | Asset/Liability history, full net-worth trend, schema 3.3.0 in Backup V9 |
-| `V2_RELEASE_READINESS.md` | Zaključni V2 QA in release gate za `develop -> main` |
