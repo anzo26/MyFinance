@@ -11,6 +11,7 @@
 | `V2_WEALTH_MANAGEMENT.md` | Backup V5, asset/liability CRUD in wealth UI |
 | `V2_INVESTMENTS.md` | Holdings, buy/sell audit zgodovina, P&L in investicijski UX |
 | `V2_INVESTMENT_CASH_INTEGRATION.md` | Settlement account, preverjanje sredstev, cash-neutral legacy podatki in Backup V7 |
+| `V2_PORTFOLIO_ANALYTICS.md` | Portfolio summary, allocation, performance ranking, concentration in UX polish |
 | `SECURITY.md` | app lock, privacy in šifriran backup |
 | `TEST_CHECKLIST.md` | release/regresijski checklist |
 | `BRANCHING.md` | Git workflow |

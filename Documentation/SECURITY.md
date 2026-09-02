@@ -26,6 +26,7 @@ LocalAuthentication lahko glede na napravo uporabi Face ID, Touch ID ali geslo n
 Nastavitev `amountsHidden` prikrije zneske na:
 
 - dashboardu, wealth/investicijskem pregledu in seznamu računov,
+- portfolio analytics: money, P&L, return %, allocation %, concentration in allocation progress bari,
 - vrsticah transakcij,
 - recurring pravilih,
 - karticah in detailu finančnih ciljev,
@@ -48,7 +49,7 @@ Uporabljeni parametri:
 
 Geslo ni shranjeno. Pozabljenega gesla aplikacija ne more obnoviti.
 
-## 5. Payload version 6
+## 5. Payload version 7
 
 V7 vsebuje:
 
@@ -62,7 +63,7 @@ V7 vsebuje:
 
 Face ID, appearance in skrivanje zneskov ostanejo napravi specifične nastavitve in niso del backupa.
 
-Restore podpira payload verzije 1–6. Pri starih backupih se osnovna valuta varno inferira iz razpoložljivih podatkov, privzeti račun pa se ponastavi na samodejno izbiro. Ker je restore replace operacija, V1–V5 backup obnovi točno zgodovinsko stanje in zato odstrani holdings, ki jih stari backup ni vseboval.
+Restore podpira payload verzije 1–7. Pri starih backupih se osnovna valuta varno inferira iz razpoložljivih podatkov, privzeti račun pa se ponastavi na samodejno izbiro. Ker je restore replace operacija, V1–V5 backup obnovi točno zgodovinsko stanje in zato odstrani holdings, ki jih stari backup ni vseboval.
 
 ## 6. Validacija
 

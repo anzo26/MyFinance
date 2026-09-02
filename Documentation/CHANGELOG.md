@@ -1,3 +1,15 @@
+# Changelog
+
+## V2 Milestone 4 — Portfolio Analytics & UX Polish
+
+- dodan read-only `InvestmentAnalytics` brez spremembe SwiftData sheme ali Backup V7,
+- portfelj dobi total P&L, simple total return, allocation po pozicijah in vrstah ter Top-3 concentration,
+- dodani largest/best/worst indikatorji in stale-price quality signal po 30 dneh,
+- Investicije dobijo statusni filter, iskanje, sortiranje in contextual empty states,
+- dodan ločen zaslon `Analitika portfelja` ter izboljšan holding detail z deležem portfelja in grupirano zgodovino,
+- privacy skriva tudi performance/allocation odstotke in vizualne allocation bare,
+- dodanih 8 analytics testov; skupno 92 unit testov.
+
 ## V2 Milestone 3.1 — Investment Cash Integration
 
 - Buy/Sell lahko poravnata znesek neposredno prek računa vrste `Investicije`.
@@ -8,7 +20,6 @@
 - Backup V7 shrani settlement mode in settlement account ter še naprej obnavlja V1–V6.
 - Testni paket je razširjen na 84 testnih metod.
 
-# Changelog
 
 ## V2 investments — Unreleased
 

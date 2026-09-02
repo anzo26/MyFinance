@@ -2,12 +2,13 @@
 
 ## Trenutno stanje
 
-Projekt temelji na stabilni V1.5.4 osnovi in ima zaključene tri V2 razvojne milestone-e:
+Projekt temelji na stabilni V1.5.4 osnovi in ima zaključeno trenutno V2 jedro za wealth, investicije, broker cash in portfolio analytics:
 
 - ena trenutna SwiftData schema z avtomatsko lightweight migracijo iz V1.5.4 in internega Wealth store-a,
 - `Asset` in `Liability` z wealth management UI,
 - `Holding` in `InvestmentTransaction` z auditable buy/sell zgodovino,
 - `InvestmentCalculator` za quantity, moving-average cost basis, realized/unrealized P&L in provizije,
+- `InvestmentAnalytics` za allocation, total return, concentration, ranking in price-freshness signal,
 - current net worth vključuje račune + ročno premoženje + investicije − obveznosti,
 - Backup V7 z restore podporo za payload verzije 1–7.
 
@@ -18,9 +19,9 @@ Projekt temelji na stabilni V1.5.4 osnovi in ima zaključene tri V2 razvojne mil
 - brez third-party paketov,
 - shared scheme `MyFinance`,
 - test target `MyFinanceTests`,
-- 84 unit test metod,
-- payload backup version 6,
-- SwiftData current schema `MyFinanceSchema` (`Schema.Version(3, 0, 0)`), brez staged migration plana med neizdanimi V2 milestone-i.
+- 92 unit test metod,
+- payload backup version 7,
+- SwiftData current schema `MyFinanceSchema` (`Schema.Version(3, 1, 0)`), brez staged migration plana med neizdanimi V2 milestone-i.
 
 ## Ključni investicijski invarianti
 
@@ -56,8 +57,13 @@ Nato izvedi investicijske scenarije v `V2_INVESTMENTS.md` in celoten `TEST_CHECK
 
 ## Naslednji korak
 
-Valuation/price history in naprednejša portfolio analiza, pri čemer ostaneta buy/sell audit zgodovina in current P&L jedro nespremenjena.
+Valuation/price history za zgodovinski graf portfelja in net worth trend. Current analytics ostane read-only nad obstoječim buy/sell jedrom.
 
 ## V2 Milestone 3.1 — Investment Cash Integration
 
 Implementirano: settlement account na Buy/Sell, preverjanje sredstev, projected cash UX, hiter transfer, account-integrity, cash-neutral V6 kompatibilnost in Backup V7.
+
+
+## V2 Milestone 4 — Portfolio Analytics & UX Polish
+
+Implementirano: portfolio allocation, total/simple return, largest/best/worst, Top-3 concentration, stale-price quality signal, status filter, search/sort, izboljšan holding detail in 92-testni regresijski paket.

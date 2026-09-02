@@ -71,6 +71,7 @@ Features/
 - `FinanceCalculator` — stanje računov, prihodki, odhodki, prenosi in savings rate.
 - `WealthCalculator` — bruto sredstva, obveznosti in neto premoženje iz računov + `Asset` + current holdings − `Liability`.
 - `InvestmentCalculator` — količina, moving-average cost basis, realized/unrealized P&L, provizije in zaščita pred oversellom.
+- `InvestmentAnalytics` — read-only portfolio allocation, total/simple return, performance ranking, concentration in price-freshness signal.
 - `RecurringTransactionService` — datumski razpored, due rules, potrditev in preskok.
 - `GoalService` — napredek, milestones, roki in potreben mesečni prispevek.
 - `LocalInsightService` — lokalni, deterministični vpogledi.
@@ -152,13 +153,13 @@ Stare payload verzije 1–6 ostanejo obnovljive. V6 investicijske transakcije so
 
 ## 10. Zasebnost
 
-`amountsHidden` velja za dashboard, sezname transakcij, recurring pravila, račune, cilje in občutljive lokalne vpoglede. App lock uporablja guard pred podvojenim biometric pozivom in privacy cover, ko aplikacija ni aktivna.
+`amountsHidden` velja za dashboard, sezname transakcij, recurring pravila, račune, cilje, investicijske zneske ter portfolio performance/allocation metrike. App lock uporablja guard pred podvojenim biometric pozivom in privacy cover, ko aplikacija ni aktivna.
 
 ## 11. Tehnični dolg za naslednje V2 korake
 
 1. dodati valuation/price history za investicije ter ročno premoženje/obveznosti,
 2. določiti strategijo za več valut oziroma FX,
-3. razširiti investicijsko analitiko brez spreminjanja audit buy/sell jedra,
+3. dodati zgodovinske portfolio/wealth grafe po uvedbi valuation snapshotov,
 4. omejiti polno nalaganje vseh transakcij, ko bo količina podatkov večja,
 5. zamenjati `fatalError` ob odpiranju store-a z uporabniku prijaznim recovery tokom.
 
@@ -167,3 +168,8 @@ Stare payload verzije 1–6 ostanejo obnovljive. V6 investicijske transakcije so
 `Holding.account` je privzeti broker za nove posle, medtem ko `InvestmentTransaction.account` shrani dejanski račun posamezne poravnave. `FinanceCalculator.balance` združi običajne `FinanceTransaction` dogodke in samo tiste investicijske transakcije, ki imajo `settlementMode == .cashAccount`. External/legacy posli so cash-neutral.
 
 To prepreči dve napaki: Buy/Sell se ne pojavita med prihodki/odhodki, sprememba privzetega brokerja pa ne spremeni zgodovinskih stanj računov.
+
+
+## Portfolio analytics
+
+`InvestmentAnalytics` ne shranjuje novih podatkov. Iz trenutnih holdings in buy/sell zgodovine izračuna portfolio allocation, status odprta/zaprta/arhivirana, simple total return, largest/best/worst, Top-3 concentration ter starost ročno vnesene cene. Allocation temelji samo na odprtih market-value pozicijah; realized P&L zaprtih/arhiviranih pozicij pa ostane v lifetime summaryju.

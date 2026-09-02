@@ -1,10 +1,10 @@
-# V2 investments test checklist
+# V2 portfolio test checklist
 
 ## 1. Build gate
 
 - [ ] `Product → Clean Build Folder`.
 - [ ] `Product → Build` brez opozoril, ki jih je povzročila nova koda.
-- [ ] `Product → Test` — vseh **84 testov** zelenih.
+- [ ] `Product → Test` — vseh **92 testov** zelenih.
 - [ ] Preveri target membership novih app in testnih datotek.
 
 ## 2. Core smoke test
@@ -109,7 +109,6 @@
 - [ ] `Vključi v neto premoženje` izključi holding iz wealth summary brez brisanja zgodovine.
 - [ ] Povezan račun je lahko samo vrste `Investicije`; arhiviran že povezan račun ostane v editorju viden.
 - [ ] Če ima povezani investicijski račun cash stanje, UI opozori na možno dvojno štetje.
-- [ ] Hidden amounts prikrije portfolio, P&L in opozorilni znesek brokerskega računa.
 
 ## 12. Backup V7
 
@@ -119,30 +118,12 @@
 - [ ] V7 zavrne oversold investicijsko zgodovino in odprt arhiviran holding.
 - [ ] Restore z napačnim geslom ne spremeni podatkov.
 - [ ] Restore poškodovane datoteke ne spremeni podatkov.
-- [ ] V7 obnovi recurring pravila, cilje, wealth podatke, holdings, buy/sell zgodovino, osnovno valuto in privzeti račun.
+- [ ] V7 obnovi recurring pravila, cilje, wealth podatke, holdings, buy/sell zgodovino, settlement račune, osnovno valuto in privzeti račun.
 - [ ] Face ID, appearance in hidden-amount nastavitev po restore-u ostanejo lokalne.
-- [ ] Stari V1–V5 backup se še vedno obnovi.
+- [ ] Stari V1–V6 backup se še vedno obnovi.
 - [ ] V5 replace restore odstrani trenutne holdings/investment transactions.
+- [ ] V6 restore ohrani investicijsko zgodovino cash-neutral.
 - [ ] Neveljavni podatki so zavrnjeni že pri pripravi izvoza.
-
-## 13. UI matrika
-
-- [ ] iPhone SE / manjši zaslon.
-- [ ] sodoben 6,1-palčni iPhone.
-- [ ] light mode.
-- [ ] dark mode.
-- [ ] Dynamic Type vsaj do Accessibility 1.
-- [ ] prazni, dolgi in zelo veliki zneski.
-- [ ] najmanj 100+ transakcij za osnovni performance smoke test.
-
-## 14. Milestone gate
-
-- [ ] Vseh **84 unit testov** je uspešnih.
-- [ ] Targeted Device Family je iPhone, razen če je iPad posebej testiran.
-- [ ] Commit vključuje `project.pbxproj`, nove `Investments` view/model/service datoteke ter investicijske teste.
-- [ ] V7 backup + restore sta preverjena na fizičnem telefonu.
-- [ ] V1–V5 restore kompatibilnost je smoke-testana.
-- [ ] Milestone commit/push na `develop` naredi po uspešnem QA; `develop → main` šele ob končnem V2 release gate-u.
 
 ## 13. Investment cash settlement
 
@@ -154,4 +135,38 @@
 - [ ] Buy/Sell ne spremeni income, expense, savings-rate ali category analytics.
 - [ ] Menjava holdingovega privzetega računa ne spremeni account linka starih poravnav.
 - [ ] Account detail prikaže investicijske poravnave ločeno od običajnih transakcij.
-- [ ] V6 restore ohrani investicijsko zgodovino cash-neutral.
+
+## 14. Portfolio analytics
+
+- [ ] Glavni portfolio header pokaže market value, total P&L, total return in current cost basis.
+- [ ] `Odprte / Zaprte / Arhiv.` filter pokaže pravilne pozicije.
+- [ ] Iskanje deluje po imenu, tickerju, vrsti in brokerskem računu.
+- [ ] Sortiranje po vrednosti, donosu, P&L in imenu je pravilno.
+- [ ] Allocation po pozicijah sešteje približno 100 % odprte market value.
+- [ ] Allocation po vrstah sešteje približno 100 % in ne vključuje zaprtih/arhiviranih pozicij.
+- [ ] Largest/best/worst pozicija ustreza ročno preverjenim podatkom.
+- [ ] Top-3 concentration ustreza vsoti treh največjih allocation deležev.
+- [ ] Cena, stara 30 dni ali več, sproži stale-price opozorilo samo pri odprti poziciji.
+- [ ] Holding detail pokaže delež portfelja, total P&L/return in datum cene.
+- [ ] Buy/Sell zgodovina na detailu je združena po datumu in ohrani edit/delete swipe actions.
+- [ ] `Skrij zneske` skrije money, return %, allocation %, concentration ter allocation progress bare.
+- [ ] Empty state je smiseln za prazen portfelj, prazne statusne filtre in search brez rezultatov.
+
+## 15. UI matrika
+
+- [ ] iPhone SE / manjši zaslon.
+- [ ] sodoben 6,1-palčni iPhone.
+- [ ] light mode.
+- [ ] dark mode.
+- [ ] Dynamic Type vsaj do Accessibility 1.
+- [ ] prazni, dolgi in zelo veliki zneski.
+- [ ] najmanj 100+ finančnih transakcij ter 50+ holdings za performance smoke test.
+
+## 16. Milestone gate
+
+- [ ] Vseh **92 unit testov** je uspešnih.
+- [ ] Targeted Device Family je iPhone, razen če je iPad posebej testiran.
+- [ ] Commit vključuje `project.pbxproj`, analytics service/view ter analytics teste.
+- [ ] V7 backup + restore sta preverjena na fizičnem telefonu.
+- [ ] V1–V6 restore kompatibilnost je smoke-testana.
+- [ ] Milestone commit/push na `develop` naredi po uspešnem QA; `develop → main` šele ob končnem V2 release gate-u.

@@ -35,7 +35,7 @@ Product → Build
 Product → Test (Cmd-U)
 ```
 
-Po vključitvi V2 investment cash integration milestone-a pričakuj **84 unit testov**.
+Po vključitvi V2 portfolio analytics milestone-a pričakuj **92 unit testov**.
 
 ## Backup smoke test
 
@@ -47,7 +47,7 @@ Po vključitvi V2 investment cash integration milestone-a pričakuj **84 unit te
 6. Obnovi backup.
 7. Preveri račune, recurring, cilje, asset, liability, holding, buy/sell zgodovino, settlement račune, brokerski cash, P&L, valuto in privzeti račun.
 8. Preveri, da Face ID/appearance/privacy nastavitve niso bile prepisane.
-9. Dodatno preveri restore starega V5 backupa na simulatorju/testni kopiji; replace restore namerno odstrani holdings, ki jih stari backup ne vsebuje.
+9. Dodatno preveri restore starega V5 in V6 backupa na simulatorju/testni kopiji; replace restore namerno odstrani podatke, ki jih zgodovinski format ni vseboval.
 
 ## Device family
 

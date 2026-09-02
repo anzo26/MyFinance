@@ -82,7 +82,7 @@ Zato velja:
 
 ## SwiftData migracija
 
-Ker V2 še ni izdan na `main`, Foundation in Wealth nista produkcijski schema release različici, ampak razvojna milestone-a. Investments zato uporablja **eno trenutno SwiftData shemo** (`MyFinanceSchema`, version `3.0.0`) z vsemi desetimi persistentnimi modeli in brez `SchemaMigrationPlan`.
+Ker V2 še ni izdan na `main`, Foundation in Wealth nista produkcijski schema release različici, ampak razvojna milestone-a. Investments zato uporablja **eno trenutno SwiftData shemo** (`MyFinanceSchema`, version `3.1.0`) z vsemi desetimi persistentnimi modeli in brez `SchemaMigrationPlan`.
 
 Sprememba je aditivna: obstoječim modelom se dodata samo `Holding` in `InvestmentTransaction`. SwiftData/ModelContainer za takšne spremembe uporablja avtomatsko lightweight migracijo.
 
@@ -159,8 +159,13 @@ Brez price history ni mogoče pošteno rekonstruirati historical market value po
 11. Preveri current net worth na Dashboardu/Wealth pred in po spremembi cene.
 12. Izvozi V7 backup, spremeni investicijske podatke in restore-aj; holding, account link in celotna buy/sell zgodovina se morajo povrniti.
 13. Na simulatorju/testni kopiji restore-aj V5 backup in preveri, da se holdings odstranijo kot del replace restore semantike.
-14. Zaženi vseh 84 unit testov.
+14. Zaženi vseh 92 unit testov.
 
 ## Milestone 3.1
 
 Povezava Buy/Sell z brokerskim cash stanjem, legacy kompatibilnost in Backup V7 so podrobno opisani v `V2_INVESTMENT_CASH_INTEGRATION.md`.
+
+
+## Milestone 4 — Portfolio Analytics & UX Polish
+
+Read-only analytics, allocation, performance ranking, concentration, stale-price signal, search/sort/filter in izboljšan holding detail so podrobno opisani v `V2_PORTFOLIO_ANALYTICS.md`. Milestone ne spreminja SwiftData sheme ali Backup V7 formata.

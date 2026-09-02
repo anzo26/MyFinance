@@ -122,7 +122,7 @@ Product → Build
 Product → Test (Cmd-U)
 ```
 
-Trenutni V2 milestone vsebuje **84 unit testov**. Poleg obstoječih finančnih pravil pokrivajo avtomatsko migracijo iz V1.5.4 in internega Wealth store-a, izračun količine in moving-average cost basis, realized/unrealized P&L, preprečevanje oversella, vključitev investicij v neto premoženje, data-integrity povezave ter Backup V7/restore.
+Trenutni V2 milestone vsebuje **92 unit testov**. Poleg obstoječih finančnih pravil pokrivajo avtomatsko migracijo iz V1.5.4 in internega Wealth store-a, izračun količine in moving-average cost basis, realized/unrealized P&L, portfolio allocation/ranking/concentration, preprečevanje oversella, vključitev investicij v neto premoženje, data-integrity povezave ter Backup V7/restore.
 
 Ročni regresijski scenariji: [`Documentation/TEST_CHECKLIST.md`](Documentation/TEST_CHECKLIST.md).
 
@@ -136,7 +136,7 @@ Backup uporablja:
 - 256-bitni ključ,
 - AES-256-GCM,
 - format `.myfinancebackup`,
-- payload version 6 z restore podporo za stare payload verzije 1–5.
+- payload version 7 z restore podporo za stare payload verzije 1–6.
 
 V7 backup vsebuje finančne modele, vključno z `Asset`, `Liability`, `Holding` in zgodovino `InvestmentTransaction`, osnovno valuto in veljaven privzeti račun za hiter vnos. Face ID, videz in nastavitev skritih zneskov ostanejo nastavitve posamezne naprave. Payload se validira že pred izvozom in ponovno pred restore-om.
 
@@ -154,7 +154,7 @@ Podrobnosti: [`Documentation/SECURITY.md`](Documentation/SECURITY.md).
 - brez zgodovine tržnih cen, zato historical net-worth trend še ne vključuje zgodovinskega vrednotenja portfelja,
 - brez widgetov in Apple Watch podpore.
 
-Naslednji V2 sklop je naprednejša investicijska analitika: valuation/price history, portfolio trend in izboljšana zgodovinska donosnost brez spreminjanja audit zgodovine nakupov/prodaj.
+Naslednji V2 sklop je valuation/price history: zgodovinski portfolio trend in pravilnejši net-worth graf brez spreminjanja audit zgodovine nakupov/prodaj.
 
 ## Projektna struktura
 
