@@ -2,7 +2,7 @@
 
 Local-first iOS aplikacija za osebne finance, denarni tok, ponavljajoče transakcije, finančne cilje in razvoj premoženja.
 
-**Status:** V2.0.0 release candidate
+**Status:** V2.0.1 investment UX candidate
 **Platforma:** iPhone, iOS 17+
 **UI:** SwiftUI
 **Persistenca:** SwiftData
@@ -130,7 +130,7 @@ Product → Build
 Product → Test (Cmd-U)
 ```
 
-V2.0.0 release candidate vsebuje **129 unit testov**. Poleg obstoječih finančnih pravil pokrivajo avtomatske migracijske poti, price-history bootstrap, moving-average cost basis, realized/unrealized P&L, historical portfolio valuation, portfolio allocation/ranking/concentration, preprečevanje oversella, broker-cash settlement, vključitev investicij v finančni trend ter Backup V9/restore.
+V2.0.1 candidate vsebuje **133 unit testov**. Poleg obstoječih finančnih pravil pokrivajo avtomatske migracijske poti, price-history bootstrap, moving-average cost basis, realized/unrealized P&L, historical portfolio valuation, portfolio allocation/ranking/concentration, preprečevanje oversella, broker-cash settlement, vključitev investicij v finančni trend ter Backup V9/restore.
 
 Ročni regresijski scenariji: [`Documentation/TEST_CHECKLIST.md`](Documentation/TEST_CHECKLIST.md).
 
@@ -161,7 +161,7 @@ Podrobnosti: [`Documentation/SECURITY.md`](Documentation/SECURITY.md).
 - tržne cene in zgodovinske cenitve se vnašajo ročno; ni market-data API-ja,
 - brez widgetov in Apple Watch podpore.
 
-Naslednji korak je zaključni V2 release QA in nato `develop → main` ter tag `v2.0.0`.
+Naslednji korak je V2.0.1 investment UX device QA in nato `develop → main` ter tag `v2.0.1`.
 
 ## Projektna struktura
 
@@ -183,14 +183,14 @@ MyFinance/
 
 ## Verzija
 
-Release candidate je pripravljen kot:
+Trenutni V2.0.1 candidate je pripravljen kot:
 
-- Marketing Version: `2.0.0`
-- Build: `3`
+- Marketing Version: `2.0.1`
+- Build: `4`
 - Deployment Target: `iOS 17.0`
 - Bundle Identifier: `com.anzo.MyFinance`
 - Devices: `iPhone`
 - SwiftData schema: `3.3.0`
 - Backup payload: `V9`
 
-Podrobnosti finalnega release postopka: [`Documentation/V2_RELEASE_PROCEDURE.md`](Documentation/V2_RELEASE_PROCEDURE.md).
+Podrobnosti poenostavitve: [`Documentation/V2_0_1_INVESTMENT_UX.md`](Documentation/V2_0_1_INVESTMENT_UX.md). Release QA: [`Documentation/V2_0_1_RELEASE_READINESS.md`](Documentation/V2_0_1_RELEASE_READINESS.md).

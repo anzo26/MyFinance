@@ -4,7 +4,7 @@
 
 - [ ] `Product → Clean Build Folder`.
 - [ ] `Product → Build` brez opozoril, ki jih je povzročila nova koda.
-- [ ] `Product → Test` — vseh **129 testov** zelenih.
+- [ ] `Product → Test` — vseh **133 testov** zelenih.
 - [ ] Preveri target membership novih app in testnih datotek.
 
 ## 2. Core smoke test
@@ -200,7 +200,7 @@
 
 ## 18. Release gate
 
-- [ ] Vseh **129 unit testov** je uspešnih.
+- [ ] Vseh **133 unit testov** je uspešnih.
 - [ ] Targeted Device Family je iPhone, razen če je iPad posebej testiran.
 - [ ] Migracija iz obstoječega schema 3.2.0 store-a na 3.3.0 je preverjena brez brisanja aplikacije.
 - [ ] V9 backup + restore sta preverjena na fizičnem telefonu.

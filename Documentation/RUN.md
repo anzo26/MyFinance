@@ -1,4 +1,4 @@
-# Zagon projekta — My Finance V2.0
+# Zagon projekta — My Finance V2
 
 ## Zahteve
 
@@ -13,7 +13,7 @@ Projekt nima third-party Swift Package odvisnosti.
 - scheme: `MyFinance`
 - deployment target: `iOS 17.0`
 - bundle identifier: `com.anzo.MyFinance`
-- release candidate: `2.0.0 (3)`
+- current candidate: `2.0.1 (4)`
 - SwiftData schema: `3.3.0`
 - backup payload: `V9`
 - app icon: `AppIcon`
@@ -36,7 +36,7 @@ Product → Build
 Product → Test (Cmd-U)
 ```
 
-Za release candidate pričakuj **129 unit testov**.
+Za V2.0.1 candidate pričakuj **133 unit testov**.
 
 ## Backup smoke test
 
@@ -64,4 +64,4 @@ Projekt je nastavljen za **iPhone** (`TARGETED_DEVICE_FAMILY = 1`) in portrait o
 
 ## V2 final validation
 
-Pred merge v `main` zaženi vseh 129 testov, izvedi device QA iz `V2_RELEASE_READINESS.md` in nato sledi `V2_RELEASE_PROCEDURE.md`.
+Pred V2.0.1 merge-em v `main` zaženi vseh 133 testov in izvedi device QA iz `V2_0_1_RELEASE_READINESS.md`.

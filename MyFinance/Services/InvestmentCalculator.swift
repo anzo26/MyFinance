@@ -68,6 +68,37 @@ enum InvestmentCalculationError: LocalizedError, Equatable {
 }
 
 enum InvestmentCalculator {
+    /// Derives a unit price from a total position value. This is used by the
+    /// simplified investment UX so users can enter the numbers they see at
+    /// their broker instead of calculating prices per unit manually.
+    static func unitPrice(totalValue: Decimal, quantity: Decimal) -> Decimal? {
+        guard totalValue > 0, quantity > 0 else { return nil }
+        return totalValue / quantity
+    }
+
+    /// Derives the execution price from the cash amount the user actually paid
+    /// or received. For buys, `cashAmount` includes the fee. For sells, it is
+    /// the net amount received after the fee.
+    static func executionPrice(
+        type: InvestmentTransactionType,
+        cashAmount: Decimal,
+        quantity: Decimal,
+        fee: Decimal = 0
+    ) -> Decimal? {
+        guard cashAmount > 0, quantity > 0, fee >= 0 else { return nil }
+
+        let grossAmount: Decimal
+        switch type {
+        case .buy:
+            grossAmount = cashAmount - fee
+        case .sell:
+            grossAmount = cashAmount + fee
+        }
+
+        guard grossAmount > 0 else { return nil }
+        return grossAmount / quantity
+    }
+
     static func transactions(
         for holding: Holding,
         from transactions: [InvestmentTransaction]

@@ -4,6 +4,19 @@
 
 Ta milestone uvede prvo pravo investicijsko plast My Finance. Cilj ni market-data terminal, ampak zanesljivo lokalno jedro: uporabnik vodi pozicijo, beleži nakupe/prodaje, ročno posodablja trenutno ceno ter dobi ponovljiv izračun količine, nabavne vrednosti in P&L.
 
+## V2.0.1 — poenostavljen vsakdanji UX
+
+V2.0.1 ne spreminja modelov `Holding` ali `InvestmentTransaction`. Spremeni samo način vnosa:
+
+- nova investicija: količina + vloženo + trenutna vrednost,
+- nakup: količina + skupni vloženi znesek,
+- prodaja: količina + neto prejeti znesek,
+- posodobitev vrednosti: skupna vrednost pozicije.
+
+Cena na enoto se izračuna samodejno. Provizija, broker-cash settlement, račun in opomba so pod `Več možnosti`. Glavni portfelj privzeto kaže samo odprte pozicije, napredna analitika in realized/unrealized metrike pa ostanejo eno raven globlje.
+
+Podrobnosti: `V2_0_1_INVESTMENT_UX.md`.
+
 ## Podatkovni model
 
 ### `Holding`

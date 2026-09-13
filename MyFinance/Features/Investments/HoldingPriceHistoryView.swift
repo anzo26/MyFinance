@@ -3,8 +3,16 @@ import SwiftData
 import SwiftUI
 
 struct HoldingPriceHistoryView: View {
-    @Environment(\.modelContext) private var modelContext
+    private struct ValuePoint: Identifiable {
+        let snapshot: HoldingPriceSnapshot
+        let quantity: Decimal
+        let marketValue: Decimal
 
+        var id: UUID { snapshot.id }
+        var date: Date { snapshot.date }
+    }
+
+    @Environment(\.modelContext) private var modelContext
     @AppStorage(AppStorageKeys.amountsHidden) private var amountsHidden = false
 
     @Query(sort: \HoldingPriceSnapshot.date, order: .reverse)
@@ -30,19 +38,23 @@ struct HoldingPriceHistoryView: View {
         }
     }
 
-    private var earliestPrice: HoldingPriceSnapshot? {
-        chartSnapshots.first
+    private var valuePoints: [ValuePoint] {
+        chartSnapshots.compactMap { snapshot in
+            let quantity = quantity(on: snapshot.date)
+            guard quantity > 0 else { return nil }
+            return ValuePoint(
+                snapshot: snapshot,
+                quantity: quantity,
+                marketValue: quantity * snapshot.price
+            )
+        }
     }
 
-    private var latestPrice: HoldingPriceSnapshot? {
-        chartSnapshots.last
-    }
-
-    private var priceChangePercentage: Double? {
-        guard let first = earliestPrice?.price,
-              let last = latestPrice?.price,
-              first > 0 else { return nil }
-        return ((last - first) / first * 100).doubleValue
+    private var currentSummary: InvestmentPositionSummary? {
+        try? InvestmentCalculator.positionSummary(
+            for: holding,
+            transactions: investmentTransactions
+        )
     }
 
     var body: some View {
@@ -51,40 +63,32 @@ struct HoldingPriceHistoryView: View {
                 VStack(alignment: .leading, spacing: 14) {
                     HStack(alignment: .firstTextBaseline) {
                         VStack(alignment: .leading, spacing: 3) {
-                            Text("Trenutna cena")
+                            Text("Trenutna vrednost")
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
-                            Text(protectedMoney(holding.currentPrice))
+                            Text(protectedMoney(currentSummary?.marketValue ?? 0))
                                 .font(.title2.bold())
                                 .monospacedDigit()
                         }
 
                         Spacer()
 
-                        if let priceChangePercentage {
-                            VStack(alignment: .trailing, spacing: 3) {
-                                Text("Od prve cenitve")
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                                Text(protectedSignedPercentage(priceChangePercentage))
-                                    .font(.subheadline.weight(.semibold))
-                                    .foregroundStyle(
-                                        amountsHidden
-                                            ? Color.secondary
-                                            : (priceChangePercentage >= 0 ? Color.green : Color.red)
-                                    )
-                                    .monospacedDigit()
-                            }
+                        VStack(alignment: .trailing, spacing: 3) {
+                            Text("Vrednotenja")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                            Text("\(snapshots.count)")
+                                .font(.subheadline.weight(.semibold))
                         }
                     }
 
                     if amountsHidden {
                         privacyChartPlaceholder
-                    } else if chartSnapshots.count > 1 {
-                        Chart(chartSnapshots) { item in
+                    } else if valuePoints.count > 1 {
+                        Chart(valuePoints) { item in
                             AreaMark(
                                 x: .value("Datum", item.date),
-                                y: .value("Cena", item.price.doubleValue)
+                                y: .value("Vrednost", item.marketValue.doubleValue)
                             )
                             .foregroundStyle(
                                 LinearGradient(
@@ -96,14 +100,14 @@ struct HoldingPriceHistoryView: View {
 
                             LineMark(
                                 x: .value("Datum", item.date),
-                                y: .value("Cena", item.price.doubleValue)
+                                y: .value("Vrednost", item.marketValue.doubleValue)
                             )
                             .foregroundStyle(.indigo)
                             .lineStyle(StrokeStyle(lineWidth: 2.5, lineCap: .round, lineJoin: .round))
 
                             PointMark(
                                 x: .value("Datum", item.date),
-                                y: .value("Cena", item.price.doubleValue)
+                                y: .value("Vrednost", item.marketValue.doubleValue)
                             )
                             .foregroundStyle(.indigo)
                         }
@@ -115,7 +119,7 @@ struct HoldingPriceHistoryView: View {
                         }
                         .frame(height: 210)
                     } else {
-                        Text("Dodaj vsaj še eno zgodovinsko ceno za graf gibanja.")
+                        Text("Dodaj vsaj še eno vrednotenje za graf gibanja pozicije.")
                             .font(.subheadline)
                             .foregroundStyle(.secondary)
                             .frame(maxWidth: .infinity, minHeight: 130, alignment: .center)
@@ -128,19 +132,19 @@ struct HoldingPriceHistoryView: View {
                 Button {
                     showAddPrice = true
                 } label: {
-                    Label("Dodaj zgodovinsko ceno", systemImage: "plus.circle")
+                    Label("Dodaj vrednotenje", systemImage: "plus.circle")
                 }
             }
 
             if snapshots.isEmpty {
-                Section("Cenitve") {
-                    Text("Ni shranjenih cenitev. Aplikacija bo ob naslednjem zagonu ustvarila začetno cenitev iz trenutne cene pozicije.")
+                Section("Vrednotenja") {
+                    Text("Ni shranjenih vrednotenj. Aplikacija bo ob naslednjem zagonu ustvarila začetno vrednotenje iz trenutne cene pozicije.")
                         .foregroundStyle(.secondary)
                 }
             } else {
                 Section {
                     ForEach(snapshots) { snapshot in
-                        priceRow(snapshot)
+                        valueRow(snapshot)
                             .contentShape(Rectangle())
                             .onTapGesture {
                                 editingSnapshot = snapshot
@@ -160,13 +164,13 @@ struct HoldingPriceHistoryView: View {
                             }
                     }
                 } header: {
-                    Text("Cenitve")
+                    Text("Vrednotenja")
                 } footer: {
-                    Text("Zgodovinski graf portfelja uporablja zadnjo znano opazovano ceno. Ročna cenitev ima prednost isti dan, novejši dejanski nakup ali prodaja pa lahko služi kot transparenten fallback do naslednje cenitve.")
+                    Text("My Finance interno shrani ceno na enoto, vmesnik pa prikazuje skupno vrednost pozicije glede na količino na izbrani dan. Nakupi in prodaje zato vplivajo tudi na obliko tega grafa.")
                 }
             }
         }
-        .navigationTitle(holding.symbol.isEmpty ? "Zgodovina cene" : holding.symbol)
+        .navigationTitle(holding.symbol.isEmpty ? "Zgodovina vrednosti" : holding.symbol)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
@@ -175,7 +179,7 @@ struct HoldingPriceHistoryView: View {
                 } label: {
                     Image(systemName: "plus")
                 }
-                .accessibilityLabel("Dodaj ceno")
+                .accessibilityLabel("Dodaj vrednotenje")
             }
         }
         .sheet(isPresented: $showAddPrice) {
@@ -185,7 +189,7 @@ struct HoldingPriceHistoryView: View {
             HoldingPriceEditorView(holding: holding, snapshot: snapshot)
         }
         .confirmationDialog(
-            "Izbrišem to cenitev?",
+            "Izbrišem to vrednotenje?",
             isPresented: Binding(
                 get: { snapshotToDelete != nil },
                 set: { if !$0 { snapshotToDelete = nil } }
@@ -202,7 +206,7 @@ struct HoldingPriceHistoryView: View {
             Text("Zgodovinski graf se bo po izbrisu ponovno izračunal.")
         }
         .alert(
-            "Cenitve ni mogoče spremeniti",
+            "Vrednotenja ni mogoče spremeniti",
             isPresented: Binding(
                 get: { errorMessage != nil },
                 set: { if !$0 { errorMessage = nil } }
@@ -218,9 +222,9 @@ struct HoldingPriceHistoryView: View {
         VStack(spacing: 8) {
             Image(systemName: "eye.slash")
                 .font(.title3)
-            Text("Graf cene je skrit")
+            Text("Graf vrednosti je skrit")
                 .font(.subheadline.weight(.semibold))
-            Text("Prikaži zneske, da se prikaže tudi oblika gibanja cene.")
+            Text("Prikaži zneske, da se prikaže tudi oblika gibanja vrednosti.")
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
@@ -229,8 +233,11 @@ struct HoldingPriceHistoryView: View {
         .frame(maxWidth: .infinity, minHeight: 150)
     }
 
-    private func priceRow(_ snapshot: HoldingPriceSnapshot) -> some View {
-        HStack(spacing: 12) {
+    private func valueRow(_ snapshot: HoldingPriceSnapshot) -> some View {
+        let quantity = quantity(on: snapshot.date)
+        let marketValue = quantity * snapshot.price
+
+        return HStack(spacing: 12) {
             Image(systemName: snapshot.source.systemImage)
                 .foregroundStyle(.indigo)
                 .frame(width: 30)
@@ -245,11 +252,33 @@ struct HoldingPriceHistoryView: View {
 
             Spacer()
 
-            Text(protectedMoney(snapshot.price))
-                .font(.subheadline.weight(.semibold))
-                .monospacedDigit()
+            VStack(alignment: .trailing, spacing: 2) {
+                Text(protectedMoney(marketValue))
+                    .font(.subheadline.weight(.semibold))
+                    .monospacedDigit()
+
+                if !amountsHidden, quantity > 0 {
+                    Text("\(quantityString(quantity)) × \(MoneyFormatter.string(snapshot.price, currencyCode: holding.currencyCode))")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .monospacedDigit()
+                }
+            }
         }
         .padding(.vertical, 2)
+    }
+
+    private func quantity(on date: Date) -> Decimal {
+        let calendar = Calendar.current
+        let dayStart = calendar.startOfDay(for: date)
+        let nextDay = calendar.date(byAdding: .day, value: 1, to: dayStart) ?? date
+        let endOfDay = nextDay.addingTimeInterval(-1)
+
+        return (try? InvestmentCalculator.positionSummary(
+            for: holding,
+            transactions: investmentTransactions,
+            asOf: min(endOfDay, .now)
+        ).quantity) ?? 0
     }
 
     private func delete(_ snapshot: HoldingPriceSnapshot) {
@@ -268,9 +297,7 @@ struct HoldingPriceHistoryView: View {
         amountsHidden ? "******" : MoneyFormatter.string(value, currencyCode: holding.currencyCode)
     }
 
-    private func protectedSignedPercentage(_ value: Double) -> String {
-        guard !amountsHidden else { return "******" }
-        let prefix = value > 0 ? "+" : ""
-        return prefix + value.formatted(.number.precision(.fractionLength(1))) + " %"
+    private func quantityString(_ value: Decimal) -> String {
+        value.formatted(.number.precision(.fractionLength(0...8)))
     }
 }

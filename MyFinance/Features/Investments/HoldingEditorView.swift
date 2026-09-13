@@ -2,20 +2,6 @@ import Foundation
 import SwiftData
 import SwiftUI
 
-private enum InitialPositionEntryMode: String, CaseIterable, Identifiable {
-    case existing
-    case purchase
-
-    var id: String { rawValue }
-
-    var title: String {
-        switch self {
-        case .existing: return "Obstoječa"
-        case .purchase: return "Nov nakup"
-        }
-    }
-}
-
 struct HoldingEditorView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.modelContext) private var modelContext
@@ -36,16 +22,16 @@ struct HoldingEditorView: View {
     @State private var symbol: String
     @State private var type: HoldingType
     @State private var selectedAccountID: UUID?
-    @State private var currentPrice: Decimal
-    @State private var priceUpdatedAt: Date
     @State private var note: String
     @State private var isIncludedInNetWorth: Bool
 
-    @State private var initialEntryMode: InitialPositionEntryMode = .existing
     @State private var initialQuantity: Decimal
-    @State private var initialPrice: Decimal
+    @State private var initialInvestedAmount: Decimal
+    @State private var initialCurrentValue: Decimal
     @State private var initialFee: Decimal
     @State private var initialDate: Date
+    @State private var settleInitialThroughAccount: Bool
+    @State private var showAdvancedOptions = false
 
     @State private var saveErrorMessage: String?
     @State private var showFundingTransfer = false
@@ -56,14 +42,15 @@ struct HoldingEditorView: View {
         _symbol = State(initialValue: holding?.symbol ?? "")
         _type = State(initialValue: holding?.type ?? .etf)
         _selectedAccountID = State(initialValue: holding?.account?.id)
-        _currentPrice = State(initialValue: holding?.currentPrice ?? 0)
-        _priceUpdatedAt = State(initialValue: holding?.priceUpdatedAt ?? .now)
         _note = State(initialValue: holding?.note ?? "")
         _isIncludedInNetWorth = State(initialValue: holding?.isIncludedInNetWorth ?? true)
+
         _initialQuantity = State(initialValue: 0)
-        _initialPrice = State(initialValue: 0)
+        _initialInvestedAmount = State(initialValue: 0)
+        _initialCurrentValue = State(initialValue: 0)
         _initialFee = State(initialValue: 0)
         _initialDate = State(initialValue: .now)
+        _settleInitialThroughAccount = State(initialValue: false)
     }
 
     private var investmentAccounts: [Account] {
@@ -84,34 +71,68 @@ struct HoldingEditorView: View {
             for: selectedAccount,
             transactions: financeTransactions,
             investmentTransactions: investmentTransactions,
-            upTo: holding == nil && initialEntryMode == .purchase ? initialDate : .now
+            upTo: initialDate
         )
     }
 
-    private var initialCashAmount: Decimal {
-        initialQuantity * initialPrice + initialFee
+    private var derivedPurchasePrice: Decimal? {
+        InvestmentCalculator.executionPrice(
+            type: .buy,
+            cashAmount: initialInvestedAmount,
+            quantity: initialQuantity,
+            fee: initialFee
+        )
+    }
+
+    private var derivedCurrentPrice: Decimal? {
+        InvestmentCalculator.unitPrice(
+            totalValue: initialCurrentValue,
+            quantity: initialQuantity
+        )
+    }
+
+    private var initialProfitLoss: Decimal {
+        initialCurrentValue - initialInvestedAmount
+    }
+
+    private var initialReturnPercentage: Double? {
+        guard initialInvestedAmount > 0 else { return nil }
+        return (initialProfitLoss / initialInvestedAmount * 100).doubleValue
     }
 
     private var initialCashShortfall: Decimal {
         guard holding == nil,
-              initialEntryMode == .purchase,
+              settleInitialThroughAccount,
               let selectedAccountBalance else { return 0 }
-        return max(initialCashAmount - selectedAccountBalance, 0)
+        return max(initialInvestedAmount - selectedAccountBalance, 0)
     }
 
     private var projectedInitialCash: Decimal? {
-        guard initialEntryMode == .purchase, let selectedAccountBalance else { return nil }
-        return selectedAccountBalance - initialCashAmount
+        guard settleInitialThroughAccount,
+              let selectedAccountBalance else { return nil }
+        return selectedAccountBalance - initialInvestedAmount
+    }
+
+    private var settlementBinding: Binding<Bool> {
+        Binding(
+            get: { settleInitialThroughAccount },
+            set: { enabled in
+                settleInitialThroughAccount = enabled
+                if enabled, selectedAccountID == nil {
+                    selectedAccountID = investmentAccounts.first(where: { !$0.isArchived })?.id
+                }
+            }
+        )
     }
 
     var body: some View {
         NavigationStack {
             Form {
-                Section("Pozicija") {
+                Section("Investicija") {
                     TextField("Naziv", text: $name)
                         .textInputAutocapitalization(.words)
 
-                    TextField("Simbol / ticker (npr. VWCE)", text: $symbol)
+                    TextField("Ticker (neobvezno)", text: $symbol)
                         .textInputAutocapitalization(.characters)
                         .autocorrectionDisabled()
 
@@ -123,149 +144,60 @@ struct HoldingEditorView: View {
                     }
                 }
 
-                Section {
-                    Picker("Investicijski račun", selection: $selectedAccountID) {
-                        Text("Brez računa")
-                            .tag(nil as UUID?)
-
-                        ForEach(investmentAccounts) { account in
-                            Text(account.isArchived ? "\(account.name) · arhiviran" : account.name)
-                                .tag(account.id as UUID?)
-                        }
-                    }
-
-                    if let selectedAccount, let balance = selectedAccountBalance {
-                        LabeledContent("Cash stanje") {
-                            Text(amountsHidden ? "******" : MoneyFormatter.string(balance, currencyCode: selectedAccount.currencyCode))
-                                .monospacedDigit()
-                        }
-                    }
-
-                    if investmentAccounts.isEmpty {
-                        NavigationLink("Upravljaj račune") {
-                            AccountListView()
-                        }
-                    }
-                } header: {
-                    Text("Privzeti brokerski račun")
-                } footer: {
-                    if let selectedAccount {
-                        Text("Novi nakupi in prodaje bodo privzeto uporabljali račun \(selectedAccount.name). Stare transakcije vedno ohranijo račun, prek katerega so bile dejansko poravnane.")
-                    } else {
-                        Text("Račun ni obvezen za uvoz obstoječe pozicije. Za nove nakupe s preverjanjem razpoložljivih sredstev izberi račun vrste Investicije.")
-                    }
-                }
-
                 if holding == nil {
                     Section {
-                        Picker("Začetek spremljanja", selection: $initialEntryMode) {
-                            ForEach(InitialPositionEntryMode.allCases) { mode in
-                                Text(mode.title).tag(mode)
-                            }
-                        }
-                        .pickerStyle(.segmented)
-
                         TextField("Količina", value: $initialQuantity, format: .number)
                             .keyboardType(.decimalPad)
 
-                        TextField("Nakupna cena na enoto", value: $initialPrice, format: .number)
+                        TextField("Vloženo", value: $initialInvestedAmount, format: .number)
                             .keyboardType(.decimalPad)
 
-                        TextField("Strošek / provizija", value: $initialFee, format: .number)
+                        TextField("Trenutna vrednost", value: $initialCurrentValue, format: .number)
                             .keyboardType(.decimalPad)
 
-                        DatePicker(
-                            initialEntryMode == .purchase ? "Datum nakupa" : "Datum pozicije",
-                            selection: $initialDate,
-                            in: ...Date.now,
-                            displayedComponents: .date
-                        )
-
-                        if initialEntryMode == .purchase {
-                            LabeledContent("Skupni strošek") {
-                                Text(amountsHidden ? "******" : MoneyFormatter.string(initialCashAmount, currencyCode: baseCurrency))
-                                    .fontWeight(.semibold)
-                                    .monospacedDigit()
-                            }
-
-                            if let selectedAccount, let balance = selectedAccountBalance {
-                                LabeledContent("Razpoložljivo") {
-                                    Text(amountsHidden ? "******" : MoneyFormatter.string(balance, currencyCode: selectedAccount.currencyCode))
+                        if initialQuantity > 0,
+                           initialInvestedAmount > 0,
+                           initialCurrentValue > 0 {
+                            HStack {
+                                Text("Donos")
+                                    .foregroundStyle(.secondary)
+                                Spacer()
+                                if amountsHidden {
+                                    Text("******")
                                         .monospacedDigit()
-                                }
-
-                                if let projectedInitialCash {
-                                    LabeledContent("Po nakupu") {
-                                        Text(amountsHidden ? "******" : MoneyFormatter.string(projectedInitialCash, currencyCode: selectedAccount.currencyCode))
-                                            .fontWeight(.semibold)
-                                            .foregroundStyle(projectedInitialCash < 0 ? Color.red : Color.primary)
-                                            .monospacedDigit()
+                                } else {
+                                    HStack(spacing: 5) {
+                                        Text(MoneyFormatter.signedString(initialProfitLoss, currencyCode: baseCurrency))
+                                        if let initialReturnPercentage {
+                                            Text("(\(signedPercentage(initialReturnPercentage)))")
+                                                .font(.caption)
+                                        }
                                     }
+                                    .fontWeight(.semibold)
+                                    .foregroundStyle(profitLossColor(initialProfitLoss))
+                                    .monospacedDigit()
                                 }
-
-                                if initialDate < Calendar.current.startOfDay(for: selectedAccount.createdAt) {
-                                    Label("Datum nakupa je pred začetkom izbranega računa.", systemImage: "calendar.badge.exclamationmark")
-                                        .font(.caption)
-                                        .foregroundStyle(.orange)
-                                } else if initialCashShortfall > 0 {
-                                    Label(
-                                        amountsHidden
-                                            ? "Na računu ni dovolj sredstev."
-                                            : "Manjka \(MoneyFormatter.string(initialCashShortfall, currencyCode: selectedAccount.currencyCode)).",
-                                        systemImage: "exclamationmark.triangle.fill"
-                                    )
-                                    .font(.caption.weight(.semibold))
-                                    .foregroundStyle(.red)
-
-                                    Button {
-                                        showFundingTransfer = true
-                                    } label: {
-                                        Label("Prenesi sredstva na \(selectedAccount.name)", systemImage: "arrow.left.arrow.right")
-                                    }
-                                }
-                            } else {
-                                Label("Za nov nakup izberi investicijski račun.", systemImage: "exclamationmark.triangle")
-                                    .font(.caption)
-                                    .foregroundStyle(.orange)
                             }
                         }
                     } header: {
-                        Text("Začetna pozicija")
+                        Text("Trenutno stanje")
                     } footer: {
-                        if initialEntryMode == .existing {
-                            Text("Obstoječa pozicija shrani količino in nabavno vrednost, ne da bi ponovno zmanjšala današnje stanje brokerskega računa. To je priporočeno pri prvem uvozu portfelja v My Finance.")
-                        } else {
-                            Text("Nov nakup zmanjša cash na izbranem investicijskem računu za vrednost nakupa in provizijo. Ne šteje se med odhodke.")
-                        }
+                        Text("Vnesi tri podatke, ki jih običajno vidiš pri brokerju. My Finance sam izračuna ceno na enoto in nabavno vrednost.")
                     }
                 }
 
                 Section {
-                    TextField("Trenutna cena na enoto", value: $currentPrice, format: .number)
-                        .keyboardType(.decimalPad)
-
-                    LabeledContent("Valuta", value: baseCurrency)
-
-                    DatePicker(
-                        "Cena na dan",
-                        selection: $priceUpdatedAt,
-                        in: ...Date.now,
-                        displayedComponents: .date
-                    )
-                } header: {
-                    Text("Vrednotenje")
+                    DisclosureGroup(isExpanded: $showAdvancedOptions) {
+                        advancedOptions
+                    } label: {
+                        Label("Več možnosti", systemImage: "slider.horizontal.3")
+                    }
                 } footer: {
-                    Text("Cena se shrani tudi v zgodovino vrednotenja. Pri starejšem datumu najnovejša cenitev ostane trenutna. My Finance še ne uporablja samodejnih tržnih podatkov ali menjalnih tečajev.")
-                }
-
-                Section {
-                    Toggle("Vključi v neto premoženje", isOn: $isIncludedInNetWorth)
-                }
-
-                Section("Opomba") {
-                    TextField("Neobvezno", text: $note, axis: .vertical)
-                        .multilineTextAlignment(.leading)
-                        .lineLimit(1...4)
+                    if holding == nil {
+                        Text("Če želiš samo spremljati trenutno stanje investicije, tega razdelka ni treba odpirati. Privzeti vnos ne spremeni cash stanja nobenega računa.")
+                    } else {
+                        Text("Tukaj lahko spremeniš privzeti brokerski račun, vključitev v neto premoženje ali opombo. Vrednost pozicije posodobi na zaslonu investicije.")
+                    }
                 }
             }
             .navigationTitle(holding == nil ? "Nova investicija" : "Uredi investicijo")
@@ -301,20 +233,107 @@ struct HoldingEditorView: View {
         }
     }
 
+    @ViewBuilder
+    private var advancedOptions: some View {
+        if holding == nil {
+            DatePicker(
+                "Datum začetnega vnosa",
+                selection: $initialDate,
+                in: ...Date.now,
+                displayedComponents: .date
+            )
+
+            TextField("Provizija (vključena v vložek)", value: $initialFee, format: .number)
+                .keyboardType(.decimalPad)
+        }
+
+        if investmentAccounts.isEmpty {
+            NavigationLink("Upravljaj investicijske račune") {
+                AccountListView()
+            }
+        } else {
+            Picker("Broker / račun", selection: $selectedAccountID) {
+                Text("Brez računa")
+                    .tag(nil as UUID?)
+
+                ForEach(investmentAccounts) { account in
+                    Text(account.isArchived ? "\(account.name) · arhiviran" : account.name)
+                        .tag(account.id as UUID?)
+                }
+            }
+        }
+
+        if holding == nil {
+            Toggle("Upoštevaj vložek na cash računu", isOn: settlementBinding)
+
+            if settleInitialThroughAccount {
+                if let selectedAccount, let balance = selectedAccountBalance {
+                    LabeledContent("Razpoložljivo") {
+                        Text(amountsHidden ? "******" : MoneyFormatter.string(balance, currencyCode: selectedAccount.currencyCode))
+                            .monospacedDigit()
+                    }
+
+                    if let projectedInitialCash {
+                        LabeledContent("Po nakupu") {
+                            Text(amountsHidden ? "******" : MoneyFormatter.string(projectedInitialCash, currencyCode: selectedAccount.currencyCode))
+                                .fontWeight(.semibold)
+                                .foregroundStyle(projectedInitialCash < 0 ? Color.red : Color.primary)
+                                .monospacedDigit()
+                        }
+                    }
+
+                    if initialDate < Calendar.current.startOfDay(for: selectedAccount.createdAt) {
+                        Label("Datum je pred začetkom izbranega računa.", systemImage: "calendar.badge.exclamationmark")
+                            .font(.caption)
+                            .foregroundStyle(.orange)
+                    } else if initialCashShortfall > 0 {
+                        Label(
+                            amountsHidden
+                                ? "Na računu ni dovolj sredstev."
+                                : "Manjka \(MoneyFormatter.string(initialCashShortfall, currencyCode: selectedAccount.currencyCode)).",
+                            systemImage: "exclamationmark.triangle.fill"
+                        )
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.red)
+
+                        Button {
+                            showFundingTransfer = true
+                        } label: {
+                            Label("Prenesi sredstva na \(selectedAccount.name)", systemImage: "arrow.left.arrow.right")
+                        }
+                    }
+                } else {
+                    Label("Za cash poravnavo izberi investicijski račun.", systemImage: "exclamationmark.triangle")
+                        .font(.caption)
+                        .foregroundStyle(.orange)
+                }
+            }
+        }
+
+        Toggle("Vključi v neto premoženje", isOn: $isIncludedInNetWorth)
+
+        TextField("Opomba (neobvezno)", text: $note, axis: .vertical)
+            .multilineTextAlignment(.leading)
+            .lineLimit(1...4)
+
+    }
+
     private var canSave: Bool {
         let hasName = !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-        guard hasName, currentPrice > 0, priceUpdatedAt <= .now else { return false }
+        guard hasName else { return false }
 
         if holding == nil {
             guard initialQuantity > 0,
-                  initialPrice > 0,
+                  initialInvestedAmount > 0,
+                  initialCurrentValue > 0,
                   initialFee >= 0,
                   initialDate <= .now,
-                  priceUpdatedAt >= Calendar.current.startOfDay(for: initialDate) else {
+                  derivedPurchasePrice != nil,
+                  derivedCurrentPrice != nil else {
                 return false
             }
 
-            if initialEntryMode == .purchase {
+            if settleInitialThroughAccount {
                 guard let selectedAccount,
                       !selectedAccount.isArchived,
                       selectedAccount.type == .investments,
@@ -324,6 +343,7 @@ struct HoldingEditorView: View {
                 }
             }
         }
+
         return true
     }
 
@@ -333,8 +353,8 @@ struct HoldingEditorView: View {
 
         guard canSave else {
             saveErrorMessage = initialCashShortfall > 0
-                ? "Na izbranem investicijskem računu ni dovolj razpoložljivih sredstev za začetni nakup."
-                : "Preveri obvezna polja, datum in izbrani investicijski račun."
+                ? "Na izbranem investicijskem računu ni dovolj razpoložljivih sredstev za ta nakup."
+                : "Preveri naziv, količino, vloženi znesek in trenutno vrednost."
             return
         }
 
@@ -347,28 +367,21 @@ struct HoldingEditorView: View {
             holding.note = note.trimmingCharacters(in: .whitespacesAndNewlines)
             holding.isIncludedInNetWorth = isIncludedInNetWorth
             holding.updatedAt = .now
-
-            do {
-                try HoldingPriceHistoryService.upsertPrice(
-                    for: holding,
-                    price: currentPrice,
-                    date: min(priceUpdatedAt, .now),
-                    source: .manual,
-                    context: modelContext
-                )
-            } catch {
-                modelContext.rollback()
-                saveErrorMessage = error.localizedDescription
+        } else {
+            guard let purchasePrice = derivedPurchasePrice,
+                  let currentPrice = derivedCurrentPrice else {
+                saveErrorMessage = "Iz vnesenih podatkov ni mogoče izračunati cene na enoto."
                 return
             }
-        } else {
+
+            let now = Date.now
             let nextSortOrder = (holdings.map(\.sortOrder).max() ?? -1) + 1
             let newHolding = Holding(
                 name: trimmedName,
                 symbol: normalizedSymbol,
                 type: type,
                 currentPrice: currentPrice,
-                priceUpdatedAt: min(priceUpdatedAt, .now),
+                priceUpdatedAt: now,
                 currencyCode: baseCurrency,
                 account: selectedAccount,
                 note: note,
@@ -379,23 +392,22 @@ struct HoldingEditorView: View {
             modelContext.insert(
                 HoldingPriceSnapshot(
                     price: currentPrice,
-                    date: min(priceUpdatedAt, .now),
+                    date: now,
                     source: .baseline,
                     holding: newHolding
                 )
             )
 
-            let isSettledPurchase = initialEntryMode == .purchase
             modelContext.insert(
                 InvestmentTransaction(
                     type: .buy,
                     quantity: initialQuantity,
-                    pricePerUnit: initialPrice,
+                    pricePerUnit: purchasePrice,
                     fee: initialFee,
-                    date: min(initialDate, .now),
+                    date: min(initialDate, now),
                     holding: newHolding,
-                    settlementMode: isSettledPurchase ? .cashAccount : .external,
-                    account: isSettledPurchase ? selectedAccount : nil
+                    settlementMode: settleInitialThroughAccount ? .cashAccount : .external,
+                    account: settleInitialThroughAccount ? selectedAccount : nil
                 )
             )
         }
@@ -412,5 +424,16 @@ struct HoldingEditorView: View {
     private func normalizedCurrencyCode(_ code: String) -> String {
         let normalized = code.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
         return normalized.isEmpty ? "EUR" : normalized
+    }
+
+    private func signedPercentage(_ value: Double) -> String {
+        let prefix = value > 0 ? "+" : ""
+        return prefix + value.formatted(.number.precision(.fractionLength(1))) + " %"
+    }
+
+    private func profitLossColor(_ value: Decimal) -> Color {
+        if value > 0 { return .green }
+        if value < 0 { return .red }
+        return .secondary
     }
 }

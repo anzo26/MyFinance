@@ -17,12 +17,13 @@ struct InvestmentTransactionEditorView: View {
 
     @State private var type: InvestmentTransactionType
     @State private var quantity: Decimal
-    @State private var pricePerUnit: Decimal
+    @State private var cashAmount: Decimal
     @State private var fee: Decimal
     @State private var date: Date
     @State private var note: String
     @State private var settlementMode: InvestmentSettlementMode
     @State private var selectedAccountID: UUID?
+    @State private var showAdvancedOptions = false
     @State private var saveErrorMessage: String?
     @State private var showFundingTransfer = false
 
@@ -34,28 +35,14 @@ struct InvestmentTransactionEditorView: View {
         self.holding = holding
         self.transaction = transaction
 
-        let defaultAccount = holding.account.flatMap { $0.isArchived ? nil : $0 }
-        let initialSettlementMode: InvestmentSettlementMode
-        let initialAccountID: UUID?
-        if let transaction {
-            initialSettlementMode = transaction.settlementMode
-            initialAccountID = transaction.account?.id
-        } else if let defaultAccount {
-            initialSettlementMode = .cashAccount
-            initialAccountID = defaultAccount.id
-        } else {
-            initialSettlementMode = .external
-            initialAccountID = nil
-        }
-
         _type = State(initialValue: transaction?.type ?? initialType)
         _quantity = State(initialValue: transaction?.quantity ?? 0)
-        _pricePerUnit = State(initialValue: transaction?.pricePerUnit ?? holding.currentPrice)
+        _cashAmount = State(initialValue: transaction?.cashAmount ?? 0)
         _fee = State(initialValue: transaction?.fee ?? 0)
         _date = State(initialValue: transaction?.date ?? .now)
         _note = State(initialValue: transaction?.note ?? "")
-        _settlementMode = State(initialValue: initialSettlementMode)
-        _selectedAccountID = State(initialValue: initialAccountID)
+        _settlementMode = State(initialValue: transaction?.settlementMode ?? .external)
+        _selectedAccountID = State(initialValue: transaction?.account?.id)
     }
 
     private var investmentAccounts: [Account] {
@@ -79,15 +66,13 @@ struct InvestmentTransactionEditorView: View {
         )
     }
 
-    private var grossAmount: Decimal {
-        quantity * pricePerUnit
-    }
-
-    private var cashAmount: Decimal {
-        switch type {
-        case .buy: return grossAmount + fee
-        case .sell: return grossAmount - fee
-        }
+    private var derivedPricePerUnit: Decimal? {
+        InvestmentCalculator.executionPrice(
+            type: type,
+            cashAmount: cashAmount,
+            quantity: quantity,
+            fee: fee
+        )
     }
 
     private var availableCash: Decimal? {
@@ -147,26 +132,12 @@ struct InvestmentTransactionEditorView: View {
         NavigationStack {
             Form {
                 Section {
-                    Picker("Vrsta", selection: $type) {
-                        ForEach(InvestmentTransactionType.allCases) { transactionType in
-                            Text(transactionType.title)
-                                .tag(transactionType)
-                        }
-                    }
-                    .pickerStyle(.segmented)
-                }
-
-                Section {
                     TextField("Količina", value: $quantity, format: .number)
                         .keyboardType(.decimalPad)
 
-                    TextField("Cena na enoto", value: $pricePerUnit, format: .number)
+                    TextField(amountFieldTitle, value: $cashAmount, format: .number)
                         .keyboardType(.decimalPad)
 
-                    TextField("Strošek / provizija", value: $fee, format: .number)
-                        .keyboardType(.decimalPad)
-
-                    LabeledContent("Valuta", value: holding.currencyCode)
                     DatePicker(
                         "Datum",
                         selection: $date,
@@ -174,93 +145,43 @@ struct InvestmentTransactionEditorView: View {
                         displayedComponents: .date
                     )
                 } header: {
-                    Text(type == .buy ? "Nakup" : "Prodaja")
+                    Text(type.title)
                 } footer: {
-                    if type == .sell {
-                        Text("Na izbrani datum je pred to transakcijo na voljo \(quantityString(availableQuantity)) enot. Aplikacija ne dovoli prodaje večje količine, kot je bila takrat v lasti.")
+                    if type == .buy {
+                        Text("Vnesi skupni znesek, ki si ga plačal. Cena na enoto se izračuna samodejno.")
+                    } else {
+                        Text("Vnesi neto znesek, ki si ga prejel. Na izbrani datum je na voljo \(quantityString(availableQuantity)) enot.")
                     }
                 }
 
-                Section {
-                    LabeledContent(type == .buy ? "Skupni strošek" : "Neto izkupiček") {
-                        Text(amountsHidden ? "******" : MoneyFormatter.string(cashAmount, currencyCode: holding.currencyCode))
-                            .fontWeight(.semibold)
-                            .monospacedDigit()
-                    }
-                }
+                if let derivedPricePerUnit {
+                    Section {
+                        HStack {
+                            Text(type == .buy ? "Skupni vložek" : "Prejeto")
+                                .foregroundStyle(.secondary)
+                            Spacer()
+                            Text(amountsHidden ? "******" : MoneyFormatter.string(cashAmount, currencyCode: holding.currencyCode))
+                                .fontWeight(.semibold)
+                                .monospacedDigit()
+                        }
 
-                Section {
-                    Toggle("Posodobi stanje investicijskega računa", isOn: settlesThroughAccount)
-
-                    if settlementMode == .cashAccount {
-                        if investmentAccounts.isEmpty {
-                            Label("Ni aktivnega investicijskega računa.", systemImage: "exclamationmark.triangle.fill")
-                                .foregroundStyle(.orange)
-                            NavigationLink("Upravljaj račune") {
-                                AccountListView()
-                            }
-                        } else {
-                            Picker("Račun", selection: $selectedAccountID) {
-                                Text("Izberi račun")
-                                    .tag(nil as UUID?)
-                                ForEach(investmentAccounts) { account in
-                                    Text(account.isArchived ? "\(account.name) · arhiviran" : account.name)
-                                        .tag(account.id as UUID?)
-                                }
-                            }
-
-                            if let selectedAccount, let availableCash {
-                                LabeledContent("Razpoložljivo") {
-                                    Text(amountsHidden ? "******" : MoneyFormatter.string(availableCash, currencyCode: selectedAccount.currencyCode))
-                                        .monospacedDigit()
-                                }
-
-                                if let projectedCash {
-                                    LabeledContent(type == .buy ? "Po nakupu" : "Po prodaji") {
-                                        Text(amountsHidden ? "******" : MoneyFormatter.string(projectedCash, currencyCode: selectedAccount.currencyCode))
-                                            .fontWeight(.semibold)
-                                            .foregroundStyle(projectedCash < 0 ? Color.red : Color.primary)
-                                            .monospacedDigit()
-                                    }
-                                }
-
-                                if date < Calendar.current.startOfDay(for: selectedAccount.createdAt) {
-                                    Label("Datum je pred začetkom izbranega računa.", systemImage: "calendar.badge.exclamationmark")
-                                        .font(.caption)
-                                        .foregroundStyle(.orange)
-                                } else if cashShortfall > 0 {
-                                    Label(
-                                        amountsHidden
-                                            ? "Na računu ni dovolj sredstev."
-                                            : "Manjka \(MoneyFormatter.string(cashShortfall, currencyCode: selectedAccount.currencyCode)).",
-                                        systemImage: "exclamationmark.triangle.fill"
-                                    )
-                                    .font(.caption.weight(.semibold))
-                                    .foregroundStyle(.red)
-
-                                    Button {
-                                        showFundingTransfer = true
-                                    } label: {
-                                        Label("Prenesi sredstva na \(selectedAccount.name)", systemImage: "arrow.left.arrow.right")
-                                    }
-                                }
+                        if !amountsHidden {
+                            LabeledContent("Cena na enoto") {
+                                Text(MoneyFormatter.string(derivedPricePerUnit, currencyCode: holding.currencyCode))
+                                    .monospacedDigit()
                             }
                         }
                     }
-                } header: {
-                    Text("Poravnava")
-                } footer: {
-                    if settlementMode == .cashAccount {
-                        Text("Nakup zmanjša cash na izbranem investicijskem računu, prodaja ga poveča. Nakup in prodaja se ne štejeta med prihodke ali odhodke.")
-                    } else {
-                        Text("Uporabi za obstoječo oziroma uvoženo zgodovino, ki je ne želiš ponovno odšteti od trenutnega stanja računa.")
-                    }
                 }
 
-                Section("Opomba") {
-                    TextField("Neobvezno", text: $note, axis: .vertical)
-                        .multilineTextAlignment(.leading)
-                        .lineLimit(1...4)
+                Section {
+                    DisclosureGroup(isExpanded: $showAdvancedOptions) {
+                        advancedOptions
+                    } label: {
+                        Label("Več možnosti", systemImage: "slider.horizontal.3")
+                    }
+                } footer: {
+                    Text("Za običajen vnos tega razdelka ni treba odpirati. Privzeto nakup ali prodaja ne spreminja cash stanja investicijskega računa.")
                 }
             }
             .navigationTitle(transaction == nil ? type.title : "Uredi \(type.title.lowercased())")
@@ -295,9 +216,88 @@ struct InvestmentTransactionEditorView: View {
         }
     }
 
+    @ViewBuilder
+    private var advancedOptions: some View {
+        TextField(type == .buy ? "Provizija (vključena v vložek)" : "Provizija (že odšteta)", value: $fee, format: .number)
+            .keyboardType(.decimalPad)
+
+        Toggle("Upoštevaj na brokerskem cash računu", isOn: settlesThroughAccount)
+
+        if settlementMode == .cashAccount {
+            if investmentAccounts.isEmpty {
+                Label("Ni aktivnega investicijskega računa.", systemImage: "exclamationmark.triangle.fill")
+                    .foregroundStyle(.orange)
+                NavigationLink("Upravljaj račune") {
+                    AccountListView()
+                }
+            } else {
+                Picker("Račun", selection: $selectedAccountID) {
+                    Text("Izberi račun")
+                        .tag(nil as UUID?)
+                    ForEach(investmentAccounts) { account in
+                        Text(account.isArchived ? "\(account.name) · arhiviran" : account.name)
+                            .tag(account.id as UUID?)
+                    }
+                }
+
+                if let selectedAccount, let availableCash {
+                    LabeledContent("Razpoložljivo") {
+                        Text(amountsHidden ? "******" : MoneyFormatter.string(availableCash, currencyCode: selectedAccount.currencyCode))
+                            .monospacedDigit()
+                    }
+
+                    if let projectedCash {
+                        LabeledContent(type == .buy ? "Po nakupu" : "Po prodaji") {
+                            Text(amountsHidden ? "******" : MoneyFormatter.string(projectedCash, currencyCode: selectedAccount.currencyCode))
+                                .fontWeight(.semibold)
+                                .foregroundStyle(projectedCash < 0 ? Color.red : Color.primary)
+                                .monospacedDigit()
+                        }
+                    }
+
+                    if date < Calendar.current.startOfDay(for: selectedAccount.createdAt) {
+                        Label("Datum je pred začetkom izbranega računa.", systemImage: "calendar.badge.exclamationmark")
+                            .font(.caption)
+                            .foregroundStyle(.orange)
+                    } else if cashShortfall > 0 {
+                        Label(
+                            amountsHidden
+                                ? "Na računu ni dovolj sredstev."
+                                : "Manjka \(MoneyFormatter.string(cashShortfall, currencyCode: selectedAccount.currencyCode)).",
+                            systemImage: "exclamationmark.triangle.fill"
+                        )
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.red)
+
+                        Button {
+                            showFundingTransfer = true
+                        } label: {
+                            Label("Prenesi sredstva na \(selectedAccount.name)", systemImage: "arrow.left.arrow.right")
+                        }
+                    }
+                }
+            }
+        }
+
+        TextField("Opomba (neobvezno)", text: $note, axis: .vertical)
+            .multilineTextAlignment(.leading)
+            .lineLimit(1...4)
+    }
+
+    private var amountFieldTitle: String {
+        type == .buy ? "Vloženi znesek" : "Prejeti znesek"
+    }
+
     private var canSave: Bool {
-        guard quantity > 0, pricePerUnit > 0, fee >= 0, date <= .now else { return false }
-        if type == .sell, quantity > availableQuantity || fee > grossAmount { return false }
+        guard quantity > 0,
+              cashAmount > 0,
+              fee >= 0,
+              date <= .now,
+              derivedPricePerUnit != nil else {
+            return false
+        }
+
+        if type == .sell, quantity > availableQuantity { return false }
 
         if settlementMode == .cashAccount {
             guard let selectedAccount,
@@ -312,10 +312,10 @@ struct InvestmentTransactionEditorView: View {
     }
 
     private func save() {
-        guard canSave else {
+        guard canSave, let pricePerUnit = derivedPricePerUnit else {
             saveErrorMessage = cashShortfall > 0
                 ? "Na izbranem investicijskem računu ni dovolj razpoložljivih sredstev za ta nakup."
-                : "Preveri količino, ceno, datum in način poravnave."
+                : "Preveri količino, znesek in datum."
             return
         }
 

@@ -1,4 +1,4 @@
-# Implementation status — V2.0.0 release candidate
+# Implementation status — V2.0.1 investment UX candidate
 
 ## Trenutno stanje
 
@@ -16,15 +16,15 @@ Projekt temelji na stabilni V1.5.4 osnovi in ima zaključeno V2 jedro za wealth,
 
 ## Tehnični podatki
 
-- Marketing Version `2.0.0`,
-- Build `3`,
+- Marketing Version `2.0.1`,
+- Build `4`,
 
 - iOS deployment target 17.0,
 - SwiftUI + SwiftData,
 - brez third-party paketov,
 - shared scheme `MyFinance`,
 - test target `MyFinanceTests`,
-- 129 unit test metod,
+- 133 unit test metod,
 - payload backup version 9,
 - SwiftData current schema `MyFinanceSchema` (`Schema.Version(3, 3, 0)`), brez staged migration plana med neizdanimi V2 milestone-i.
 
@@ -52,7 +52,7 @@ Product → Build
 Product → Test
 ```
 
-Pričakovan rezultat je 129 zelenih testov. Nato izvedi celoten `TEST_CHECKLIST.md` in `V2_RELEASE_READINESS.md` na simulatorju ter fizičnem iPhonu.
+Pričakovan rezultat je 133 zelenih testov. Nato izvedi celoten `TEST_CHECKLIST.md` in `V2_0_1_RELEASE_READINESS.md` na simulatorju ter fizičnem iPhonu.
 
 ## Znane omejitve
 
@@ -73,6 +73,12 @@ Pričakovan rezultat je 129 zelenih testov. Nato izvedi celoten `TEST_CHECKLIST.
 - Historical Valuation — `HoldingPriceSnapshot`, portfolio history, schema 3.2.0 in Backup V8.
 - Full Net Worth History — Asset/Liability history, `WealthHistory`, schema 3.3.0 in Backup V9.
 
+## V2.0.1 UX poenostavitev
+
+V2.0.1 ne spreminja podatkovnega modela. Investicijski engine ostane audit-first, uporabniški vnos pa je poenostavljen na skupne zneske, ki jih uporabnik vidi pri brokerju. Broker cash, provizije in druge napredne možnosti so skrite pod `Več možnosti`.
+
+Podrobnosti: `V2_0_1_INVESTMENT_UX.md`.
+
 ## Naslednji korak
 
-Zaključni release QA iz `V2_RELEASE_READINESS.md`, nato postopek iz `V2_RELEASE_PROCEDURE.md`: release commit na `develop`, merge v `main` in tag `v2.0.0`.
+Zaključni V2.0.1 device QA iz `V2_0_1_RELEASE_READINESS.md`, nato commit in merge po običajnem `develop -> main` workflowu ter tag `v2.0.1`.
