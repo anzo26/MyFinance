@@ -1,4 +1,4 @@
-# V2 Milestone 3 — Investments & Holdings
+> **V2.0.1:** Ta dokument opisuje legacy holding engine, ki ostaja v shemi zaradi backward compatibility. Uporabniški V2.0.1 flow uporablja preprost račun vrste `Investicije` in `BalanceSnapshot`; glej `V2_0_1_INVESTMENT_UX.md`.\n\n# V2 Milestone 3 — Investments & Holdings
 
 ## Namen
 

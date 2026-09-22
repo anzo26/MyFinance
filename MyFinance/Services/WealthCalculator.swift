@@ -30,14 +30,13 @@ struct WealthSummary: Equatable {
 }
 
 enum WealthCalculator {
-    /// Builds the current wealth summary from account balances, manually valued
-    /// assets/liabilities and investment positions.
+    /// Builds the current wealth summary from normal account balances, simple
+    /// investment-account values and manually valued assets/liabilities.
     ///
-    /// All included values are expected to use the app's base currency. FX
-    /// conversion remains outside this milestone. This service intentionally
-    /// uses each holding's denormalized current price and is therefore intended
-    /// for current wealth views. Historical investment valuation is handled by
-    /// `InvestmentHistory`.
+    /// V2.0.1 keeps the legacy holding engine for backward compatibility. An
+    /// investment account switches to the simple model as soon as it has a
+    /// manual `BalanceSnapshot`, or immediately when it has no linked legacy
+    /// holdings. Legacy holdings remain a fallback only until that switch.
     static func summary(
         accounts: [Account],
         transactions: [FinanceTransaction],
@@ -45,24 +44,69 @@ enum WealthCalculator {
         liabilities: [Liability],
         holdings: [Holding] = [],
         investmentTransactions: [InvestmentTransaction] = [],
+        balanceSnapshots: [BalanceSnapshot] = [],
         asOf date: Date = .now,
         includeArchivedAccounts: Bool = true,
         includeArchivedItems: Bool = false,
         calendar: Calendar = .current
     ) -> WealthSummary {
+        let visibleAccounts = accounts.filter { includeArchivedAccounts || !$0.isArchived }
+        let visibleAccountIDs = Set(visibleAccounts.map(\.id))
+
+        let relevantHoldings = holdings.filter { holding in
+            (includeArchivedItems || !holding.isArchived)
+                && holding.isIncludedInNetWorth
+                && holding.priceUpdatedAt <= date
+        }
+
+        let linkedLegacyAccountIDs: Set<UUID> = Set(
+            relevantHoldings.compactMap { holding -> UUID? in
+                guard let account = holding.account,
+                      account.type == .investments else {
+                    return nil
+                }
+
+                return account.id
+            }
+        )
+        
+        var simpleInvestmentAccountIDs = Set<UUID>()
+        var legacyInvestmentAccountIDs = Set<UUID>()
+
+        for account in visibleAccounts where account.type == .investments {
+            let hasManualValue = FinanceCalculator.investmentAccountHasManualValue(
+                account,
+                snapshots: balanceSnapshots,
+                upTo: date
+            )
+            if linkedLegacyAccountIDs.contains(account.id) && !hasManualValue {
+                legacyInvestmentAccountIDs.insert(account.id)
+            } else {
+                simpleInvestmentAccountIDs.insert(account.id)
+            }
+        }
+
         var positiveAccountBalances: Decimal = 0
         var negativeAccountBalances: Decimal = 0
+        var simpleInvestmentValue: Decimal = 0
 
-        for account in accounts where includeArchivedAccounts || !account.isArchived {
+        for account in visibleAccounts {
             let balance = FinanceCalculator.balance(
                 for: account,
                 transactions: transactions,
                 investmentTransactions: investmentTransactions,
+                snapshots: balanceSnapshots,
                 upTo: date,
                 calendar: calendar
             )
 
-            if balance >= 0 {
+            if account.type == .investments && simpleInvestmentAccountIDs.contains(account.id) {
+                if balance >= 0 {
+                    simpleInvestmentValue += balance
+                } else {
+                    negativeAccountBalances += balance.magnitude
+                }
+            } else if balance >= 0 {
                 positiveAccountBalances += balance
             } else {
                 negativeAccountBalances += balance.magnitude
@@ -89,28 +133,33 @@ enum WealthCalculator {
                 partial + liability.currentBalance
             }
 
-        let investmentValue = holdings
-            .filter { holding in
-                (includeArchivedItems || !holding.isArchived)
-                    && holding.isIncludedInNetWorth
-                    && holding.priceUpdatedAt <= date
+        let hasSimpleInvestmentAccount = !simpleInvestmentAccountIDs.isEmpty
+        let legacyHoldingValue = relevantHoldings.reduce(Decimal.zero) { partial, holding in
+            let shouldInclude: Bool
+            if let account = holding.account, account.type == .investments {
+                shouldInclude = visibleAccountIDs.contains(account.id)
+                    && legacyInvestmentAccountIDs.contains(account.id)
+            } else {
+                // Unlinked holdings are supported only as a legacy fallback.
+                shouldInclude = !hasSimpleInvestmentAccount
             }
-            .reduce(Decimal.zero) { partial, holding in
-                guard let position = try? InvestmentCalculator.positionSummary(
+
+            guard shouldInclude,
+                  let position = try? InvestmentCalculator.positionSummary(
                     for: holding,
                     transactions: investmentTransactions,
                     asOf: date
-                ) else {
-                    return partial
-                }
-                return partial + position.marketValue
+                  ) else {
+                return partial
             }
+            return partial + position.marketValue
+        }
 
         return WealthSummary(
             positiveAccountBalances: positiveAccountBalances,
             negativeAccountBalances: negativeAccountBalances,
             manualAssetValue: manualAssetValue,
-            investmentValue: investmentValue,
+            investmentValue: simpleInvestmentValue + legacyHoldingValue,
             manualLiabilityValue: manualLiabilityValue
         )
     }

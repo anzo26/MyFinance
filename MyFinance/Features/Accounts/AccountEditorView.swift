@@ -85,9 +85,13 @@ struct AccountEditorView: View {
                         .keyboardType(.decimalPad)
                     LabeledContent("Valuta", value: account?.currencyCode ?? baseCurrency)
                 } header: {
-                    Text("Začetno stanje")
+                    Text(type == .investments ? "Začetna vrednost" : "Začetno stanje")
                 } footer: {
-                    Text("Začetno stanje ni prihodek. Uporabi dejansko stanje računa v trenutku, ko ga dodaš v aplikacijo.")
+                    if type == .investments {
+                        Text("Vpiši trenutno skupno vrednost, ki jo vidiš pri brokerju. Kasneje jo samo posodabljaš na investicijskem računu.")
+                    } else {
+                        Text("Začetno stanje ni prihodek. Uporabi dejansko stanje računa v trenutku, ko ga dodaš v aplikacijo.")
+                    }
                 }
             }
             .navigationTitle(account == nil ? "Nov račun" : "Uredi račun")

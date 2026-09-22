@@ -2,7 +2,7 @@
 
 Local-first iOS aplikacija za osebne finance, denarni tok, ponavljajoče transakcije, finančne cilje in razvoj premoženja.
 
-**Status:** V2.0.1 investment UX candidate
+**Status:** V2.0.1 simple investments candidate
 **Platforma:** iPhone, iOS 17+
 **UI:** SwiftUI
 **Persistenca:** SwiftData
@@ -24,7 +24,7 @@ Local-first iOS aplikacija za osebne finance, denarni tok, ponavljajoče transak
 - Face ID / Touch ID / geslo naprave,
 - skrivanje finančnih zneskov,
 - ročno premoženje in obveznosti z vključitvijo v neto premoženje,
-- investicijske pozicije z nakupi, prodajami, realized/unrealized P&L ter ročno zgodovino cen,
+- preproste investicijske račune: skupna vrednost pri brokerju, prenosi in zgodovina ročnih posodobitev,
 - šifriran, verzioniran backup in restore.
 
 Vsi finančni podatki ostanejo v lokalnem SwiftData store-u. Aplikacija nima uporabniških računov, strežnika, bančnega synca ali iCloud sinhronizacije.
@@ -45,7 +45,7 @@ Ključna pravila:
 
 - začetno stanje računa ni prihodek,
 - prenos med lastnimi računi ni prihodek ali odhodek,
-- prenos ne spremeni skupnega neto premoženja,
+- prenos ne spremeni skupnega neto premoženja,\n- posodobitev investicijske vrednosti ni prihodek ali odhodek,
 - znesek transakcije je shranjen kot pozitivna magnituda,
 - prihodnji zapisi ne vplivajo na trenutno stanje,
 - transakcija ali razpored ne more biti pred začetnim datumom povezanega računa,
@@ -130,7 +130,7 @@ Product → Build
 Product → Test (Cmd-U)
 ```
 
-V2.0.1 candidate vsebuje **133 unit testov**. Poleg obstoječih finančnih pravil pokrivajo avtomatske migracijske poti, price-history bootstrap, moving-average cost basis, realized/unrealized P&L, historical portfolio valuation, portfolio allocation/ranking/concentration, preprečevanje oversella, broker-cash settlement, vključitev investicij v finančni trend ter Backup V9/restore.
+V2.0.1 candidate vsebuje **140 unit testov**. Poleg obstoječih finančnih pravil pokrivajo preprost investicijski račun, `BalanceSnapshot` override logiko, prenose pred/po cenitvi, historical net worth, legacy-investment fallback brez dvojnega štetja, `-0,00` normalizacijo ter Backup V9/restore.
 
 Ročni regresijski scenariji: [`Documentation/TEST_CHECKLIST.md`](Documentation/TEST_CHECKLIST.md).
 

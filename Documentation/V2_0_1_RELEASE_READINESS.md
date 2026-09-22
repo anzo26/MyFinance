@@ -4,67 +4,72 @@
 
 - `Product -> Clean Build Folder` uspe.
 - `Product -> Build` uspe.
-- `Product -> Test` izvede vseh **133 testov** in vsi so zeleni.
+- `Product -> Test` izvede vseh **140 testov** in vsi so zeleni.
 - Xcode prikazuje `2.0.1 (4)`.
+- SwiftData schema ostaja `3.3.0`.
+- Backup ostaja `V9`.
 
-## Upgrade iz V2.0.0
+## Upgrade iz V2.0.0 / prejšnjega V2.0.1 kandidata
 
-Na telefonu V2.0.1 namesti čez stabilni V2.0.0 build brez brisanja aplikacije.
+Na telefonu novi build namesti čez obstoječo aplikacijo brez brisanja.
 
 Pred nadgradnjo naredi Backup V9. Po nadgradnji preveri, da so nespremenjeni:
 
-- računi in cash stanja,
-- holdings in količine,
-- cost basis in P&L,
-- broker settlement povezave,
-- price history,
-- assets/liabilities in full net worth.
+- TRR, varčevanje, gotovina in transakcije,
+- assets/liabilities,
+- cilji in recurring pravila,
+- obstoječi legacy investment podatki v store-u,
+- full net worth.
 
-## Investment UX smoke test
+## Simple investments smoke test
 
-### Nova investicija
+### Nov investicijski račun
 
-1. Dodaj ETF z nazivom `VWCE`.
-2. Vnesi količino `10`, vloženo `1005 EUR`, trenutno vrednost `1200 EUR`.
-3. Shrani brez odpiranja `Več možnosti`.
-4. Preveri: quantity 10, cost basis 1005 EUR, market value 1200 EUR, donos 195 EUR.
-5. Preveri, da se noben brokerski cash račun ni spremenil.
+1. V `Računi` dodaj račun vrste `Investicije`.
+2. Kot začetno vrednost vnesi npr. `1000 EUR`.
+3. Na Dashboardu, v Računih in Premoženju mora biti vrednost `1000 EUR`.
 
-### Napredna začetna poravnava
+### Prenos
 
-1. Dodaj investicijo z vloženim zneskom 500 EUR.
-2. Pod `Več možnosti` izberi broker in vključi cash poravnavo.
-3. Preveri shortfall zaščito in cash po nakupu.
-4. Shrani in preveri, da buy ni prikazan med prihodki/odhodki.
-
-### Nakup
-
-1. Na obstoječem holdingu izberi `Dodaj nakup`.
-2. Vnesi samo količino, vloženi znesek in datum.
-3. Preveri, da se cena na enoto izračuna sama.
-4. Ponovi s provizijo pod `Več možnosti`.
-
-### Prodaja
-
-1. Izberi `Prodaj`.
-2. Vnesi količino in neto prejeti znesek.
-3. Preveri realized P&L in količino.
-4. Poskusi prodati več od razpoložljive količine; Save mora ostati onemogočen.
+1. Naredi transfer `TRR -> Investicije` za `500 EUR`.
+2. TRR se zmanjša za 500 EUR.
+3. Investicijski račun se poveča za 500 EUR.
+4. Skupni net worth se ne spremeni.
+5. Prihodki, odhodki in savings rate se ne spremenijo.
 
 ### Posodobi vrednost
 
-1. Izberi `Posodobi vrednost`.
-2. Vnesi samo skupno vrednost pozicije.
-3. Preveri market value in unrealized P&L.
-4. Preveri, da quantity in cost basis ostaneta nespremenjena.
+1. Odpri investicijski račun.
+2. Izberi `Posodobi vrednost`.
+3. Vpiši npr. `1560 EUR`.
+4. Trenutna vrednost mora biti 1560 EUR.
+5. Ne sme nastati income/expense transakcija.
+6. Zgodovina mora dobiti novo datirano vrednost.
 
-### Navigacija
+### Prenos po cenitvi
 
-- Glavni Investments zaslon privzeto ne prikazuje segmented status filtra.
-- Zaprte/arhivirane pozicije so dostopne iz toolbar menija.
-- `Analitika portfelja` ostane dostopna iz povzetka.
-- Detail pozicije pokaže napredne metrike šele pod `Več podrobnosti`.
+1. Po cenitvi prenesi dodatnih `100 EUR` na investicijski račun.
+2. Stanje mora postati `1660 EUR`.
+3. Nato v `Posodobi vrednost` vpiši dejansko broker vrednost, npr. `1645 EUR`.
+4. Nova referenčna vrednost mora biti `1645 EUR`.
+
+### Legacy compatibility
+
+Če ima naprava stare holdings:
+
+1. Preveri net worth pred ročno account-value cenitvijo.
+2. Na starem investicijskem računu izberi `Posodobi vrednost` in vnesi skupno broker vrednost.
+3. Net worth ne sme dvojno šteti starega holdinga in nove account value.
+4. Stari podatki se ne smejo fizično izbrisati.
+
+### Zero formatting
+
+Preveri račun z vrednostjo zelo blizu nič. UI mora prikazati `0,00`, nikoli `-0,00`.
 
 ## Backup
 
-Po UX testu naredi nov V9 export in restore smoke test. Format se v V2.0.1 ne spreminja.
+1. Po zgornjem testu izvozi Backup V9.
+2. Spremeni investicijsko vrednost.
+3. Obnovi V9 backup.
+4. Preveri, da se povrnejo `BalanceSnapshot` vrednosti in trenutno stanje.
+5. Na testni kopiji preveri tudi starejši backup z legacy holdings.

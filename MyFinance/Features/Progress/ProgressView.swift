@@ -12,6 +12,7 @@ struct ProgressView: View {
     @Query private var investmentTransactions: [InvestmentTransaction]
     @Query private var holdings: [Holding]
     @Query private var priceSnapshots: [HoldingPriceSnapshot]
+    @Query private var balanceSnapshots: [BalanceSnapshot]
     @Query private var assets: [Asset]
     @Query private var liabilities: [Liability]
     @Query private var assetValueSnapshots: [AssetValueSnapshot]
@@ -34,6 +35,7 @@ struct ProgressView: View {
             investmentTransactions: investmentTransactions,
             holdings: holdings,
             priceSnapshots: priceSnapshots,
+            balanceSnapshots: balanceSnapshots,
             assets: assets,
             liabilities: liabilities,
             assetValueSnapshots: assetValueSnapshots,

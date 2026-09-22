@@ -20,6 +20,7 @@ struct DashboardView: View {
     @Query private var holdings: [Holding]
     @Query private var investmentTransactions: [InvestmentTransaction]
     @Query private var priceSnapshots: [HoldingPriceSnapshot]
+    @Query private var balanceSnapshots: [BalanceSnapshot]
     @Query private var assetValueSnapshots: [AssetValueSnapshot]
     @Query private var liabilityBalanceSnapshots: [LiabilityBalanceSnapshot]
 
@@ -38,7 +39,8 @@ struct DashboardView: View {
             assets: assets,
             liabilities: liabilities,
             holdings: holdings,
-            investmentTransactions: investmentTransactions
+            investmentTransactions: investmentTransactions,
+            balanceSnapshots: balanceSnapshots
         )
     }
 
@@ -67,6 +69,7 @@ struct DashboardView: View {
             holdings: holdings,
             investmentTransactions: investmentTransactions,
             priceSnapshots: priceSnapshots,
+            balanceSnapshots: balanceSnapshots,
             assetValueSnapshots: assetValueSnapshots,
             liabilityBalanceSnapshots: liabilityBalanceSnapshots,
             asOf: .now,
@@ -80,6 +83,7 @@ struct DashboardView: View {
             holdings: holdings,
             investmentTransactions: investmentTransactions,
             priceSnapshots: priceSnapshots,
+            balanceSnapshots: balanceSnapshots,
             assetValueSnapshots: assetValueSnapshots,
             liabilityBalanceSnapshots: liabilityBalanceSnapshots,
             asOf: start.addingTimeInterval(-1),
@@ -185,7 +189,8 @@ struct DashboardView: View {
                                         AccountRow(
                                             account: account,
                                             transactions: transactions,
-                                            investmentTransactions: investmentTransactions
+                                            investmentTransactions: investmentTransactions,
+                                            snapshots: balanceSnapshots
                                         )
                                             .padding(.horizontal)
                                             .padding(.vertical, 8)

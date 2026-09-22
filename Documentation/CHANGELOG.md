@@ -1,23 +1,25 @@
 # Changelog
 
-## 2.0.1 — 2026-09-05
+## 2.0.1 — 2026-09-21
 
-### Improved
+### Changed
 
-- investicijski vnos je poenostavljen na količino, vloženi znesek in trenutno vrednost,
-- nakup/prodaja uporabljata skupni plačani oziroma neto prejeti znesek; cena na enoto se izračuna samodejno,
-- broker-cash settlement, provizija in opomba so prestavljeni pod `Več možnosti`,
-- glavni Investments zaslon privzeto kaže samo odprte pozicije; statusni filter in sortiranje sta v toolbar meniju,
-- detail pozicije v prvi ravni pokaže samo trenutno vrednost, vloženo, donos, količino in tri glavna dejanja,
-- posodobitev vrednosti sprejme skupno vrednost pozicije in iz nje izračuna ceno na enoto.
+- investicije so poenostavljene na navaden račun vrste `Investicije`,
+- uporabnik vnese samo začetno oziroma trenutno skupno vrednost, ki jo vidi pri brokerju,
+- `Posodobi vrednost` uporablja obstoječi `BalanceSnapshot` in ne ustvarja prihodka ali odhodka,
+- prenosi na investicijski račun ostanejo običajni prenosi med lastnimi računi,
+- stari Holdings/Buy/Sell/portfolio UI je odstranjen iz uporabniške navigacije,
+- legacy investicijski modeli in izračuni ostanejo v projektu zaradi kompatibilnosti obstoječih baz in backupov,
+- ob prvi ročni posodobitvi starega investicijskega računa se net worth preklopi na preprost account-value model brez dvojnega štetja holdings,
+- centralni `MoneyFormatter` normalizira prikazno ničlo, zato se `-0,00` ne prikazuje več.
 
 ### Compatibility
 
 - SwiftData schema ostaja `3.3.0`,
-- Backup ostaja `V9`,
-- obstoječi V2.0.0 holdings, trades, settlement povezave in price history ostanejo nespremenjeni,
-- release gate je razširjen na 133 unit testov,
-- Marketing Version `2.0.1`, Build `4`.
+- Backup ostaja `V9`; `BalanceSnapshot` je že del backup formata,
+- restore V1–V9 ostaja podprt,
+- Marketing Version ostaja `2.0.1`, Build `4`,
+- release gate je razširjen na 140 unit testov.
 
 ## 2.0.0 — 2026-09-02
 

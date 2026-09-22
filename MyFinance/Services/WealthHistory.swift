@@ -28,36 +28,100 @@ enum WealthHistory {
         holdings: [Holding],
         investmentTransactions: [InvestmentTransaction],
         priceSnapshots: [HoldingPriceSnapshot],
+        balanceSnapshots: [BalanceSnapshot] = [],
         assetValueSnapshots: [AssetValueSnapshot],
         liabilityBalanceSnapshots: [LiabilityBalanceSnapshot],
         asOf date: Date,
         calendar: Calendar = .current
     ) -> HistoricalWealthSnapshot {
-        let accountValue = FinanceCalculator.netWorth(
-            accounts: accounts,
-            transactions: financeTransactions,
-            investmentTransactions: investmentTransactions,
-            upTo: date,
-            calendar: calendar
+        let investmentAccounts = accounts.filter { $0.type == .investments }
+        let linkedHoldingAccountIDs = Set<UUID>(
+            holdings.compactMap { holding in
+                guard holding.isIncludedInNetWorth,
+                      let account = holding.account,
+                      account.type == .investments else {
+                    return nil
+                }
+
+                return account.id
+            }
         )
 
-        let portfolio = try? InvestmentHistory.portfolioSnapshot(
-            holdings: holdings,
-            transactions: investmentTransactions,
-            priceSnapshots: priceSnapshots,
-            asOf: date,
-            includedOnly: true,
-            calendar: calendar
-        )
+        var simpleInvestmentAccountIDs = Set<UUID>()
+        var legacyInvestmentAccountIDs = Set<UUID>()
+        for account in investmentAccounts where account.createdAt <= date {
+            let hasManualValue = FinanceCalculator.investmentAccountHasManualValue(
+                account,
+                snapshots: balanceSnapshots,
+                upTo: date
+            )
+            if linkedHoldingAccountIDs.contains(account.id) && !hasManualValue {
+                legacyInvestmentAccountIDs.insert(account.id)
+            } else {
+                simpleInvestmentAccountIDs.insert(account.id)
+            }
+        }
 
-        let investmentValue: Decimal
+        let normalAndLegacyAccountValue = accounts
+            .filter { !simpleInvestmentAccountIDs.contains($0.id) }
+            .reduce(Decimal.zero) { partial, account in
+                partial + FinanceCalculator.balance(
+                    for: account,
+                    transactions: financeTransactions,
+                    investmentTransactions: investmentTransactions,
+                    snapshots: balanceSnapshots,
+                    upTo: date,
+                    calendar: calendar
+                )
+            }
+
+        let simpleInvestmentValue = accounts
+            .filter { simpleInvestmentAccountIDs.contains($0.id) }
+            .reduce(Decimal.zero) { partial, account in
+                partial + FinanceCalculator.balance(
+                    for: account,
+                    transactions: financeTransactions,
+                    investmentTransactions: investmentTransactions,
+                    snapshots: balanceSnapshots,
+                    upTo: date,
+                    calendar: calendar
+                )
+            }
+
+        let hasSimpleInvestmentAccount = !simpleInvestmentAccountIDs.isEmpty
+        let legacyHoldings = holdings.filter { holding in
+            guard holding.isIncludedInNetWorth else { return false }
+            if let account = holding.account, account.type == .investments {
+                return legacyInvestmentAccountIDs.contains(account.id)
+            }
+            return !hasSimpleInvestmentAccount
+        }
+
+        let legacyPortfolio: InvestmentHistoricalPortfolioSnapshot?
+        if legacyHoldings.isEmpty {
+            legacyPortfolio = nil
+        } else {
+            legacyPortfolio = try? InvestmentHistory.portfolioSnapshot(
+                holdings: legacyHoldings,
+                transactions: investmentTransactions,
+                priceSnapshots: priceSnapshots,
+                asOf: date,
+                includedOnly: true,
+                calendar: calendar
+            )
+        }
+
+        let legacyInvestmentValue: Decimal
         let investmentDataIsComplete: Bool
-        if let portfolio {
-            investmentDataIsComplete = portfolio.isComplete
-            investmentValue = portfolio.isComplete ? portfolio.marketValue : 0
+        if legacyHoldings.isEmpty {
+            legacyInvestmentValue = 0
+            investmentDataIsComplete = true
+        } else if let legacyPortfolio {
+            investmentDataIsComplete = legacyPortfolio.isComplete
+            legacyInvestmentValue = legacyPortfolio.isComplete ? legacyPortfolio.marketValue : 0
         } else {
             investmentDataIsComplete = false
-            investmentValue = 0
+            legacyInvestmentValue = 0
         }
 
         let manualAssetValue = assets
@@ -82,8 +146,8 @@ enum WealthHistory {
 
         return HistoricalWealthSnapshot(
             date: date,
-            accountNetValue: accountValue,
-            investmentValue: investmentValue,
+            accountNetValue: normalAndLegacyAccountValue,
+            investmentValue: simpleInvestmentValue + legacyInvestmentValue,
             manualAssetValue: manualAssetValue,
             manualLiabilityValue: manualLiabilityValue,
             investmentDataIsComplete: investmentDataIsComplete
@@ -98,6 +162,7 @@ enum WealthHistory {
         holdings: [Holding],
         investmentTransactions: [InvestmentTransaction],
         priceSnapshots: [HoldingPriceSnapshot],
+        balanceSnapshots: [BalanceSnapshot] = [],
         assetValueSnapshots: [AssetValueSnapshot],
         liabilityBalanceSnapshots: [LiabilityBalanceSnapshot],
         asOf date: Date,
@@ -111,6 +176,7 @@ enum WealthHistory {
             holdings: holdings,
             investmentTransactions: investmentTransactions,
             priceSnapshots: priceSnapshots,
+            balanceSnapshots: balanceSnapshots,
             assetValueSnapshots: assetValueSnapshots,
             liabilityBalanceSnapshots: liabilityBalanceSnapshots,
             asOf: date,
@@ -124,6 +190,7 @@ enum WealthHistory {
         holdings: [Holding],
         investmentTransactions: [InvestmentTransaction],
         priceSnapshots: [HoldingPriceSnapshot],
+        balanceSnapshots: [BalanceSnapshot] = [],
         assets: [Asset],
         liabilities: [Liability],
         assetValueSnapshots: [AssetValueSnapshot],
@@ -135,6 +202,7 @@ enum WealthHistory {
             + holdings.map(\.createdAt)
             + investmentTransactions.map(\.date)
             + priceSnapshots.map(\.date)
+            + balanceSnapshots.map(\.date)
             + assets.map(\.createdAt)
             + liabilities.map(\.createdAt)
             + assetValueSnapshots.map(\.date)

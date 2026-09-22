@@ -274,6 +274,74 @@ final class WealthCalculatorTests: XCTestCase {
         XCTAssertEqual(result.netWorth, 995)
     }
 
+    func testSimpleInvestmentAccountIsClassifiedAsInvestmentValue() {
+        let investments = Account(
+            name: "Investicije",
+            type: .investments,
+            openingBalance: 1_250,
+            createdAt: date(2026, 1, 1)
+        )
+
+        let result = WealthCalculator.summary(
+            accounts: [investments],
+            transactions: [],
+            assets: [],
+            liabilities: [],
+            asOf: date(2026, 2, 1),
+            calendar: calendar
+        )
+
+        XCTAssertEqual(result.positiveAccountBalances, 0)
+        XCTAssertEqual(result.investmentValue, 1_250)
+        XCTAssertEqual(result.netWorth, 1_250)
+    }
+
+    func testManualInvestmentValueSwitchesLegacyBrokerToSimpleModeWithoutDoubleCounting() {
+        let broker = Account(
+            name: "Broker",
+            type: .investments,
+            openingBalance: 1_000,
+            createdAt: date(2026, 1, 1)
+        )
+        let holding = Holding(
+            name: "ETF",
+            type: .etf,
+            currentPrice: 100,
+            priceUpdatedAt: date(2026, 2, 1),
+            account: broker
+        )
+        let buy = InvestmentTransaction(
+            type: .buy,
+            quantity: 5,
+            pricePerUnit: 100,
+            date: date(2026, 1, 10),
+            holding: holding,
+            settlementMode: .cashAccount,
+            account: broker
+        )
+        let manualValue = BalanceSnapshot(
+            account: broker,
+            date: date(2026, 2, 1),
+            balance: 1_100
+        )
+
+        let result = WealthCalculator.summary(
+            accounts: [broker],
+            transactions: [],
+            assets: [],
+            liabilities: [],
+            holdings: [holding],
+            investmentTransactions: [buy],
+            balanceSnapshots: [manualValue],
+            asOf: date(2026, 2, 2),
+            calendar: calendar
+        )
+
+        XCTAssertEqual(result.positiveAccountBalances, 0)
+        XCTAssertEqual(result.investmentValue, 1_100)
+        XCTAssertEqual(result.netWorth, 1_100)
+    }
+
     private var calendar: Calendar {
         var value = Calendar(identifier: .gregorian)
         value.timeZone = TimeZone(secondsFromGMT: 0)!

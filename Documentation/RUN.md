@@ -36,19 +36,19 @@ Product → Build
 Product → Test (Cmd-U)
 ```
 
-Za V2.0.1 candidate pričakuj **133 unit testov**.
+Za V2.0.1 candidate pričakuj **140 unit testov**.
 
 ## Backup smoke test
 
-1. Ustvari račun, recurring pravilo, cilj, asset, liability in investicijsko pozicijo.
-2. Poziciji dodaj vsaj en nakup in eno delno prodajo, več datiranih cenitev ter vsaj dve zgodovinski Asset/Liability vrednotenji.
-3. Nastavi valuto in privzeti račun.
-4. Izvozi V9 `.myfinancebackup` z najmanj 12-znakovnim geslom.
-5. Spremeni ali izbriši podatke.
-6. Obnovi backup.
-7. Preveri račune, recurring, cilje, asset, liability, holding, buy/sell zgodovino, price history, Asset/Liability history, settlement račune, brokerski cash, P&L, valuto in privzeti račun.
+1. Ustvari TRR, investicijski račun, recurring pravilo, cilj, asset in liability.
+2. Naredi transfer TRR → Investicije in nato na investicijskem računu uporabi `Posodobi vrednost`.
+3. Dodaj vsaj dve datirani vrednosti investicijskega računa ter dve Asset/Liability vrednotenji.
+4. Nastavi valuto in privzeti račun.
+5. Izvozi V9 `.myfinancebackup` z najmanj 12-znakovnim geslom.
+6. Spremeni ali izbriši podatke.
+7. Obnovi backup in preveri račune, transakcije, BalanceSnapshot zgodovino investicij, recurring, cilje, Asset/Liability history, valuto in privzeti račun.
 8. Preveri, da Face ID/appearance/privacy nastavitve niso bile prepisane.
-9. Dodatno preveri restore starega V5, V6, V7 in V8 backupa na simulatorju/testni kopiji; replace restore namerno odstrani podatke, ki jih zgodovinski format ni vseboval.
+9. Na testni kopiji preveri tudi restore starega backupa z legacy holdings.
 
 ## Device family
 
@@ -64,4 +64,4 @@ Projekt je nastavljen za **iPhone** (`TARGETED_DEVICE_FAMILY = 1`) in portrait o
 
 ## V2 final validation
 
-Pred V2.0.1 merge-em v `main` zaženi vseh 133 testov in izvedi device QA iz `V2_0_1_RELEASE_READINESS.md`.
+Pred V2.0.1 merge-em v `main` zaženi vseh 140 testov in izvedi device QA iz `V2_0_1_RELEASE_READINESS.md`.

@@ -1,84 +1,48 @@
-# Implementation status — V2.0.1 investment UX candidate
+# Implementation status — V2.0.1 simple investments candidate
 
 ## Trenutno stanje
 
-Projekt temelji na stabilni V1.5.4 osnovi in ima zaključeno V2 jedro za wealth, investicije, broker cash, portfolio analytics ter celotno zgodovino neto premoženja:
+My Finance ostaja local-first osebni finance tracker. V2.0.1 poenostavlja investicije na raven, ki je primerna za vsakdanjo uporabo:
 
-- ena trenutna SwiftData schema z avtomatsko lightweight migracijo; brez staged migration plana med neizdanimi V2 milestone-i,
-- `Asset` in `Liability` z wealth management UI ter datirano zgodovino vrednosti/stanja,
-- `Holding` in `InvestmentTransaction` z auditable buy/sell zgodovino in broker-cash settlementom,
-- `InvestmentCalculator` za quantity, moving-average cost basis, realized/unrealized P&L in provizije,
-- `InvestmentAnalytics` za allocation, total return, concentration, ranking in price-freshness signal,
-- `HoldingPriceSnapshot`, `HoldingPriceHistoryService` in `InvestmentHistory` za datirane cenitve ter historical portfolio value,
-- `AssetValueSnapshot`, `LiabilityBalanceSnapshot` in `ManualWealthHistoryService` za zgodovino ročnega premoženja in dolgov,
-- `WealthHistory` za zgodovinski full net worth: računi + investicije + assets - liabilities,
-- Backup V9 z restore podporo za payload verzije 1–9.
+- račun vrste `Investicije` predstavlja skupno trenutno vrednost pri brokerju,
+- uporabnik ne vnaša ETF-jev, tickerjev, količin, Buy/Sell poslov ali cost basisa,
+- `Posodobi vrednost` zapiše `BalanceSnapshot`,
+- prenos TRR → Investicije je navaden transfer in ni odhodek,
+- sprememba tržne vrednosti ni prihodek/odhodek,
+- Dashboard, Računi, Premoženje in Napredek uporabljajo isto zgodovinsko vrednost investicijskega računa.
+
+Stari modeli `Holding`, `InvestmentTransaction` in `HoldingPriceSnapshot` ostajajo v trenutni shemi zaradi backward compatibility. Njihov UI ni več dosegljiv iz aplikacije. Če stari investicijski račun še nima ročne account-value cenitve, obstoječi holdings ostanejo legacy fallback. Prva ročna posodobitev skupne vrednosti preklopi ta račun na novi preprosti način brez brisanja starih podatkov.
 
 ## Tehnični podatki
 
 - Marketing Version `2.0.1`,
 - Build `4`,
-
 - iOS deployment target 17.0,
 - SwiftUI + SwiftData,
 - brez third-party paketov,
-- shared scheme `MyFinance`,
-- test target `MyFinanceTests`,
-- 133 unit test metod,
-- payload backup version 9,
-- SwiftData current schema `MyFinanceSchema` (`Schema.Version(3, 3, 0)`), brez staged migration plana med neizdanimi V2 milestone-i.
+- 140 unit test metod,
+- Backup `V9`,
+- SwiftData current schema `3.3.0`,
+- brez nove migracije za V2.0.1.
 
 ## Ključni finančni invarianti
 
-- prenosi med lastnimi računi niso prihodek ali odhodek,
-- buy/sell nista income/expense; settled posli vplivajo na brokerski cash prek ločene settlement logike,
-- količina in cost basis se računata iz buy/sell zgodovine, ne iz ročno popravljivega povzetka,
-- prodaja ne sme preseči količine, razpoložljive na datum transakcije,
-- buy fee je del nabavne vrednosti; sell fee zmanjša realized izkupiček,
-- odprte pozicije ni mogoče arhivirati,
-- povezan račun mora biti vrste `Investicije`,
-- zgodovinske investicijske vrednosti uporabljajo zadnjo znano cenitev ali execution-price fallback; neznane cene se ne izmišljajo,
-- zgodovinske Asset/Liability vrednosti uporabljajo zadnjo znano vrednost na ali pred datumom,
-- archive/reactivate dogodki ročnega premoženja so sistemski audit dogodki,
-- current in historical net worth uporabljata isti finančni pomen komponent in ne podvajata brokerskega casha.
+- začetno stanje ni prihodek,
+- prenos med lastnimi računi ni prihodek ali odhodek,
+- ročna posodobitev investicijske vrednosti ni transakcija,
+- po ročni cenitvi se upoštevajo samo kasnejši prenosi/transakcije do naslednje cenitve,
+- investicijski račun se v wealth summary prikazuje kot `Investicije`, ne kot običajen cash račun,
+- legacy holdings se ne štejejo dvakrat po preklopu računa na simple mode,
+- assets/liabilities in full net-worth history ostanejo nespremenjeni,
+- `-0,00` se pri prikazu zneskov normalizira na `0,00`.
 
 ## Release gate
 
-Na macOS/Xcode okolju:
+Pred merge-em v `main`:
 
-```text
-Product → Clean Build Folder
-Product → Build
-Product → Test
-```
-
-Pričakovan rezultat je 133 zelenih testov. Nato izvedi celoten `TEST_CHECKLIST.md` in `V2_0_1_RELEASE_READINESS.md` na simulatorju ter fizičnem iPhonu.
-
-## Znane omejitve
-
-- ni market-data API-ja ali samodejnega osveževanja cen,
-- ni FX pretvorb in multi-currency portfelja,
-- Asset/Liability cenitve so ročne,
-- med dvema cenitvama velja zadnja znana vrednost,
-- `isIncludedInNetWorth` ni časovno verzioniran,
-- ni dividend, splitov, davčnih lotov, FIFO-specifične davčne analitike ali TWR/IRR.
-
-## Zaključeni V2 milestone-i
-
-- V2 Foundation — Asset/Liability podatkovna osnova.
-- Wealth Management — wealth UI in Backup V5.
-- Investments — holdings, auditable Buy/Sell in Backup V6.
-- Investment Cash Integration — broker settlement in Backup V7.
-- Portfolio Analytics — allocation, ranking, concentration in UX polish.
-- Historical Valuation — `HoldingPriceSnapshot`, portfolio history, schema 3.2.0 in Backup V8.
-- Full Net Worth History — Asset/Liability history, `WealthHistory`, schema 3.3.0 in Backup V9.
-
-## V2.0.1 UX poenostavitev
-
-V2.0.1 ne spreminja podatkovnega modela. Investicijski engine ostane audit-first, uporabniški vnos pa je poenostavljen na skupne zneske, ki jih uporabnik vidi pri brokerju. Broker cash, provizije in druge napredne možnosti so skrite pod `Več možnosti`.
-
-Podrobnosti: `V2_0_1_INVESTMENT_UX.md`.
-
-## Naslednji korak
-
-Zaključni V2.0.1 device QA iz `V2_0_1_RELEASE_READINESS.md`, nato commit in merge po običajnem `develop -> main` workflowu ter tag `v2.0.1`.
+1. Clean Build Folder.
+2. Build.
+3. Vseh 140 testov zelenih.
+4. V2.0.1 namesti čez obstoječo aplikacijo brez brisanja.
+5. Preveri investicijski račun, transfer, `Posodobi vrednost`, zgodovino in net-worth.
+6. Izvozi in obnovi Backup V9.

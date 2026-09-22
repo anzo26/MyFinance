@@ -1,133 +1,58 @@
-# V2.0.1 — Investment UX Simplification
+# V2.0.1 — Simple Investment Accounts
 
 ## Namen
 
-V2.0.0 je uvedel zanesljivo investicijsko jedro, vendar je bil vsakdanji vnos preveč podoben brokerskemu računovodstvu. V2.0.1 ohrani isto podatkovno arhitekturo in finančne invariante, uporabniku pa pokaže samo informacije, ki jih dejansko potrebuje za osebni pregled financ.
+My Finance ni brokerska aplikacija. Broker že hrani količine, nakupe, prodaje, provizije in davčno zgodovino. My Finance potrebuje predvsem odgovor na vprašanje: koliko je investicijski del mojega premoženja trenutno vreden?
 
-Glavno UX načelo je:
+## Uporabniški model
 
-> My Finance naj bo personal finance aplikacija, ki zna tudi investicije — ne portfolio accounting aplikacija, ki zna tudi osebne finance.
+Uporabnik ustvari račun vrste `Investicije` in vnese začetno skupno vrednost.
 
-## Kaj uporabnik vpisuje
+Na detailu sta dve dejanji:
 
-### Nova investicija
+- `Prenesi sredstva`
+- `Posodobi vrednost`
 
-Privzeti vnos zahteva samo:
+### Prenesi sredstva
 
-- naziv,
-- opcijski ticker,
-- vrsto investicije,
-- količino,
-- vloženi znesek,
-- trenutno vrednost.
+Gre za navaden `FinanceTransaction.transfer` med lastnimi računi. Ne vpliva na prihodke, odhodke ali savings rate.
 
-Iz teh podatkov My Finance sam izračuna:
+### Posodobi vrednost
 
-- nabavno ceno na enoto,
-- trenutno ceno na enoto,
-- cost basis,
-- trenutni P&L,
-- donos v odstotkih.
+Uporabnik prepiše skupno vrednost iz brokerske aplikacije. My Finance shrani `BalanceSnapshot` z datumom in vrednostjo.
 
-Vnos je privzeto cash-neutral, zato pri uvozu obstoječe pozicije ne spremeni stanja brokerskega računa.
+Posodobitev vrednosti ni finančna transakcija.
 
-### Nakup
+## Izračun stanja
 
-Privzeti vnos zahteva:
+Pred prvo ročno cenitvijo velja običajna account logika:
 
-- količino,
-- skupni vloženi znesek,
-- datum.
+```text
+začetna vrednost + prenosi/transakcije
+```
 
-Cena na enoto se izračuna samodejno. Provizija, brokerski cash račun in opomba so pod `Več možnosti`.
+Po cenitvi:
 
-### Prodaja
+```text
+zadnja ročna vrednost
++ transakcije/prenosi po tej cenitvi
+```
 
-Privzeti vnos zahteva:
+Naslednja ročna cenitev ponovno postane nova referenčna skupna vrednost.
 
-- prodano količino,
-- neto prejeti znesek,
-- datum.
+## Zgodovina in net worth
 
-Cena na enoto se izračuna iz prejetega zneska in opcijske provizije. Oversell zaščita ostaja nespremenjena.
+`WealthCalculator` in `WealthHistory` investicijske račune prikazujeta ločeno kot investicije, vendar njihov znesek vstopa v isti skupni net worth.
 
-### Posodobitev vrednosti
+`BalanceSnapshot` je že del trenutne sheme in Backup V9, zato V2.0.1 ne potrebuje nove SwiftData migracije ali nove backup verzije.
 
-Uporabnik vpiše skupno vrednost pozicije. My Finance iz trenutne količine izračuna ceno na enoto in jo shrani v obstoječi `HoldingPriceSnapshot` sistem.
+## Legacy compatibility
 
-Če na izbrani zgodovinski datum ni odprte količine, editor kot varen fallback pokaže vnos cene na enoto.
+`Holding`, `InvestmentTransaction`, `HoldingPriceSnapshot` in povezani servisi ostajajo v kodi in shemi.
 
-## Glavni zaslon investicij
+- če star investicijski račun še nima ročne `BalanceSnapshot` cenitve, legacy holdings ostanejo fallback,
+- ko uporabnik na tem računu prvič izbere `Posodobi vrednost`, račun preklopi na simple account-value model,
+- legacy holdings se od tega trenutka ne prištejejo dodatno,
+- stari podatki se fizično ne izbrišejo.
 
-Privzeto so prikazane samo odprte pozicije. Stalni segmented filter je odstranjen.
-
-Glavni povzetek pokaže samo:
-
-- vrednost portfelja,
-- vloženo,
-- donos.
-
-Zaprte in arhivirane pozicije ter razvrščanje so dostopni v toolbar meniju. Podrobna allocation/ranking/concentration analitika ostaja na ločenem zaslonu `Analitika portfelja`.
-
-## Detail pozicije
-
-Prva raven pokaže:
-
-- trenutno vrednost,
-- vloženo,
-- donos,
-- količino,
-- `Dodaj nakup`, `Prodaj`, `Posodobi vrednost`.
-
-Tehnični podatki so prestavljeni v `Več podrobnosti`:
-
-- povprečna nabavna cena,
-- trenutna cena na enoto,
-- delež portfelja,
-- realized/unrealized P&L,
-- provizije,
-- brokerski račun,
-- zgodovina vrednosti.
-
-## Napredna brokerska poravnava
-
-Cash settlement ni odstranjen. Je samo neobvezen in skrit pod `Več možnosti`.
-
-Ko je vključen:
-
-- buy zmanjša brokerski cash,
-- sell poveča brokerski cash,
-- preverjanje razpoložljivih sredstev ostane aktivno,
-- shortcut za financiranje brokerja ostane na voljo,
-- buy/sell še vedno nista income/expense.
-
-## Podatkovni model in kompatibilnost
-
-V2.0.1 ne spreminja SwiftData modelov:
-
-- schema ostaja `3.3.0`,
-- Backup ostaja `V9`,
-- restore V1–V9 ostaja nespremenjen,
-- obstoječi holdings, transakcije, settlement account povezave in price history se ne migrirajo ali prepisujejo.
-
-Poenostavitev je pretežno presentation-layer sprememba. `InvestmentCalculator` dobi samo dve čisti helper funkciji za izračun cene na enoto iz uporabniku prijaznih skupnih zneskov.
-
-## Finančni invarianti
-
-Nespremenjeno ostaja:
-
-- quantity in cost basis se računata iz `InvestmentTransaction` zgodovine,
-- buy fee je del nabavne vrednosti,
-- sell fee zmanjša neto izkupiček,
-- prodaja ne sme preseči razpoložljive količine,
-- buy/sell ne vplivata na income/expense analitiko,
-- broker cash in market value holdings se ne štejeta dvakrat,
-- price history ostane datiran in audit-friendly.
-
-## Release gate
-
-- Marketing Version: `2.0.1`
-- Build: `4`
-- SwiftData schema: `3.3.0`
-- Backup payload: `V9`
-- pričakovano: `133` zelenih unit testov
+S tem je prehod varen in brez destruktivne migracije.

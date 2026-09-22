@@ -149,11 +149,6 @@ struct SettingsView: View {
                         Label("Kategorije", systemImage: "tag")
                     }
 
-                    NavigationLink {
-                        InvestmentsView()
-                    } label: {
-                        Label("Investicije", systemImage: "chart.line.uptrend.xyaxis")
-                    }
 
                     NavigationLink {
                         WealthView()

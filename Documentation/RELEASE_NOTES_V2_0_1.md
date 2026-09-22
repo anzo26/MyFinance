@@ -1,23 +1,41 @@
 # My Finance 2.0.1 — Release notes
 
-V2.0.1 poenostavi investicije za vsakdanjo uporabo, brez spremembe obstoječih podatkov ali finančne logike.
+V2.0.1 bistveno poenostavi investicije.
 
-## Investicije so zdaj hitrejše
+## Investicije kot preprost račun
 
-Pri dodajanju investicije vpišeš samo količino, koliko je vloženo in koliko je pozicija trenutno vredna. My Finance sam izračuna ceno na enoto in donos.
+Namesto posameznih ETF-jev, nakupov, prodaj, količin in cen na enoto zdaj dodaš samo račun vrste `Investicije`.
 
-Nakup in prodaja uporabljata skupni znesek, ki ga dejansko vidiš pri brokerju. Provizija, brokerski cash račun in druge napredne možnosti so skrite pod `Več možnosti`.
+Vpišeš vrednost, ki jo vidiš pri brokerju, na primer:
 
-## Čistejši portfelj
+```text
+Investicije
+1.086,42 €
+```
 
-Glavni zaslon prikazuje odprte pozicije ter tri bistvene podatke: vrednost portfelja, vloženo in donos. Zaprte/arhivirane pozicije, sortiranje in napredna analitika ostanejo dostopni, vendar ne obremenjujejo osnovnega pogleda.
+Ko želiš stanje osvežiti, odpreš račun in izbereš `Posodobi vrednost`.
 
-## Preprostejši detail pozicije
+## Prenosi ostanejo finančno pravilni
 
-Na vrhu so trenutna vrednost, vloženo, donos in količina. Glavna dejanja so `Dodaj nakup`, `Prodaj` in `Posodobi vrednost`. Tehnični podatki, kot so cena na enoto, realized/unrealized P&L in provizije, so pod `Več podrobnosti`.
+Če nakažeš 500 € iz TRR na brokerja, zabeležiš navaden prenos:
 
-## Brez migracije
+```text
+TRR → Investicije
+500 €
+```
+
+To ni odhodek in ne spremeni skupnega neto premoženja.
+
+Kasneje v `Posodobi vrednost` vpišeš dejansko skupno vrednost pri brokerju. Ta posodobitev prav tako ni prihodek ali odhodek.
+
+## Zgodovina
+
+Vsaka ročna posodobitev ustvari zgodovinsko točko. Napredek in net-worth zato poznata zgodovinsko vrednost investicijskega računa brez vodenja posameznih poslov.
+
+## Združljivost
 
 - SwiftData schema ostaja 3.3.0.
 - Backup ostaja V9.
-- Obstoječi V2.0.0 podatki ostanejo nespremenjeni.
+- Stari investicijski podatki se ne izbrišejo.
+- Legacy holding engine ostane samo zaradi kompatibilnosti.
+- `-0,00` je pri prikazu zneskov popravljeno v `0,00`.
