@@ -233,6 +233,18 @@ struct SettingsView: View {
                 }
 
                 Section {
+                    NavigationLink {
+                        StatementExportView()
+                    } label: {
+                        Label("Izpiski", systemImage: "doc.text")
+                    }
+                } header: {
+                    Text("Podatki")
+                } footer: {
+                    Text("Ustvari mesečni, letni ali celotni PDF izpisek prihodkov, odhodkov in prenosov.")
+                }
+
+                Section {
                     Toggle("Face ID / zaklep naprave", isOn: Binding(
                         get: { biometricsEnabled },
                         set: { enabled in
