@@ -3,6 +3,7 @@ import SwiftUI
 
 struct TransactionFilterRequest: Equatable {
   let categoryID: UUID
+  let type: TransactionType
   let startDate: Date
   let endDate: Date
   let periodTitle: String
@@ -483,7 +484,7 @@ struct TransactionsView: View {
   private func applyFilterRequest(_ request: TransactionFilterRequest?) {
     guard let request else { return }
     categoryFilterID = request.categoryID
-    typeFilter = .expense
+    typeFilter = request.type
     periodFilterStart = request.startDate
     periodFilterEnd = request.endDate
     periodFilterTitle = request.periodTitle

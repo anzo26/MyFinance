@@ -383,6 +383,33 @@ final class FinanceCalculatorTests: XCTestCase {
         XCTAssertEqual(result[1].amount, 10)
     }
 
+    func testCategoryIncomeAggregatesIncomeAndIgnoresExpenses() {
+        let account = Account(name: "TRR", type: .checking, createdAt: date(2026, 8, 1, 0))
+        let salary = Category(
+            name: "Plača",
+            icon: "banknote",
+            type: .income
+        )
+        let transactions = [
+            FinanceTransaction(type: .income, amount: 1_200, date: date(2026, 8, 2, 12), account: account, category: salary),
+            FinanceTransaction(type: .income, amount: 300, date: date(2026, 8, 3, 12), account: account, category: salary),
+            FinanceTransaction(type: .income, amount: 100, date: date(2026, 8, 4, 12), account: account),
+            FinanceTransaction(type: .expense, amount: 999, date: date(2026, 8, 5, 12), account: account)
+        ]
+
+        let result = FinanceCalculator.categoryIncome(
+            transactions: transactions,
+            from: date(2026, 8, 1, 0),
+            to: date(2026, 8, 31, 23)
+        )
+
+        XCTAssertEqual(result.count, 2)
+        XCTAssertEqual(result[0].name, "Plača")
+        XCTAssertEqual(result[0].amount, 1_500)
+        XCTAssertEqual(result[1].name, "Brez kategorije")
+        XCTAssertEqual(result[1].amount, 100)
+    }
+
     func testSavingsRateHandlesNoIncomeAndExactPercentage() {
         XCTAssertNil(FinanceCalculator.savingsRate(income: 0, expenses: 100))
         XCTAssertNil(FinanceCalculator.savingsRate(income: -100, expenses: 20))

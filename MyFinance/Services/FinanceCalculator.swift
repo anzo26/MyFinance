@@ -185,11 +185,38 @@ enum FinanceCalculator {
         from start: Date,
         to end: Date
     ) -> [CategorySpending] {
-        let expenses = transactions.filter {
-            $0.type == .expense && $0.date >= start && $0.date <= end
+        categoryBreakdown(
+            transactions: transactions,
+            type: .expense,
+            from: start,
+            to: end
+        )
+    }
+
+    static func categoryIncome(
+        transactions: [FinanceTransaction],
+        from start: Date,
+        to end: Date
+    ) -> [CategorySpending] {
+        categoryBreakdown(
+            transactions: transactions,
+            type: .income,
+            from: start,
+            to: end
+        )
+    }
+
+    private static func categoryBreakdown(
+        transactions: [FinanceTransaction],
+        type: TransactionType,
+        from start: Date,
+        to end: Date
+    ) -> [CategorySpending] {
+        let matchingTransactions = transactions.filter {
+            $0.type == type && $0.date >= start && $0.date <= end
         }
 
-        let grouped = Dictionary(grouping: expenses) { transaction in
+        let grouped = Dictionary(grouping: matchingTransactions) { transaction in
             transaction.category?.id
         }
 

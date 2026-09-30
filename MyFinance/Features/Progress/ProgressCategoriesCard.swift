@@ -4,31 +4,39 @@ import SwiftUI
 struct ProgressCategoriesCard: View {
     let analytics: ProgressAnalytics
     let currencyCode: String
-    let onSelectCategory: (CategorySpending) -> Void
+    let onSelectCategory: (CategorySpending, TransactionType) -> Void
     @AppStorage(AppStorageKeys.amountsHidden) private var amountsHidden = false
+    @State private var selectedFlow: CategoryFlow = .expenses
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             ProgressCardHeader(
-                title: "Poraba po kategorijah",
+                title: selectedFlow.headerTitle,
                 subtitle: analytics.periodTitle
             )
 
-            if analytics.spending.isEmpty {
+            Picker("Vrsta", selection: $selectedFlow) {
+                ForEach(CategoryFlow.allCases) { flow in
+                    Text(flow.title).tag(flow)
+                }
+            }
+            .pickerStyle(.segmented)
+
+            if categoryItems.isEmpty {
                 VStack(spacing: 10) {
                     Image(systemName: "chart.pie")
                         .font(.title2)
                         .foregroundStyle(.secondary)
-                    Text("V izbranem obdobju še ni odhodkov.")
+                    Text(selectedFlow.emptyMessage)
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                 }
                 .frame(maxWidth: .infinity, minHeight: 190)
             } else {
                 ZStack {
-                    Chart(analytics.spending) { item in
+                    Chart(categoryItems) { item in
                         SectorMark(
-                            angle: .value("Poraba", item.amount.doubleValue),
+                            angle: .value(selectedFlow.chartValueLabel, item.amount.doubleValue),
                             innerRadius: .ratio(0.64),
                             angularInset: 2
                         )
@@ -37,10 +45,10 @@ struct ProgressCategoriesCard: View {
                     .chartLegend(.hidden)
 
                     VStack(spacing: 2) {
-                        Text("Odhodki")
+                        Text(selectedFlow.centerTitle)
                             .font(.caption)
                             .foregroundStyle(.secondary)
-                        Text(amountsHidden ? "******" : MoneyFormatter.string(analytics.totalSpending, currencyCode: currencyCode))
+                        Text(amountsHidden ? "******" : MoneyFormatter.string(categoryTotal, currencyCode: currencyCode))
                             .font(.subheadline.weight(.semibold))
                             .monospacedDigit()
                     }
@@ -48,10 +56,10 @@ struct ProgressCategoriesCard: View {
                 .frame(height: 200)
 
                 VStack(spacing: 13) {
-                    ForEach(analytics.spending) { item in
+                    ForEach(categoryItems) { item in
                         if item.categoryID != nil {
                             Button {
-                                onSelectCategory(item)
+                                onSelectCategory(item, selectedFlow.transactionType)
                             } label: {
                                 categoryRow(item, showsDisclosure: true)
                             }
@@ -65,6 +73,24 @@ struct ProgressCategoriesCard: View {
             }
         }
         .progressCardStyle()
+    }
+
+    private var categoryItems: [CategorySpending] {
+        switch selectedFlow {
+        case .expenses:
+            return analytics.spending
+        case .income:
+            return analytics.incomeByCategory
+        }
+    }
+
+    private var categoryTotal: Decimal {
+        switch selectedFlow {
+        case .expenses:
+            return analytics.totalSpending
+        case .income:
+            return analytics.totalIncomeByCategory
+        }
     }
 
     private func categoryRow(_ item: CategorySpending, showsDisclosure: Bool) -> some View {
@@ -117,8 +143,8 @@ struct ProgressCategoriesCard: View {
     }
 
     private func categoryShare(for item: CategorySpending) -> Double {
-        guard analytics.totalSpending > 0 else { return 0 }
-        return item.amount.doubleValue / analytics.totalSpending.doubleValue
+        guard categoryTotal > 0 else { return 0 }
+        return item.amount.doubleValue / categoryTotal.doubleValue
     }
 
     private func categoryColor(for item: CategorySpending) -> Color {
@@ -127,5 +153,49 @@ struct ProgressCategoriesCard: View {
             return Color.gray
         }
         return categoryColor.color
+    }
+}
+
+private enum CategoryFlow: String, CaseIterable, Identifiable, Hashable {
+    case expenses
+    case income
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .expenses: return "Odhodki"
+        case .income: return "Prihodki"
+        }
+    }
+
+    var headerTitle: String {
+        switch self {
+        case .expenses: return "Poraba po kategorijah"
+        case .income: return "Prihodki po kategorijah"
+        }
+    }
+
+    var centerTitle: String { title }
+
+    var chartValueLabel: String {
+        switch self {
+        case .expenses: return "Poraba"
+        case .income: return "Prihodki"
+        }
+    }
+
+    var emptyMessage: String {
+        switch self {
+        case .expenses: return "V izbranem obdobju še ni odhodkov."
+        case .income: return "V izbranem obdobju še ni prihodkov."
+        }
+    }
+
+    var transactionType: TransactionType {
+        switch self {
+        case .expenses: return .expense
+        case .income: return .income
+        }
     }
 }

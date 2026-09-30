@@ -97,11 +97,12 @@ struct ProgressView: View {
                             ProgressCategoriesCard(
                                 analytics: analytics,
                                 currencyCode: baseCurrency
-                            ) { item in
+                            ) { item, transactionType in
                                 guard let categoryID = item.categoryID else { return }
                                 onShowTransactions(
                                     TransactionFilterRequest(
                                         categoryID: categoryID,
+                                        type: transactionType,
                                         startDate: analytics.periodRange.start,
                                         endDate: analytics.periodRange.end,
                                         periodTitle: analytics.periodTitle
