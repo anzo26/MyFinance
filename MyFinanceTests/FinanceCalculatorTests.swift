@@ -509,6 +509,76 @@ final class FinanceCalculatorTests: XCTestCase {
         )
     }
 
+    func testInvestmentAccountSnapshotOverridesEarlierLedgerAndKeepsLaterTransfer() {
+        let checking = Account(
+            name: "TRR",
+            type: .checking,
+            openingBalance: 2_000,
+            createdAt: date(2026, 1, 1, 0)
+        )
+        let investments = Account(
+            name: "Investicije",
+            type: .investments,
+            openingBalance: 500,
+            createdAt: date(2026, 1, 1, 0)
+        )
+        let firstTransfer = FinanceTransaction(
+            type: .transfer,
+            amount: 200,
+            date: date(2026, 1, 10, 12),
+            account: checking,
+            transferAccount: investments
+        )
+        let manualValue = BalanceSnapshot(
+            account: investments,
+            date: date(2026, 1, 20, 12),
+            balance: 760
+        )
+        let laterTransfer = FinanceTransaction(
+            type: .transfer,
+            amount: 100,
+            date: date(2026, 1, 25, 12),
+            account: checking,
+            transferAccount: investments
+        )
+
+        XCTAssertEqual(
+            FinanceCalculator.balance(
+                for: investments,
+                transactions: [firstTransfer, laterTransfer],
+                snapshots: [manualValue],
+                upTo: date(2026, 2, 1, 12),
+                calendar: calendar
+            ),
+            860
+        )
+    }
+
+    func testFutureInvestmentSnapshotDoesNotAffectEarlierBalance() {
+        let investments = Account(
+            name: "Investicije",
+            type: .investments,
+            openingBalance: 500,
+            createdAt: date(2026, 1, 1, 0)
+        )
+        let futureValue = BalanceSnapshot(
+            account: investments,
+            date: date(2026, 2, 1, 12),
+            balance: 900
+        )
+
+        XCTAssertEqual(
+            FinanceCalculator.balance(
+                for: investments,
+                transactions: [],
+                snapshots: [futureValue],
+                upTo: date(2026, 1, 15, 12),
+                calendar: calendar
+            ),
+            500
+        )
+    }
+
     private func date(
         _ year: Int,
         _ month: Int,
@@ -524,6 +594,21 @@ final class FinanceCalculatorTests: XCTestCase {
                 hour: hour
             )
         )!
+    }
+}
+
+final class MoneyFormatterTests: XCTestCase {
+    func testTinyNegativeAmountDoesNotRenderAsNegativeZero() {
+        let value = Decimal(string: "-0.004")!
+        XCTAssertFalse(MoneyFormatter.string(value, currencyCode: "EUR").contains("-"))
+    }
+
+    func testSignedTinyAmountDoesNotRenderAsPositiveOrNegativeZero() {
+        let positive = Decimal(string: "0.004")!
+        let negative = Decimal(string: "-0.004")!
+
+        XCTAssertFalse(MoneyFormatter.signedString(positive, currencyCode: "EUR").hasPrefix("+"))
+        XCTAssertFalse(MoneyFormatter.signedString(negative, currencyCode: "EUR").contains("-"))
     }
 }
 

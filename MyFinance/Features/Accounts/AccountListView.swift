@@ -37,7 +37,8 @@ struct AccountListView: View {
             partial + FinanceCalculator.balance(
                 for: account,
                 transactions: transactions,
-                investmentTransactions: investmentTransactions
+                investmentTransactions: investmentTransactions,
+                snapshots: snapshots
             )
         }
     }
@@ -76,7 +77,8 @@ struct AccountListView: View {
                         AccountRow(
                             account: account,
                             transactions: transactions,
-                            investmentTransactions: investmentTransactions
+                            investmentTransactions: investmentTransactions,
+                            snapshots: snapshots
                         )
                     }
                     .swipeActions(edge: .trailing) {
@@ -105,7 +107,8 @@ struct AccountListView: View {
                             AccountRow(
                             account: account,
                             transactions: transactions,
-                            investmentTransactions: investmentTransactions
+                            investmentTransactions: investmentTransactions,
+                            snapshots: snapshots
                         )
                         }
                         .swipeActions(edge: .trailing) {
@@ -272,16 +275,19 @@ struct AccountRow: View {
     let account: Account
     let transactions: [FinanceTransaction]
     let investmentTransactions: [InvestmentTransaction]
+    let snapshots: [BalanceSnapshot]
     @AppStorage(AppStorageKeys.amountsHidden) private var amountsHidden = false
 
     init(
         account: Account,
         transactions: [FinanceTransaction],
-        investmentTransactions: [InvestmentTransaction] = []
+        investmentTransactions: [InvestmentTransaction] = [],
+        snapshots: [BalanceSnapshot] = []
     ) {
         self.account = account
         self.transactions = transactions
         self.investmentTransactions = investmentTransactions
+        self.snapshots = snapshots
     }
 
     var body: some View {
@@ -307,7 +313,8 @@ struct AccountRow: View {
                 FinanceCalculator.balance(
                     for: account,
                     transactions: transactions,
-                    investmentTransactions: investmentTransactions
+                    investmentTransactions: investmentTransactions,
+                    snapshots: snapshots
                 ),
                 currencyCode: account.currencyCode
             ))

@@ -1,13 +1,11 @@
 import SwiftData
 
-/// The single current SwiftData schema for the in-development V2 app.
+/// The single current SwiftData schema for My Finance V2.
 ///
-/// V2 has not shipped from `main` yet, so the Foundation, Wealth and investment milestones are development steps rather than released
-/// persistence versions. The current milestone adds `HoldingPriceSnapshot`,
-/// `AssetValueSnapshot` and `LiabilityBalanceSnapshot` as additive models, which
-/// SwiftData/Core Data can migrate automatically.
-/// Keeping one current schema avoids staged-schema checksum collisions while
-/// V2 is still being developed.
+/// V2.0.0 shipped with schema 3.3.0. V2.0.1 is a presentation-layer
+/// simplification and intentionally does not change persistence models. The
+/// additive V2 history models remain on the same current schema without a
+/// staged migration plan.
 enum MyFinanceSchema {
     static let version = Schema.Version(3, 3, 0)
 

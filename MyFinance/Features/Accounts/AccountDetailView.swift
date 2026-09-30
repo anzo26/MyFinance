@@ -3,9 +3,15 @@ import SwiftUI
 
 struct AccountDetailView: View {
     let account: Account
+
+    @Environment(\.modelContext) private var modelContext
     @AppStorage(AppStorageKeys.amountsHidden) private var amountsHidden = false
     @Query(sort: \FinanceTransaction.date, order: .reverse) private var allTransactions: [FinanceTransaction]
     @Query(sort: \InvestmentTransaction.date, order: .reverse) private var allInvestmentTransactions: [InvestmentTransaction]
+    @Query(sort: \BalanceSnapshot.date, order: .reverse) private var allSnapshots: [BalanceSnapshot]
+
+    @State private var showValueEditor = false
+    @State private var showTransferEditor = false
 
     private var accountTransactions: [FinanceTransaction] {
         allTransactions.filter {
@@ -19,11 +25,16 @@ struct AccountDetailView: View {
         }
     }
 
+    private var accountSnapshots: [BalanceSnapshot] {
+        allSnapshots.filter { $0.account?.id == account.id }
+    }
+
     private var balance: Decimal {
         FinanceCalculator.balance(
             for: account,
             transactions: allTransactions,
-            investmentTransactions: allInvestmentTransactions
+            investmentTransactions: allInvestmentTransactions,
+            snapshots: allSnapshots
         )
     }
 
@@ -31,11 +42,9 @@ struct AccountDetailView: View {
         List {
             Section {
                 SummaryCard(
-                    title: "Trenutno stanje",
+                    title: account.type == .investments ? "Trenutna vrednost" : "Trenutno stanje",
                     value: amountsHidden ? "******" : MoneyFormatter.string(balance, currencyCode: account.currencyCode),
-                    subtitle: amountsHidden
-                        ? "Začetno stanje: ******"
-                        : "Začetno stanje: \(MoneyFormatter.string(account.openingBalance, currencyCode: account.currencyCode))",
+                    subtitle: summarySubtitle,
                     systemImage: account.type.systemImage,
                     accent: account.displayColor
                 )
@@ -43,44 +52,122 @@ struct AccountDetailView: View {
                 .listRowBackground(Color.clear)
             }
 
-            Section("Transakcije") {
-                if accountTransactions.isEmpty {
-                    Text("Na tem računu še ni običajnih transakcij.")
-                        .foregroundStyle(.secondary)
-                } else {
-                    ForEach(accountTransactions) { transaction in
-                        TransactionRow(transaction: transaction, contextAccount: account)
-                    }
-                }
-            }
-
-            if account.type == .investments || !investmentSettlements.isEmpty {
-                Section {
-                    if investmentSettlements.isEmpty {
-                        Text("Na tem računu še ni poravnanih investicijskih nakupov ali prodaj.")
-                            .foregroundStyle(.secondary)
-                    } else {
-                        ForEach(investmentSettlements) { transaction in
-                            if let holding = transaction.holding {
-                                NavigationLink {
-                                    HoldingDetailView(holding: holding)
-                                } label: {
-                                    settlementRow(transaction)
-                                }
-                            } else {
-                                settlementRow(transaction)
-                            }
-                        }
-                    }
-                } header: {
-                    Text("Investicijske poravnave")
-                } footer: {
-                    Text("Nakupi zmanjšajo cash stanje, prodaje ga povečajo. Ti dogodki niso prihodki ali odhodki in zato ne vplivajo na cash-flow analitiko.")
-                }
+            if account.type == .investments {
+                investmentActionsSection
+                investmentHistorySection
+                transactionSection(title: "Prenosi in transakcije")
+            } else {
+                transactionSection(title: "Transakcije")
+                legacySettlementSection
             }
         }
         .navigationTitle(account.name)
         .navigationBarTitleDisplayMode(.inline)
+        .sheet(isPresented: $showValueEditor) {
+            InvestmentAccountValueEditorView(account: account, currentValue: balance)
+        }
+        .sheet(isPresented: $showTransferEditor) {
+            TransactionEditorView(initialType: .transfer)
+        }
+    }
+
+    private var summarySubtitle: String {
+        if account.type == .investments {
+            guard let latest = accountSnapshots.first else {
+                return "Začetna vrednost: \(amountsHidden ? "******" : MoneyFormatter.string(account.openingBalance, currencyCode: account.currencyCode))"
+            }
+            return "Posodobljeno \(latest.date.formatted(date: .abbreviated, time: .omitted))"
+        }
+
+        return amountsHidden
+            ? "Začetno stanje: ******"
+            : "Začetno stanje: \(MoneyFormatter.string(account.openingBalance, currencyCode: account.currencyCode))"
+    }
+
+    private var investmentActionsSection: some View {
+        Section {
+            HStack(spacing: 12) {
+                Button {
+                    showTransferEditor = true
+                } label: {
+                    Label("Prenesi sredstva", systemImage: "arrow.left.arrow.right")
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.bordered)
+
+                Button {
+                    showValueEditor = true
+                } label: {
+                    Label("Posodobi vrednost", systemImage: "arrow.clockwise")
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.bordered)
+            }
+            .padding(.vertical, 4)
+        } footer: {
+            Text("Vrednost prepiši iz brokerske aplikacije. Posodobitev vrednosti ni prihodek ali odhodek. Prenos med lastnimi računi prav tako ne vpliva na cash-flow.")
+        }
+    }
+
+    private var investmentHistorySection: some View {
+        Section {
+            if accountSnapshots.isEmpty {
+                VStack(alignment: .leading, spacing: 5) {
+                    Text("Še ni posodobitev vrednosti")
+                        .font(.body.weight(.medium))
+                    Text("Ko naslednjič preveriš brokerja, vpiši samo skupno vrednost investicijskega računa.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                .padding(.vertical, 4)
+            } else {
+                ForEach(accountSnapshots.prefix(8)) { snapshot in
+                    HStack {
+                        Text(snapshot.date.formatted(date: .abbreviated, time: .omitted))
+                            .foregroundStyle(.secondary)
+                        Spacer()
+                        Text(amountsHidden ? "******" : MoneyFormatter.string(snapshot.balance, currencyCode: account.currencyCode))
+                            .fontWeight(.semibold)
+                            .monospacedDigit()
+                    }
+                }
+            }
+        } header: {
+            Text("Zgodovina vrednosti")
+        }
+    }
+
+    @ViewBuilder
+    private func transactionSection(title: String) -> some View {
+        Section {
+            if accountTransactions.isEmpty {
+                Text(account.type == .investments
+                    ? "Na tem računu še ni prenosov."
+                    : "Na tem računu še ni običajnih transakcij.")
+                    .foregroundStyle(.secondary)
+            } else {
+                ForEach(accountTransactions) { transaction in
+                    TransactionRow(transaction: transaction, contextAccount: account)
+                }
+            }
+        } header: {
+            Text(title)
+        }
+    }
+
+    @ViewBuilder
+    private var legacySettlementSection: some View {
+        if !investmentSettlements.isEmpty {
+            Section {
+                ForEach(investmentSettlements) { transaction in
+                    settlementRow(transaction)
+                }
+            } header: {
+                Text("Investicijske poravnave")
+            } footer: {
+                Text("Stari investicijski dogodki so ohranjeni zaradi zgodovinske združljivosti.")
+            }
+        }
     }
 
     private func settlementRow(_ transaction: InvestmentTransaction) -> some View {
@@ -114,5 +201,96 @@ struct AccountDetailView: View {
             .monospacedDigit()
         }
         .padding(.vertical, 3)
+    }
+}
+
+private struct InvestmentAccountValueEditorView: View {
+    let account: Account
+
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.modelContext) private var modelContext
+    @Query private var snapshots: [BalanceSnapshot]
+
+    @State private var value: Decimal
+    @State private var date = Date.now
+    @State private var errorMessage: String?
+
+    init(account: Account, currentValue: Decimal) {
+        self.account = account
+        _value = State(initialValue: max(currentValue, 0))
+    }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    TextField("0,00", value: $value, format: .number)
+                        .keyboardType(.decimalPad)
+                    LabeledContent("Valuta", value: account.currencyCode)
+                    DatePicker(
+                        "Vrednost na dan",
+                        selection: $date,
+                        in: Calendar.current.startOfDay(for: account.createdAt)...Date.now,
+                        displayedComponents: .date
+                    )
+                } header: {
+                    Text("Skupna vrednost")
+                } footer: {
+                    Text("Vnesi skupno vrednost, ki jo trenutno vidiš pri brokerju. Ni treba vnašati ETF-jev, količin, cen ali posameznih nakupov.")
+                }
+            }
+            .navigationTitle("Posodobi vrednost")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Prekliči") { dismiss() }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Shrani") { save() }
+                        .disabled(value < 0)
+                }
+            }
+            .alert(
+                "Vrednosti ni mogoče shraniti",
+                isPresented: Binding(
+                    get: { errorMessage != nil },
+                    set: { if !$0 { errorMessage = nil } }
+                )
+            ) {
+                Button("V redu", role: .cancel) { errorMessage = nil }
+            } message: {
+                Text(errorMessage ?? "")
+            }
+        }
+    }
+
+    private func save() {
+        let calendar = Calendar.current
+        let start = calendar.startOfDay(for: date)
+        let end = calendar.date(byAdding: .day, value: 1, to: start)?.addingTimeInterval(-1) ?? date
+        let effectiveDate = min(end, Date.now)
+
+        if let existing = snapshots.first(where: {
+            $0.account?.id == account.id && calendar.isDate($0.date, inSameDayAs: effectiveDate)
+        }) {
+            existing.balance = value
+            existing.date = effectiveDate
+        } else {
+            modelContext.insert(
+                BalanceSnapshot(
+                    account: account,
+                    date: effectiveDate,
+                    balance: value
+                )
+            )
+        }
+
+        do {
+            try modelContext.save()
+            dismiss()
+        } catch {
+            modelContext.rollback()
+            errorMessage = "Shranjevanje ni uspelo: \(error.localizedDescription)"
+        }
     }
 }

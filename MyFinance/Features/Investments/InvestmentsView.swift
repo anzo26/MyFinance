@@ -14,7 +14,7 @@ struct InvestmentsView: View {
             switch self {
             case .open: return "Odprte"
             case .closed: return "Zaprte"
-            case .archived: return "Arhiv."
+            case .archived: return "Arhivirane"
             }
         }
     }
@@ -31,17 +31,8 @@ struct InvestmentsView: View {
             switch self {
             case .marketValue: return "Vrednost"
             case .returnPercentage: return "Donos"
-            case .profitLoss: return "P&L"
+            case .profitLoss: return "Dobiček / izguba"
             case .name: return "Ime"
-            }
-        }
-
-        var systemImage: String {
-            switch self {
-            case .marketValue: return "eurosign.circle"
-            case .returnPercentage: return "percent"
-            case .profitLoss: return "arrow.up.arrow.down"
-            case .name: return "textformat"
             }
         }
     }
@@ -83,17 +74,13 @@ struct InvestmentsView: View {
             }
 
             guard matchesStatus else { return false }
-            guard !searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return true }
+            let trimmedQuery = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !trimmedQuery.isEmpty else { return true }
 
-            let query = searchText.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: .current)
-            let searchableText = [
-                holding.name,
-                holding.symbol,
-                holding.type.title,
-                holding.account?.name ?? ""
-            ]
-            .joined(separator: " ")
-            .folding(options: [.diacriticInsensitive, .caseInsensitive], locale: .current)
+            let query = trimmedQuery.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: .current)
+            let searchableText = [holding.name, holding.symbol, holding.type.title]
+                .joined(separator: " ")
+                .folding(options: [.diacriticInsensitive, .caseInsensitive], locale: .current)
 
             return searchableText.contains(query)
         }
@@ -108,16 +95,6 @@ struct InvestmentsView: View {
         return List {
             Section {
                 portfolioHeader(snapshot)
-            }
-
-            Section {
-                Picker("Prikaz", selection: $selectedFilter) {
-                    ForEach(PositionFilter.allCases) { filter in
-                        Text(filter.title).tag(filter)
-                    }
-                }
-                .pickerStyle(.segmented)
-                .accessibilityLabel("Filter pozicij")
             }
 
             Section {
@@ -139,28 +116,43 @@ struct InvestmentsView: View {
                     }
                 }
             }
-
-            Section {
-                Label("Cene se vnašajo ročno in so vedno v osnovni valuti aplikacije. Analitika temelji na zadnjih vnesenih cenah in zgodovini nakupov/prodaj.", systemImage: "info.circle")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
         }
         .navigationTitle("Investicije")
-        .searchable(text: $searchText, prompt: "Ime, simbol, vrsta ali račun")
+        .searchable(text: $searchText, prompt: "Ime ali ticker")
         .toolbar {
             ToolbarItemGroup(placement: .topBarTrailing) {
                 Menu {
-                    Picker("Razvrsti po", selection: $selectedSort) {
+                    Menu("Prikaz") {
+                        ForEach(PositionFilter.allCases) { filter in
+                            Button {
+                                selectedFilter = filter
+                            } label: {
+                                if selectedFilter == filter {
+                                    Label(filter.title, systemImage: "checkmark")
+                                } else {
+                                    Text(filter.title)
+                                }
+                            }
+                        }
+                    }
+
+                    Menu("Razvrsti") {
                         ForEach(PositionSort.allCases) { sort in
-                            Label(sort.title, systemImage: sort.systemImage)
-                                .tag(sort)
+                            Button {
+                                selectedSort = sort
+                            } label: {
+                                if selectedSort == sort {
+                                    Label(sort.title, systemImage: "checkmark")
+                                } else {
+                                    Text(sort.title)
+                                }
+                            }
                         }
                     }
                 } label: {
-                    Image(systemName: "arrow.up.arrow.down.circle")
+                    Image(systemName: "slider.horizontal.3")
                 }
-                .accessibilityLabel("Razvrsti pozicije")
+                .accessibilityLabel("Prikaz in razvrščanje")
 
                 Button {
                     showNewHolding = true
@@ -188,7 +180,7 @@ struct InvestmentsView: View {
                 holdingToDelete = nil
             }
         } message: {
-            Text("Pozicija, njena zgodovina nakupov/prodaj in vse shranjene cenitve bodo trajno izbrisane. Tega koraka ni mogoče razveljaviti.")
+            Text("Pozicija, njeni nakupi/prodaje in shranjene cenitve bodo trajno izbrisani.")
         }
         .alert(
             "Spremembe ni mogoče shraniti",
@@ -205,48 +197,54 @@ struct InvestmentsView: View {
 
     private func portfolioHeader(_ snapshot: InvestmentAnalyticsSnapshot?) -> some View {
         VStack(alignment: .leading, spacing: 14) {
-            HStack(alignment: .firstTextBaseline) {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("Vrednost portfelja")
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(.secondary)
-                    Text(protectedMoney(snapshot?.marketValue ?? 0))
-                        .font(.title2.bold())
-                        .monospacedDigit()
-                }
-
-                Spacer()
-
-                if let analytics = snapshot {
-                    VStack(alignment: .trailing, spacing: 3) {
-                        Text("Skupni P&L")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                        Text(protectedSignedMoney(analytics.totalProfitLoss))
-                            .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(amountsHidden ? Color.secondary : profitLossColor(analytics.totalProfitLoss))
-                            .monospacedDigit()
-                        if !amountsHidden, let percentage = analytics.totalReturnPercentage {
-                            Text(signedPercentage(percentage))
-                                .font(.caption.weight(.semibold))
-                                .foregroundStyle(profitLossColor(analytics.totalProfitLoss))
-                                .monospacedDigit()
-                        }
-                    }
-                }
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Vrednost portfelja")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                Text(protectedMoney(snapshot?.marketValue ?? 0))
+                    .font(.title2.bold())
+                    .monospacedDigit()
             }
 
-            Divider()
+            HStack(alignment: .top, spacing: 18) {
+                compactMetric(
+                    "Vloženo",
+                    value: protectedMoney(snapshot?.remainingCostBasis ?? 0)
+                )
 
-            HStack(spacing: 18) {
-                compactMetric("Vloženi kapital", value: protectedMoney(snapshot?.remainingCostBasis ?? 0))
-                compactMetric("Odprte pozicije", value: "\(snapshot?.openPositionCount ?? 0)")
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("Donos")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+
+                    if amountsHidden {
+                        Text("******")
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(.secondary)
+                    } else if let snapshot {
+                        HStack(spacing: 5) {
+                            Text(MoneyFormatter.signedString(snapshot.totalProfitLoss, currencyCode: baseCurrency))
+                            if let percentage = snapshot.totalReturnPercentage {
+                                Text("(\(signedPercentage(percentage)))")
+                                    .font(.caption)
+                            }
+                        }
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(profitLossColor(snapshot.totalProfitLoss))
+                        .monospacedDigit()
+                    } else {
+                        Text("—")
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
 
             NavigationLink {
                 PortfolioAnalyticsView()
             } label: {
-                Label("Odpri analitiko portfelja", systemImage: "chart.pie.fill")
+                Label("Analitika portfelja", systemImage: "chart.pie.fill")
                     .font(.subheadline.weight(.semibold))
             }
         }
@@ -258,34 +256,34 @@ struct InvestmentsView: View {
         if holdings.isEmpty {
             emptyRow(
                 systemImage: "chart.line.uptrend.xyaxis",
-                title: "Portfelj je prazen",
-                message: "Dodaj prvo investicijo in izberi, ali že obstaja ali gre za nov nakup."
+                title: "Dodaj prvo investicijo",
+                message: "Vpiši količino, vloženi znesek in trenutno vrednost. Ostalo izračuna My Finance."
             )
         } else if !searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             emptyRow(
                 systemImage: "magnifyingglass",
                 title: "Ni zadetkov",
-                message: "Poskusi drugo ime, simbol, vrsto investicije ali račun."
+                message: "Poskusi drugo ime ali ticker."
             )
         } else {
             switch selectedFilter {
             case .open:
                 emptyRow(
                     systemImage: "chart.line.uptrend.xyaxis",
-                    title: "Ni odprtih pozicij",
-                    message: "Zaprte in arhivirane pozicije lahko odpreš z zgornjim filtrom."
+                    title: "Ni odprtih investicij",
+                    message: "Zaprte ali arhivirane investicije so na voljo v meniju zgoraj."
                 )
             case .closed:
                 emptyRow(
                     systemImage: "checkmark.circle",
-                    title: "Ni zaprtih pozicij",
-                    message: "Pozicija je zaprta, ko je njena izračunana količina enaka 0."
+                    title: "Ni zaprtih investicij",
+                    message: "Zaprta investicija ima količino 0."
                 )
             case .archived:
                 emptyRow(
                     systemImage: "archivebox",
-                    title: "Ni arhiviranih pozicij",
-                    message: "Zaprto pozicijo lahko arhiviraš iz njenega menija."
+                    title: "Ni arhiviranih investicij",
+                    message: "Zaprto investicijo lahko arhiviraš iz njenega menija."
                 )
             }
         }
@@ -293,9 +291,9 @@ struct InvestmentsView: View {
 
     private var sectionTitle: String {
         switch selectedFilter {
-        case .open: return "Odprte pozicije"
-        case .closed: return "Zaprte pozicije"
-        case .archived: return "Arhivirane pozicije"
+        case .open: return "Pozicije"
+        case .closed: return "Zaprte"
+        case .archived: return "Arhivirane"
         }
     }
 
@@ -359,9 +357,17 @@ struct InvestmentsView: View {
                 .background(.indigo.opacity(0.12), in: RoundedRectangle(cornerRadius: 11, style: .continuous))
 
             VStack(alignment: .leading, spacing: 3) {
-                Text(holding.symbol.isEmpty ? holding.name : holding.symbol)
-                    .font(.body.weight(.medium))
-                    .foregroundStyle(.primary)
+                HStack(spacing: 5) {
+                    Text(holding.symbol.isEmpty ? holding.name : holding.symbol)
+                        .font(.body.weight(.medium))
+                        .foregroundStyle(.primary)
+                    if snapshot?.position(id: holding.id)?.isPriceStale == true {
+                        Image(systemName: "clock.badge.exclamationmark")
+                            .font(.caption)
+                            .foregroundStyle(.orange)
+                    }
+                }
+
                 Text(positionSubtitle(holding, snapshot: snapshot))
                     .font(.caption)
                     .foregroundStyle(.secondary)
@@ -405,18 +411,13 @@ struct InvestmentsView: View {
         _ holding: Holding,
         snapshot: InvestmentAnalyticsSnapshot?
     ) -> String {
-        var parts: [String] = [holding.name]
-        if let item = snapshot?.position(id: holding.id), !amountsHidden {
-            if item.status == .open {
-                parts.append("\(quantityString(item.quantity)) enot")
-            }
-            if item.isPriceStale {
-                parts.append("cena \(item.priceAgeDays) dni")
-            }
+        var parts: [String] = []
+        if !holding.symbol.isEmpty { parts.append(holding.name) }
+        if let item = snapshot?.position(id: holding.id), item.status == .open, !amountsHidden {
+            parts.append("\(quantityString(item.quantity)) enot")
         }
-        if let accountName = holding.account?.name { parts.append(accountName) }
         if !holding.isIncludedInNetWorth { parts.append("ni v neto premoženju") }
-        return parts.joined(separator: " · ")
+        return parts.isEmpty ? holding.type.title : parts.joined(separator: " · ")
     }
 
     private func positionSort(
@@ -500,10 +501,6 @@ struct InvestmentsView: View {
 
     private func protectedMoney(_ value: Decimal) -> String {
         amountsHidden ? "******" : MoneyFormatter.string(value, currencyCode: baseCurrency)
-    }
-
-    private func protectedSignedMoney(_ value: Decimal) -> String {
-        amountsHidden ? "******" : MoneyFormatter.signedString(value, currencyCode: baseCurrency)
     }
 
     private func quantityString(_ value: Decimal) -> String {

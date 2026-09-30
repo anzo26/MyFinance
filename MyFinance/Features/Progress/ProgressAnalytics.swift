@@ -6,6 +6,7 @@ final class ProgressAnalytics {
     let investmentTransactions: [InvestmentTransaction]
     let holdings: [Holding]
     let priceSnapshots: [HoldingPriceSnapshot]
+    let balanceSnapshots: [BalanceSnapshot]
     let assets: [Asset]
     let liabilities: [Liability]
     let assetValueSnapshots: [AssetValueSnapshot]
@@ -22,6 +23,7 @@ final class ProgressAnalytics {
         investmentTransactions: [InvestmentTransaction] = [],
         holdings: [Holding] = [],
         priceSnapshots: [HoldingPriceSnapshot] = [],
+        balanceSnapshots: [BalanceSnapshot] = [],
         assets: [Asset] = [],
         liabilities: [Liability] = [],
         assetValueSnapshots: [AssetValueSnapshot] = [],
@@ -37,6 +39,7 @@ final class ProgressAnalytics {
         self.investmentTransactions = investmentTransactions
         self.holdings = holdings
         self.priceSnapshots = priceSnapshots
+        self.balanceSnapshots = balanceSnapshots
         self.assets = assets
         self.liabilities = liabilities
         self.assetValueSnapshots = assetValueSnapshots
@@ -82,6 +85,7 @@ final class ProgressAnalytics {
         holdings: holdings,
         investmentTransactions: investmentTransactions,
         priceSnapshots: priceSnapshots,
+        balanceSnapshots: balanceSnapshots,
         assetValueSnapshots: assetValueSnapshots,
         liabilityBalanceSnapshots: liabilityBalanceSnapshots,
         asOf: periodRange.end,
@@ -100,6 +104,7 @@ final class ProgressAnalytics {
             holdings: holdings,
             investmentTransactions: investmentTransactions,
             priceSnapshots: priceSnapshots,
+            balanceSnapshots: balanceSnapshots,
             assetValueSnapshots: assetValueSnapshots,
             liabilityBalanceSnapshots: liabilityBalanceSnapshots,
             asOf: periodRange.start.addingTimeInterval(-1),
@@ -271,6 +276,7 @@ final class ProgressAnalytics {
             holdings: holdings,
             investmentTransactions: investmentTransactions,
             priceSnapshots: priceSnapshots,
+            balanceSnapshots: balanceSnapshots,
             assets: assets,
             liabilities: liabilities,
             assetValueSnapshots: assetValueSnapshots,
@@ -382,6 +388,7 @@ final class ProgressAnalytics {
             holdings: holdings,
             investmentTransactions: investmentTransactions,
             priceSnapshots: priceSnapshots,
+            balanceSnapshots: balanceSnapshots,
             assetValueSnapshots: assetValueSnapshots,
             liabilityBalanceSnapshots: liabilityBalanceSnapshots,
             asOf: date,

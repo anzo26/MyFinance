@@ -2,6 +2,58 @@ import XCTest
 @testable import MyFinance
 
 final class InvestmentCalculatorTests: XCTestCase {
+    func testUnitPriceDerivesPriceFromTotalValue() {
+        XCTAssertEqual(
+            InvestmentCalculator.unitPrice(totalValue: 1_200, quantity: 10),
+            120
+        )
+        XCTAssertNil(InvestmentCalculator.unitPrice(totalValue: 0, quantity: 10))
+        XCTAssertNil(InvestmentCalculator.unitPrice(totalValue: 100, quantity: 0))
+    }
+
+    func testExecutionPriceForBuyUsesTotalPaidIncludingFee() {
+        XCTAssertEqual(
+            InvestmentCalculator.executionPrice(
+                type: .buy,
+                cashAmount: 1_005,
+                quantity: 10,
+                fee: 5
+            ),
+            100
+        )
+    }
+
+    func testExecutionPriceForSellUsesNetAmountAfterFee() {
+        XCTAssertEqual(
+            InvestmentCalculator.executionPrice(
+                type: .sell,
+                cashAmount: 475,
+                quantity: 4,
+                fee: 5
+            ),
+            120
+        )
+    }
+
+    func testExecutionPriceRejectsInvalidSimplifiedInput() {
+        XCTAssertNil(
+            InvestmentCalculator.executionPrice(
+                type: .buy,
+                cashAmount: 5,
+                quantity: 1,
+                fee: 5
+            )
+        )
+        XCTAssertNil(
+            InvestmentCalculator.executionPrice(
+                type: .buy,
+                cashAmount: 100,
+                quantity: 0,
+                fee: 0
+            )
+        )
+    }
+
     func testSingleBuyCalculatesQuantityCostBasisAndMarketValue() throws {
         let holding = Holding(
             name: "Vanguard FTSE All-World",

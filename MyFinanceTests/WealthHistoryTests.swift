@@ -126,6 +126,71 @@ final class WealthHistoryTests: XCTestCase {
         XCTAssertEqual(result.netWorth, 1_045)
     }
 
+    func testSimpleInvestmentAccountSnapshotFeedsHistoricalNetWorth() {
+        let checking = Account(
+            name: "TRR",
+            type: .checking,
+            openingBalance: 1_000,
+            createdAt: date(2026, 1, 1)
+        )
+        let investments = Account(
+            name: "Investicije",
+            type: .investments,
+            openingBalance: 500,
+            createdAt: date(2026, 1, 1)
+        )
+        let transfer = FinanceTransaction(
+            type: .transfer,
+            amount: 100,
+            date: date(2026, 1, 10),
+            account: checking,
+            transferAccount: investments
+        )
+        let manualValue = BalanceSnapshot(
+            account: investments,
+            date: date(2026, 2, 1),
+            balance: 650
+        )
+
+        let before = WealthHistory.snapshot(
+            accounts: [checking, investments],
+            financeTransactions: [transfer],
+            assets: [],
+            liabilities: [],
+            holdings: [],
+            investmentTransactions: [],
+            priceSnapshots: [],
+            balanceSnapshots: [manualValue],
+            assetValueSnapshots: [],
+            liabilityBalanceSnapshots: [],
+            asOf: date(2026, 1, 20),
+            calendar: utcCalendar
+        )
+        let after = WealthHistory.snapshot(
+            accounts: [checking, investments],
+            financeTransactions: [transfer],
+            assets: [],
+            liabilities: [],
+            holdings: [],
+            investmentTransactions: [],
+            priceSnapshots: [],
+            balanceSnapshots: [manualValue],
+            assetValueSnapshots: [],
+            liabilityBalanceSnapshots: [],
+            asOf: date(2026, 2, 2),
+            calendar: utcCalendar
+        )
+
+        XCTAssertEqual(before.accountNetValue, 900)
+        XCTAssertEqual(before.investmentValue, 600)
+        XCTAssertEqual(before.netWorth, 1_500)
+
+        XCTAssertEqual(after.accountNetValue, 900)
+        XCTAssertEqual(after.investmentValue, 650)
+        XCTAssertEqual(after.netWorth, 1_550)
+        XCTAssertTrue(after.isComplete)
+    }
+
     func testEarliestRelevantDateIncludesManualWealthHistory() {
         let asset = Asset(name: "Stanovanje", type: .realEstate, currentValue: 200_000, createdAt: date(2025, 1, 1))
         let snapshot = AssetValueSnapshot(value: 150_000, date: date(2020, 1, 1), asset: asset)

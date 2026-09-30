@@ -1,4 +1,4 @@
-# Dokumentacija — My Finance V2.0
+# Dokumentacija — My Finance V2
 
 `README.md` v korenu je glavni vstopni dokument. Ta mapa vsebuje podrobnosti po področjih.
 
@@ -14,6 +14,9 @@
 | `V2_PORTFOLIO_ANALYTICS.md` | portfolio summary, allocation, ranking in concentration |
 | `V2_HISTORICAL_VALUATION.md` | zgodovina cen, portfolio history in Backup V8 |
 | `V2_FULL_NET_WORTH_HISTORY.md` | Asset/Liability history, full net-worth trend, schema 3.3.0 in Backup V9 |
+| `V2_0_1_INVESTMENT_UX.md` | preprost investicijski račun, BalanceSnapshot zgodovina in legacy kompatibilnost |
+| `V2_0_1_RELEASE_READINESS.md` | V2.0.1 build/device/backup release gate |
+| `RELEASE_NOTES_V2_0_1.md` | uporabniški povzetek izdaje V2.0.1 |
 | `V2_RELEASE_READINESS.md` | release gate in device QA |
 | `V2_RELEASE_PROCEDURE.md` | končni Git/Xcode postopek za `develop -> main` in tag `v2.0.0` |
 | `RELEASE_NOTES_V2.md` | uporabniški povzetek izdaje V2.0.0 |

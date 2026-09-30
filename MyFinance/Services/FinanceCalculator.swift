@@ -31,6 +31,7 @@ enum FinanceCalculator {
         for account: Account,
         transactions: [FinanceTransaction],
         investmentTransactions: [InvestmentTransaction] = [],
+        snapshots: [BalanceSnapshot] = [],
         upTo date: Date? = nil,
         excludingInvestmentTransactionID: UUID? = nil,
         calendar: Calendar = .current
@@ -40,32 +41,35 @@ enum FinanceCalculator {
 
         guard cutoff >= accountStart else { return 0 }
 
-        var result = account.openingBalance
+        let latestSnapshot: BalanceSnapshot?
+        if account.type == .investments {
+            latestSnapshot = snapshots
+                .filter {
+                    $0.account?.id == account.id
+                        && $0.date >= accountStart
+                        && $0.date <= cutoff
+                }
+                .max { $0.date < $1.date }
+        } else {
+            latestSnapshot = nil
+        }
 
-        for transaction in transactions where transaction.date >= accountStart && transaction.date <= cutoff {
-            switch transaction.type {
-            case .income:
-                if transaction.account?.id == account.id {
-                    result += transaction.amount
-                }
-            case .expense:
-                if transaction.account?.id == account.id {
-                    result -= transaction.amount
-                }
-            case .transfer:
-                if transaction.account?.id == account.id {
-                    result -= transaction.amount
-                }
-                if transaction.transferAccount?.id == account.id {
-                    result += transaction.amount
-                }
-            }
+        var result = latestSnapshot?.balance ?? account.openingBalance
+        let ledgerStart = latestSnapshot?.date
+
+        for transaction in transactions where
+            transaction.date >= accountStart
+                && transaction.date <= cutoff
+                && (ledgerStart == nil || transaction.date > ledgerStart!)
+        {
+            result += transactionImpact(transaction, for: account)
         }
 
         for transaction in investmentTransactions where
             transaction.id != excludingInvestmentTransactionID
                 && transaction.date >= accountStart
                 && transaction.date <= cutoff
+                && (ledgerStart == nil || transaction.date > ledgerStart!)
                 && transaction.account?.id == account.id
                 && transaction.settlementMode == .cashAccount
         {
@@ -79,6 +83,7 @@ enum FinanceCalculator {
         accounts: [Account],
         transactions: [FinanceTransaction],
         investmentTransactions: [InvestmentTransaction] = [],
+        snapshots: [BalanceSnapshot] = [],
         upTo date: Date? = nil,
         includeArchived: Bool = true,
         calendar: Calendar = .current
@@ -90,10 +95,41 @@ enum FinanceCalculator {
                     for: account,
                     transactions: transactions,
                     investmentTransactions: investmentTransactions,
+                    snapshots: snapshots,
                     upTo: date,
                     calendar: calendar
                 )
             }
+    }
+
+    static func investmentAccountHasManualValue(
+        _ account: Account,
+        snapshots: [BalanceSnapshot],
+        upTo date: Date = .now
+    ) -> Bool {
+        guard account.type == .investments else { return false }
+        return snapshots.contains { $0.account?.id == account.id && $0.date <= date }
+    }
+
+    private static func transactionImpact(
+        _ transaction: FinanceTransaction,
+        for account: Account
+    ) -> Decimal {
+        switch transaction.type {
+        case .income:
+            return transaction.account?.id == account.id ? transaction.amount : 0
+        case .expense:
+            return transaction.account?.id == account.id ? -transaction.amount : 0
+        case .transfer:
+            var result: Decimal = 0
+            if transaction.account?.id == account.id {
+                result -= transaction.amount
+            }
+            if transaction.transferAccount?.id == account.id {
+                result += transaction.amount
+            }
+            return result
+        }
     }
 
     static func incomeAndExpenses(

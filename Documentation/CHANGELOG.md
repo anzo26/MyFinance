@@ -1,5 +1,26 @@
 # Changelog
 
+## 2.0.1 — 2026-09-21
+
+### Changed
+
+- investicije so poenostavljene na navaden račun vrste `Investicije`,
+- uporabnik vnese samo začetno oziroma trenutno skupno vrednost, ki jo vidi pri brokerju,
+- `Posodobi vrednost` uporablja obstoječi `BalanceSnapshot` in ne ustvarja prihodka ali odhodka,
+- prenosi na investicijski račun ostanejo običajni prenosi med lastnimi računi,
+- stari Holdings/Buy/Sell/portfolio UI je odstranjen iz uporabniške navigacije,
+- legacy investicijski modeli in izračuni ostanejo v projektu zaradi kompatibilnosti obstoječih baz in backupov,
+- ob prvi ročni posodobitvi starega investicijskega računa se net worth preklopi na preprost account-value model brez dvojnega štetja holdings,
+- centralni `MoneyFormatter` normalizira prikazno ničlo, zato se `-0,00` ne prikazuje več.
+
+### Compatibility
+
+- SwiftData schema ostaja `3.3.0`,
+- Backup ostaja `V9`; `BalanceSnapshot` je že del backup formata,
+- restore V1–V9 ostaja podprt,
+- Marketing Version ostaja `2.0.1`, Build `4`,
+- release gate je razširjen na 140 unit testov.
+
 ## 2.0.0 — 2026-09-02
 
 ### Added

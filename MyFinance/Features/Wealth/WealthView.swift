@@ -17,6 +17,7 @@ struct WealthView: View {
     @Query(sort: [SortDescriptor(\Holding.sortOrder), SortDescriptor(\Holding.createdAt)])
     private var holdings: [Holding]
     @Query private var investmentTransactions: [InvestmentTransaction]
+    @Query private var balanceSnapshots: [BalanceSnapshot]
     @Query private var assetValueSnapshots: [AssetValueSnapshot]
     @Query private var liabilityBalanceSnapshots: [LiabilityBalanceSnapshot]
 
@@ -27,6 +28,10 @@ struct WealthView: View {
     @State private var assetToDelete: Asset?
     @State private var liabilityToDelete: Liability?
     @State private var persistenceErrorMessage: String?
+
+    private var activeInvestmentAccounts: [Account] {
+        accounts.filter { !$0.isArchived && $0.type == .investments }
+    }
 
     private var activeAssets: [Asset] { assets.filter { !$0.isArchived } }
     private var archivedAssets: [Asset] { assets.filter(\.isArchived) }
@@ -40,7 +45,8 @@ struct WealthView: View {
             assets: assets,
             liabilities: liabilities,
             holdings: holdings,
-            investmentTransactions: investmentTransactions
+            investmentTransactions: investmentTransactions,
+            balanceSnapshots: balanceSnapshots
         )
     }
 
@@ -78,32 +84,50 @@ struct WealthView: View {
             }
 
             Section {
-                NavigationLink {
-                    InvestmentsView()
-                } label: {
-                    HStack(spacing: 12) {
-                        itemIcon("chart.line.uptrend.xyaxis", tint: .indigo)
+                if activeInvestmentAccounts.isEmpty {
+                    emptyRow(
+                        systemImage: "chart.line.uptrend.xyaxis",
+                        title: "Ni investicijskega računa",
+                        message: "V Računih dodaj račun vrste Investicije in vpisuj samo njegovo skupno trenutno vrednost."
+                    )
+                } else {
+                    ForEach(activeInvestmentAccounts) { account in
+                        NavigationLink {
+                            AccountDetailView(account: account)
+                        } label: {
+                            HStack(spacing: 12) {
+                                itemIcon(account.type.systemImage, tint: .indigo)
 
-                        VStack(alignment: .leading, spacing: 3) {
-                            Text("Investicije")
-                                .font(.body.weight(.medium))
+                                VStack(alignment: .leading, spacing: 3) {
+                                    Text(account.name)
+                                        .font(.body.weight(.medium))
+                                        .foregroundStyle(.primary)
+                                    Text("Investicijski račun")
+                                        .font(.caption)
+                                        .foregroundStyle(.secondary)
+                                }
+
+                                Spacer(minLength: 12)
+
+                                Text(protectedMoney(
+                                    FinanceCalculator.balance(
+                                        for: account,
+                                        transactions: transactions,
+                                        investmentTransactions: investmentTransactions,
+                                        snapshots: balanceSnapshots
+                                    ),
+                                    currencyCode: account.currencyCode
+                                ))
+                                .font(.body.weight(.semibold))
                                 .foregroundStyle(.primary)
-                            Text(investmentSubtitle)
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
+                                .monospacedDigit()
+                            }
+                            .padding(.vertical, 3)
                         }
-
-                        Spacer(minLength: 12)
-
-                        Text(protectedMoney(summary.investmentValue))
-                            .font(.body.weight(.semibold))
-                            .foregroundStyle(.primary)
-                            .monospacedDigit()
                     }
-                    .padding(.vertical, 3)
                 }
             } header: {
-                Text("Portfelj")
+                Text("Investicije")
             }
 
             Section {
@@ -379,12 +403,6 @@ struct WealthView: View {
         }
         if !liability.isIncludedInNetWorth { parts.append("ni v neto premoženju") }
         return parts.joined(separator: " · ")
-    }
-
-    private var investmentSubtitle: String {
-        let activeCount = holdings.filter { !$0.isArchived }.count
-        if activeCount == 0 { return "Dodaj delnice, ETF-je, kripto ali sklade" }
-        return activeCount == 1 ? "1 pozicija" : "\(activeCount) pozicij"
     }
 
     private func protectedMoney(_ value: Decimal, currencyCode: String? = nil) -> String {

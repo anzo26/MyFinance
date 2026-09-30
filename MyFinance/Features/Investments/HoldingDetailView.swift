@@ -25,6 +25,7 @@ struct HoldingDetailView: View {
     @State private var showSell = false
     @State private var showPriceEditor = false
     @State private var showHoldingEditor = false
+    @State private var showDetails = false
     @State private var editingTransaction: InvestmentTransaction?
     @State private var transactionToDelete: InvestmentTransaction?
     @State private var persistenceErrorMessage: String?
@@ -74,50 +75,79 @@ struct HoldingDetailView: View {
             }
 
             if let summary {
-                Section("Pozicija") {
-                    metricRow("Količina", value: protectedQuantity(summary.quantity))
-                    metricRow("Povprečna nabavna cena", value: protectedMoney(summary.averageCostPerUnit))
-                    metricRow("Vloženi kapital", value: protectedMoney(summary.remainingCostBasis))
-                    metricRow("Tržna vrednost", value: protectedMoney(summary.marketValue), emphasized: true)
-                    if let weight = positionAnalytics?.portfolioWeightPercentage,
-                       positionAnalytics?.status == .open {
-                        metricRow("Delež portfelja", value: protectedPercentage(weight))
+                Section {
+                    HStack(alignment: .top, spacing: 18) {
+                        compactMetric("Vloženo", value: protectedMoney(summary.remainingCostBasis))
+                        compactMetric("Količina", value: protectedQuantity(summary.quantity))
                     }
                 }
 
-                Section("Donos") {
-                    profitLossRow(
-                        "Skupni P&L",
-                        value: summary.totalProfitLoss,
-                        percentage: positionAnalytics?.returnPercentage,
-                        emphasized: true
-                    )
-                    profitLossRow(
-                        "Nerealizirano",
-                        value: summary.unrealizedProfitLoss,
-                        percentage: summary.unrealizedReturnPercentage
-                    )
-                    profitLossRow("Realizirano", value: summary.realizedProfitLoss)
-                    metricRow("Provizije skupaj", value: protectedMoney(summary.totalFees))
-                }
+                Section {
+                    HStack(spacing: 12) {
+                        Button {
+                            showBuy = true
+                        } label: {
+                            Label("Dodaj nakup", systemImage: "plus.circle.fill")
+                                .frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(.borderedProminent)
 
-                Section("Vrednotenje") {
-                    metricRow("Trenutna cena", value: protectedMoney(holding.currentPrice))
-                    metricRow("Posodobljeno", value: priceUpdatedText)
+                        Button {
+                            showSell = true
+                        } label: {
+                            Label("Prodaj", systemImage: "minus.circle")
+                                .frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(.bordered)
+                        .disabled(summary.quantity <= 0)
+                    }
+                    .padding(.vertical, 3)
 
-                    NavigationLink {
-                        HoldingPriceHistoryView(holding: holding)
+                    Button {
+                        showPriceEditor = true
                     } label: {
-                        Label("Zgodovina cen", systemImage: "chart.xyaxis.line")
+                        Label("Posodobi vrednost", systemImage: "arrow.triangle.2.circlepath")
                     }
 
                     if positionAnalytics?.isPriceStale == true {
                         Label(
-                            "Cena je starejša od \(InvestmentAnalytics.stalePriceThresholdDays) dni. Posodobi jo za bolj aktualno analitiko.",
+                            "Vrednost ni bila posodobljena več kot \(InvestmentAnalytics.stalePriceThresholdDays) dni.",
                             systemImage: "clock.badge.exclamationmark"
                         )
                         .font(.caption)
                         .foregroundStyle(.orange)
+                    }
+                } footer: {
+                    Text("Za običajen vnos potrebuješ samo količino in skupni znesek. My Finance ostalo izračuna sam.")
+                }
+
+                Section {
+                    DisclosureGroup(isExpanded: $showDetails) {
+                        metricRow("Povprečna nabavna cena", value: protectedMoney(summary.averageCostPerUnit))
+                        metricRow("Trenutna cena na enoto", value: protectedMoney(holding.currentPrice))
+
+                        if let weight = positionAnalytics?.portfolioWeightPercentage,
+                           positionAnalytics?.status == .open {
+                            metricRow("Delež portfelja", value: protectedPercentage(weight))
+                        }
+
+                        profitLossRow("Nerealizirano", value: summary.unrealizedProfitLoss)
+                        profitLossRow("Realizirano", value: summary.realizedProfitLoss)
+                        metricRow("Provizije skupaj", value: protectedMoney(summary.totalFees))
+
+                        if let accountName = holding.account?.name {
+                            metricRow("Broker / račun", value: accountName)
+                        }
+
+                        metricRow("Vrednost posodobljena", value: priceUpdatedText)
+
+                        NavigationLink {
+                            HoldingPriceHistoryView(holding: holding)
+                        } label: {
+                            Label("Zgodovina vrednosti", systemImage: "chart.xyaxis.line")
+                        }
+                    } label: {
+                        Label("Več podrobnosti", systemImage: "info.circle")
                     }
                 }
             } else {
@@ -130,41 +160,9 @@ struct HoldingDetailView: View {
                 }
             }
 
-            Section {
-                HStack(spacing: 12) {
-                    Button {
-                        showBuy = true
-                    } label: {
-                        Label("Nakup", systemImage: "arrow.down.left")
-                            .frame(maxWidth: .infinity)
-                    }
-                    .buttonStyle(.borderedProminent)
-
-                    Button {
-                        showSell = true
-                    } label: {
-                        Label("Prodaja", systemImage: "arrow.up.right")
-                            .frame(maxWidth: .infinity)
-                    }
-                    .buttonStyle(.bordered)
-                    .disabled((summary?.quantity ?? 0) <= 0)
-                }
-                .padding(.vertical, 4)
-
-                Button {
-                    showPriceEditor = true
-                } label: {
-                    Label("Dodaj / posodobi ceno", systemImage: "arrow.triangle.2.circlepath")
-                }
-            } header: {
-                Text("Dejanja")
-            } footer: {
-                Text("Nakupi in prodaje spreminjajo količino in nabavno vrednost. Posodobitev cene vpliva samo na trenutno tržno vrednost in nerealiziran donos.")
-            }
-
             if transactionDayGroups.isEmpty {
-                Section("Zgodovina") {
-                    Text("Ni investicijskih transakcij.")
+                Section("Aktivnost") {
+                    Text("Ni nakupov ali prodaj.")
                         .foregroundStyle(.secondary)
                 }
             } else {
@@ -189,7 +187,7 @@ struct HoldingDetailView: View {
                     } header: {
                         HStack {
                             if index == 0 {
-                                Text("Zgodovina")
+                                Text("Aktivnost")
                             }
                             Spacer()
                             Text(group.date.formatted(date: .abbreviated, time: .omitted))
@@ -261,7 +259,7 @@ struct HoldingDetailView: View {
                 transactionToDelete = nil
             }
         } message: {
-            Text("Izračun količine, povprečne nabavne cene in P&L se bo ponovno izračunal. Če je bila transakcija poravnana prek investicijskega računa, se bo ustrezno spremenilo tudi njegovo cash stanje.")
+            Text("Količina, vložena vrednost in donos se bodo ponovno izračunali. Če je bil vnos povezan z brokerskim cash računom, se bo spremenilo tudi njegovo stanje.")
         }
         .alert(
             "Spremembe ni mogoče shraniti",
@@ -299,7 +297,7 @@ struct HoldingDetailView: View {
             if let summary {
                 HStack(alignment: .firstTextBaseline) {
                     VStack(alignment: .leading, spacing: 4) {
-                        Text("Tržna vrednost")
+                        Text("Trenutna vrednost")
                             .font(.caption)
                             .foregroundStyle(.secondary)
                         Text(protectedMoney(summary.marketValue))
@@ -310,7 +308,7 @@ struct HoldingDetailView: View {
                     Spacer()
 
                     VStack(alignment: .trailing, spacing: 3) {
-                        Text("Skupni P&L")
+                        Text("Donos")
                             .font(.caption)
                             .foregroundStyle(.secondary)
                         Text(protectedSignedMoney(summary.totalProfitLoss))
@@ -333,7 +331,6 @@ struct HoldingDetailView: View {
     private var positionSubtitle: String {
         var parts: [String] = [holding.type.title]
         if !holding.symbol.isEmpty { parts.append(holding.symbol) }
-        if let accountName = holding.account?.name { parts.append(accountName) }
         if !holding.isIncludedInNetWorth { parts.append("ni v neto premoženju") }
         if holding.isArchived { parts.append("arhivirano") }
         return parts.joined(separator: " · ")
@@ -377,43 +374,37 @@ struct HoldingDetailView: View {
         }
     }
 
-    private func metricRow(_ title: String, value: String, emphasized: Bool = false) -> some View {
+    private func compactMetric(_ title: String, value: String) -> some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Text(title)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            Text(value)
+                .font(.subheadline.weight(.semibold))
+                .monospacedDigit()
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func metricRow(_ title: String, value: String) -> some View {
         HStack {
             Text(title)
                 .foregroundStyle(.secondary)
             Spacer()
             Text(value)
-                .fontWeight(emphasized ? .semibold : .regular)
                 .monospacedDigit()
         }
     }
 
-    private func profitLossRow(
-        _ title: String,
-        value: Decimal,
-        percentage: Double? = nil,
-        emphasized: Bool = false
-    ) -> some View {
+    private func profitLossRow(_ title: String, value: Decimal) -> some View {
         HStack {
             Text(title)
                 .foregroundStyle(.secondary)
-                .fontWeight(emphasized ? .semibold : .regular)
             Spacer()
-            if amountsHidden {
-                Text("******")
-                    .monospacedDigit()
-            } else {
-                HStack(spacing: 5) {
-                    Text(MoneyFormatter.signedString(value, currencyCode: holding.currencyCode))
-                        .fontWeight(.semibold)
-                    if let percentage {
-                        Text("(\(signedPercentage(percentage)))")
-                            .font(.caption)
-                    }
-                }
-                .foregroundStyle(profitLossColor(value))
+            Text(protectedSignedMoney(value))
+                .fontWeight(.semibold)
+                .foregroundStyle(amountsHidden ? Color.secondary : profitLossColor(value))
                 .monospacedDigit()
-            }
         }
     }
 
@@ -471,11 +462,12 @@ struct HoldingDetailView: View {
     }
 
     private func transactionSubtitle(_ transaction: InvestmentTransaction) -> String {
-        let settlementText = transaction.settlementMode == .cashAccount
-            ? (transaction.account?.name ?? "investicijski račun")
-            : "brez vpliva na račun"
-        guard !amountsHidden else { return "\(settlementText) · ******" }
-        return "\(quantityString(transaction.quantity)) × \(MoneyFormatter.string(transaction.pricePerUnit, currencyCode: holding.currencyCode)) · \(settlementText)"
+        guard !amountsHidden else { return "******" }
+        var parts = ["\(quantityString(transaction.quantity)) enot"]
+        if transaction.fee > 0 {
+            parts.append("provizija \(MoneyFormatter.string(transaction.fee, currencyCode: holding.currencyCode))")
+        }
+        return parts.joined(separator: " · ")
     }
 
     private func quantityString(_ value: Decimal) -> String {
