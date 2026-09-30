@@ -153,7 +153,7 @@ struct SettingsView: View {
                     NavigationLink {
                         WealthView()
                     } label: {
-                        Label("Premoženje in obveznosti", systemImage: "chart.pie")
+                        Label("Neto premoženje", systemImage: "chart.pie")
                     }
 
                     NavigationLink {

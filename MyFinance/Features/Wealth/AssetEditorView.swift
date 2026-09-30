@@ -21,6 +21,7 @@ struct AssetEditorView: View {
     @State private var valuationDate: Date
     @State private var note: String
     @State private var isIncludedInNetWorth: Bool
+    @State private var showAdvancedOptions = false
     @State private var saveErrorMessage: String?
 
     init(asset: Asset? = nil) {
@@ -39,7 +40,7 @@ struct AssetEditorView: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section("Osnovno") {
+                Section("Premoženje") {
                     TextField("Naziv", text: $name)
 
                     Picker("Vrsta", selection: $type) {
@@ -50,51 +51,53 @@ struct AssetEditorView: View {
                     }
                 }
 
-                Section {
-                    TextField("0,00", value: $currentValue, format: .number)
-                        .keyboardType(.decimalPad)
+                if asset == nil {
+                    Section {
+                        TextField("0,00", value: $currentValue, format: .number)
+                            .keyboardType(.decimalPad)
 
-                    LabeledContent("Valuta", value: asset?.currencyCode ?? baseCurrency)
-
-                    DatePicker(
-                        "Datum vrednotenja",
-                        selection: $valuationDate,
-                        in: ...Date.now,
-                        displayedComponents: .date
-                    )
-                } header: {
-                    Text("Trenutna vrednost")
-                } footer: {
-                    Text("Vsaka shranjena vrednost postane datirana točka v zgodovini premoženja.")
-                }
-
-                Section("Nakup · neobvezno") {
-                    TextField("Nakupna vrednost", text: $purchaseValueText)
-                        .keyboardType(.decimalPad)
-
-                    Toggle("Dodaj datum nakupa", isOn: $hasPurchaseDate)
-
-                    if hasPurchaseDate {
-                        DatePicker(
-                            "Datum nakupa",
-                            selection: $purchaseDate,
-                            displayedComponents: .date
-                        )
+                        LabeledContent("Valuta", value: baseCurrency)
+                    } header: {
+                        Text("Trenutna vrednost")
+                    } footer: {
+                        Text("Vnesi približno vrednost danes. Kasneje jo posodobiš z enim gumbom.")
                     }
                 }
 
                 Section {
-                    Toggle("Vključi v neto premoženje", isOn: $isIncludedInNetWorth)
-                } footer: {
-                    Text("Izklopi pri postavkah, ki jih želiš evidentirati, vendar jih ne želiš šteti v neto premoženje.")
-                }
+                    DisclosureGroup("Dodatne možnosti", isExpanded: $showAdvancedOptions) {
+                        if asset == nil {
+                            DatePicker(
+                                "Vrednost na dan",
+                                selection: $valuationDate,
+                                in: ...Date.now,
+                                displayedComponents: .date
+                            )
+                        }
 
-                Section("Opomba") {
-                    TextField("Neobvezno", text: $note, axis: .vertical)
-                        .lineLimit(1...4)
+                        TextField("Nakupna vrednost", text: $purchaseValueText)
+                            .keyboardType(.decimalPad)
+
+                        Toggle("Dodaj datum nakupa", isOn: $hasPurchaseDate)
+
+                        if hasPurchaseDate {
+                            DatePicker(
+                                "Datum nakupa",
+                                selection: $purchaseDate,
+                                displayedComponents: .date
+                            )
+                        }
+
+                        Toggle("Vključi v neto premoženje", isOn: $isIncludedInNetWorth)
+
+                        TextField("Opomba", text: $note, axis: .vertical)
+                            .lineLimit(1...4)
+                    }
+                } footer: {
+                    Text("Nakupni podatki, datum, opomba in vključitev v neto premoženje so neobvezni.")
                 }
             }
-            .navigationTitle(asset == nil ? "Novo premoženje" : "Uredi premoženje")
+            .navigationTitle(asset == nil ? "Dodaj premoženje" : "Uredi premoženje")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -121,18 +124,24 @@ struct AssetEditorView: View {
     }
 
     private var canSave: Bool {
-        !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-            && currentValue >= 0
-            && valuationDate <= .now
-            && optionalDecimal(from: purchaseValueText) != .invalid
+        guard !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+              optionalDecimal(from: purchaseValueText) != .invalid else {
+            return false
+        }
+
+        if asset == nil {
+            return currentValue >= 0 && valuationDate <= .now
+        }
+
+        return true
     }
 
     private func save() {
         let trimmedName = name.trimmingCharacters(in: .whitespacesAndNewlines)
         let parsedPurchaseValue = optionalDecimal(from: purchaseValueText)
 
-        guard !trimmedName.isEmpty, currentValue >= 0 else {
-            saveErrorMessage = "Vnesi veljaven naziv in vrednost."
+        guard !trimmedName.isEmpty else {
+            saveErrorMessage = "Vnesi naziv premoženja."
             return
         }
         guard case let .value(purchaseValue) = parsedPurchaseValue else {
@@ -141,9 +150,7 @@ struct AssetEditorView: View {
         }
 
         do {
-            let target: Asset
             if let asset {
-                target = asset
                 asset.name = trimmedName
                 asset.type = type
                 asset.purchaseValue = purchaseValue?.magnitude
@@ -153,8 +160,13 @@ struct AssetEditorView: View {
                 asset.isIncludedInNetWorth = isIncludedInNetWorth
                 asset.updatedAt = .now
             } else {
+                guard currentValue >= 0, valuationDate <= .now else {
+                    saveErrorMessage = "Vnesi veljavno trenutno vrednost."
+                    return
+                }
+
                 let nextSortOrder = (assets.map(\.sortOrder).max() ?? -1) + 1
-                target = Asset(
+                let target = Asset(
                     name: trimmedName,
                     type: type,
                     currentValue: currentValue,
@@ -167,14 +179,15 @@ struct AssetEditorView: View {
                     sortOrder: nextSortOrder
                 )
                 modelContext.insert(target)
+
+                try ManualWealthHistoryService.upsertAssetValue(
+                    for: target,
+                    value: currentValue,
+                    date: valuationDate,
+                    context: modelContext
+                )
             }
 
-            try ManualWealthHistoryService.upsertAssetValue(
-                for: target,
-                value: currentValue,
-                date: valuationDate,
-                context: modelContext
-            )
             try modelContext.save()
             dismiss()
         } catch {

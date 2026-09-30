@@ -11,6 +11,7 @@ struct LiabilityBalanceSnapshotEditorView: View {
     @State private var balance: Decimal
     @State private var date: Date
     @State private var note: String
+    @State private var showAdvancedOptions = false
     @State private var errorMessage: String?
 
     init(liability: Liability, snapshot: LiabilityBalanceSnapshot? = nil) {
@@ -19,6 +20,7 @@ struct LiabilityBalanceSnapshotEditorView: View {
         _balance = State(initialValue: snapshot?.balance ?? liability.currentBalance)
         _date = State(initialValue: snapshot?.date ?? .now)
         _note = State(initialValue: snapshot?.note ?? "")
+        _showAdvancedOptions = State(initialValue: snapshot != nil)
     }
 
     var body: some View {
@@ -28,19 +30,27 @@ struct LiabilityBalanceSnapshotEditorView: View {
                     TextField("0,00", value: $balance, format: .number)
                         .keyboardType(.decimalPad)
                     LabeledContent("Valuta", value: liability.currencyCode)
-                    DatePicker("Datum", selection: $date, in: ...Date.now, displayedComponents: .date)
                 } header: {
-                    Text("Stanje dolga")
+                    Text("Trenutni dolg")
                 } footer: {
-                    Text("Stanje velja od izbranega datuma do naslednje shranjene točke.")
+                    Text("Vnesi znesek, ki ga trenutno še dolguješ.")
                 }
 
-                Section("Opomba · neobvezno") {
-                    TextField("Npr. stanje po mesečnem obroku", text: $note, axis: .vertical)
-                        .lineLimit(1...4)
+                Section {
+                    DisclosureGroup("Dodatne možnosti", isExpanded: $showAdvancedOptions) {
+                        DatePicker(
+                            "Stanje na dan",
+                            selection: $date,
+                            in: ...Date.now,
+                            displayedComponents: .date
+                        )
+
+                        TextField("Opomba", text: $note, axis: .vertical)
+                            .lineLimit(1...4)
+                    }
                 }
             }
-            .navigationTitle(snapshot == nil ? "Novo stanje" : "Uredi stanje")
+            .navigationTitle(snapshot == nil ? "Posodobi dolg" : "Uredi stanje")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {

@@ -11,6 +11,7 @@ struct AssetValueSnapshotEditorView: View {
     @State private var value: Decimal
     @State private var date: Date
     @State private var note: String
+    @State private var showAdvancedOptions = false
     @State private var errorMessage: String?
 
     init(asset: Asset, snapshot: AssetValueSnapshot? = nil) {
@@ -19,6 +20,7 @@ struct AssetValueSnapshotEditorView: View {
         _value = State(initialValue: snapshot?.value ?? asset.currentValue)
         _date = State(initialValue: snapshot?.date ?? .now)
         _note = State(initialValue: snapshot?.note ?? "")
+        _showAdvancedOptions = State(initialValue: snapshot != nil)
     }
 
     var body: some View {
@@ -28,19 +30,27 @@ struct AssetValueSnapshotEditorView: View {
                     TextField("0,00", value: $value, format: .number)
                         .keyboardType(.decimalPad)
                     LabeledContent("Valuta", value: asset.currencyCode)
-                    DatePicker("Datum", selection: $date, in: ...Date.now, displayedComponents: .date)
                 } header: {
-                    Text("Vrednotenje")
+                    Text("Trenutna vrednost")
                 } footer: {
-                    Text("Vrednost velja od izbranega datuma do naslednje shranjene cenitve.")
+                    Text("Vnesi trenutno ocenjeno vrednost premoženja.")
                 }
 
-                Section("Opomba · neobvezno") {
-                    TextField("Npr. cenitev nepremičnine", text: $note, axis: .vertical)
-                        .lineLimit(1...4)
+                Section {
+                    DisclosureGroup("Dodatne možnosti", isExpanded: $showAdvancedOptions) {
+                        DatePicker(
+                            "Vrednost na dan",
+                            selection: $date,
+                            in: ...Date.now,
+                            displayedComponents: .date
+                        )
+
+                        TextField("Opomba", text: $note, axis: .vertical)
+                            .lineLimit(1...4)
+                    }
                 }
             }
-            .navigationTitle(snapshot == nil ? "Nova cenitev" : "Uredi cenitev")
+            .navigationTitle(snapshot == nil ? "Posodobi vrednost" : "Uredi vrednost")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -51,7 +61,7 @@ struct AssetValueSnapshotEditorView: View {
                         .disabled(value < 0 || date > .now)
                 }
             }
-            .alert("Cenitve ni mogoče shraniti", isPresented: Binding(
+            .alert("Vrednosti ni mogoče shraniti", isPresented: Binding(
                 get: { errorMessage != nil },
                 set: { if !$0 { errorMessage = nil } }
             )) {

@@ -137,7 +137,7 @@ struct DashboardView: View {
                             )
                         }
                         .buttonStyle(.plain)
-                        .accessibilityHint("Odpre pregled premoženja in obveznosti")
+                        .accessibilityHint("Odpre sestavo neto premoženja")
 
                         HStack(spacing: 12) {
                             SummaryCard(

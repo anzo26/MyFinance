@@ -5,6 +5,7 @@ struct AssetDetailView: View {
 
     let asset: Asset
     @State private var showEditor = false
+    @State private var showValueEditor = false
 
     var body: some View {
         List {
@@ -15,9 +16,11 @@ struct AssetDetailView: View {
                             .font(.title2)
                             .foregroundStyle(.teal)
                         Spacer()
-                        Text(asset.isArchived ? "Arhivirano" : "Aktivno")
-                            .font(.caption.weight(.semibold))
-                            .foregroundStyle(asset.isArchived ? Color.orange : Color.green)
+                        if asset.isArchived {
+                            Text("Arhivirano")
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(.orange)
+                        }
                     }
 
                     Text(asset.name)
@@ -27,32 +30,50 @@ struct AssetDetailView: View {
                         .font(.title2.bold())
                         .monospacedDigit()
 
-                    Text("Vrednost na dan \(asset.valuationDate.formatted(date: .abbreviated, time: .omitted))")
+                    Text("Posodobljeno \(asset.valuationDate.formatted(date: .abbreviated, time: .omitted))")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
                 .padding(.vertical, 6)
             }
 
-            Section("Pregled") {
-                LabeledContent("Vrsta", value: asset.type.title)
-                LabeledContent("V neto premoženju", value: asset.isIncludedInNetWorth ? "Da" : "Ne")
-                if let purchaseValue = asset.purchaseValue {
-                    LabeledContent("Nakupna vrednost", value: amountsHidden ? "******" : MoneyFormatter.string(purchaseValue, currencyCode: asset.currencyCode))
-                }
-                if let purchaseDate = asset.purchaseDate {
-                    LabeledContent("Datum nakupa", value: purchaseDate.formatted(date: .abbreviated, time: .omitted))
-                }
-            }
-
             Section {
+                Button {
+                    showValueEditor = true
+                } label: {
+                    Label("Posodobi vrednost", systemImage: "arrow.clockwise")
+                }
+
                 NavigationLink {
                     AssetValueHistoryView(asset: asset)
                 } label: {
-                    Label("Zgodovina vrednosti", systemImage: "chart.line.uptrend.xyaxis")
+                    Label("Zgodovina vrednosti", systemImage: "clock.arrow.circlepath")
                 }
-            } footer: {
-                Text("Datirane cenitve omogočajo pravilen zgodovinski izračun neto premoženja.")
+            }
+
+            Section("Podrobnosti") {
+                LabeledContent("Vrsta", value: asset.type.title)
+
+                if !asset.isIncludedInNetWorth {
+                    Label("Ni vključeno v neto premoženje", systemImage: "eye.slash")
+                        .foregroundStyle(.secondary)
+                }
+
+                if let purchaseValue = asset.purchaseValue {
+                    LabeledContent(
+                        "Nakupna vrednost",
+                        value: amountsHidden
+                            ? "******"
+                            : MoneyFormatter.string(purchaseValue, currencyCode: asset.currencyCode)
+                    )
+                }
+
+                if let purchaseDate = asset.purchaseDate {
+                    LabeledContent(
+                        "Datum nakupa",
+                        value: purchaseDate.formatted(date: .abbreviated, time: .omitted)
+                    )
+                }
             }
 
             if !asset.note.isEmpty {
@@ -71,6 +92,9 @@ struct AssetDetailView: View {
         }
         .sheet(isPresented: $showEditor) {
             AssetEditorView(asset: asset)
+        }
+        .sheet(isPresented: $showValueEditor) {
+            AssetValueSnapshotEditorView(asset: asset)
         }
     }
 }

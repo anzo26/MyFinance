@@ -213,6 +213,7 @@ private struct InvestmentAccountValueEditorView: View {
 
     @State private var value: Decimal
     @State private var date = Date.now
+    @State private var showAdvancedOptions = false
     @State private var errorMessage: String?
 
     init(account: Account, currentValue: Decimal) {
@@ -227,16 +228,21 @@ private struct InvestmentAccountValueEditorView: View {
                     TextField("0,00", value: $value, format: .number)
                         .keyboardType(.decimalPad)
                     LabeledContent("Valuta", value: account.currencyCode)
-                    DatePicker(
-                        "Vrednost na dan",
-                        selection: $date,
-                        in: Calendar.current.startOfDay(for: account.createdAt)...Date.now,
-                        displayedComponents: .date
-                    )
                 } header: {
                     Text("Skupna vrednost")
                 } footer: {
-                    Text("Vnesi skupno vrednost, ki jo trenutno vidiš pri brokerju. Ni treba vnašati ETF-jev, količin, cen ali posameznih nakupov.")
+                    Text("Prepiši samo trenutno skupno vrednost, ki jo vidiš pri brokerju.")
+                }
+
+                Section {
+                    DisclosureGroup("Dodatne možnosti", isExpanded: $showAdvancedOptions) {
+                        DatePicker(
+                            "Vrednost na dan",
+                            selection: $date,
+                            in: Calendar.current.startOfDay(for: account.createdAt)...Date.now,
+                            displayedComponents: .date
+                        )
+                    }
                 }
             }
             .navigationTitle("Posodobi vrednost")
