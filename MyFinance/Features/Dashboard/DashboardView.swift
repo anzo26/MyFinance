@@ -3,9 +3,14 @@ import SwiftData
 
 struct DashboardView: View {
     let onShowAllTransactions: () -> Void
+    let onAddTransaction: () -> Void
 
-    init(onShowAllTransactions: @escaping () -> Void = {}) {
+    init(
+        onShowAllTransactions: @escaping () -> Void = {},
+        onAddTransaction: @escaping () -> Void = {}
+    ) {
         self.onShowAllTransactions = onShowAllTransactions
+        self.onAddTransaction = onAddTransaction
     }
 
     @AppStorage(AppStorageKeys.baseCurrency) private var baseCurrency = "EUR"
@@ -96,12 +101,8 @@ struct DashboardView: View {
         amountsHidden ? "******" : value
     }
 
-    private var savingsRateText: String {
-        guard let rate = FinanceCalculator.savingsRate(
-            income: monthValues.income,
-            expenses: monthValues.expenses
-        ) else { return "—" }
-        return rate.formatted(.number.precision(.fractionLength(0))) + " %"
+    private var monthDifference: Decimal {
+        monthValues.income - monthValues.expenses
     }
 
     var body: some View {
@@ -139,29 +140,12 @@ struct DashboardView: View {
                         .buttonStyle(.plain)
                         .accessibilityHint("Odpre sestavo neto premoženja")
 
-                        HStack(spacing: 12) {
-                            SummaryCard(
-                                title: "Prihodki",
-                                value: protectedAmount(MoneyFormatter.string(monthValues.income, currencyCode: baseCurrency)),
-                                subtitle: "Ta mesec",
-                                systemImage: "arrow.down.left",
-                                accent: .green
-                            )
-                            SummaryCard(
-                                title: "Odhodki",
-                                value: protectedAmount(MoneyFormatter.string(monthValues.expenses, currencyCode: baseCurrency)),
-                                subtitle: "Ta mesec",
-                                systemImage: "arrow.up.right",
-                                accent: .red
-                            )
-                        }
-
-                        SummaryCard(
-                            title: "Stopnja prihranka",
-                            value: protectedAmount(savingsRateText),
-                            subtitle: "(prihodki − odhodki) / prihodki",
-                            systemImage: "percent",
-                            accent: .blue
+                        MonthlyOverviewCard(
+                            income: monthValues.income,
+                            expenses: monthValues.expenses,
+                            difference: monthDifference,
+                            currencyCode: baseCurrency,
+                            amountsHidden: amountsHidden
                         )
 
                         sectionHeader("Računi") {
@@ -215,13 +199,28 @@ struct DashboardView: View {
                         }
 
                         if transactions.isEmpty {
-                            EmptyStateView(
-                                systemImage: "arrow.left.arrow.right",
-                                title: "Še ni transakcij",
-                                message: activeAccounts.isEmpty
-                                    ? "Dodaj aktivni račun, nato uporabi osrednji gumb + za hiter vnos."
-                                    : "Uporabi osrednji gumb + za hiter vnos."
-                            )
+                            VStack(spacing: 0) {
+                                EmptyStateView(
+                                    systemImage: "arrow.left.arrow.right",
+                                    title: "Še ni transakcij",
+                                    message: activeAccounts.isEmpty
+                                        ? "Dodaj aktivni račun, nato vnesi prvi prihodek ali odhodek."
+                                        : "Dodaj prvi prihodek ali odhodek in začni spremljati svoj mesec."
+                                )
+
+                                if !activeAccounts.isEmpty {
+                                    Button {
+                                        onAddTransaction()
+                                    } label: {
+                                        Label("Dodaj transakcijo", systemImage: "plus")
+                                            .frame(maxWidth: .infinity)
+                                    }
+                                    .buttonStyle(.borderedProminent)
+                                    .padding(.horizontal)
+                                    .padding(.bottom, 18)
+                                }
+                            }
+                            .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
                         } else {
                             VStack(spacing: 0) {
                                 ForEach(Array(transactions.prefix(5).enumerated()), id: \.element.id) { index, transaction in
@@ -262,5 +261,86 @@ struct DashboardView: View {
             Spacer()
             trailing()
         }
+    }
+}
+private struct MonthlyOverviewCard: View {
+    let income: Decimal
+    let expenses: Decimal
+    let difference: Decimal
+    let currencyCode: String
+    let amountsHidden: Bool
+
+    private func amount(_ value: Decimal) -> String {
+        amountsHidden ? "******" : MoneyFormatter.string(value, currencyCode: currencyCode)
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("Ta mesec")
+                        .font(.headline)
+                    Text("Prihodki, odhodki in razlika")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+
+                Spacer()
+
+                Image(systemName: "calendar")
+                    .foregroundStyle(.tint)
+            }
+
+            HStack(spacing: 12) {
+                MonthlyMetric(
+                    title: "Prihodki",
+                    value: amount(income),
+                    color: .green
+                )
+                MonthlyMetric(
+                    title: "Odhodki",
+                    value: amount(expenses),
+                    color: .red
+                )
+            }
+
+            Divider()
+
+            HStack {
+                Text("Razlika")
+                    .font(.subheadline.weight(.medium))
+                    .foregroundStyle(.secondary)
+
+                Spacer()
+
+                Text(amountsHidden ? "******" : MoneyFormatter.signedString(difference, currencyCode: currencyCode))
+                    .font(.title3.weight(.bold))
+                    .monospacedDigit()
+                    .foregroundStyle(amountsHidden ? Color.primary : (difference < 0 ? Color.red : Color.green))
+            }
+        }
+        .padding(16)
+        .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+    }
+}
+
+private struct MonthlyMetric: View {
+    let title: String
+    let value: String
+    let color: Color
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(title)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            Text(value)
+                .font(.subheadline.weight(.semibold))
+                .monospacedDigit()
+                .foregroundStyle(color)
+                .lineLimit(1)
+                .minimumScaleFactor(0.75)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }

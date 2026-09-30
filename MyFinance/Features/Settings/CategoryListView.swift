@@ -14,6 +14,7 @@ struct CategoryListView: View {
     @State private var editingCategory: Category?
     @State private var categoryPendingDeletion: Category?
     @State private var persistenceErrorMessage: String?
+    @State private var showArchivedCategories = false
 
     private var archivedCategories: [Category] {
         categories
@@ -224,51 +225,69 @@ struct CategoryListView: View {
 
     private var archivedSection: some View {
         Section {
-            ForEach(archivedCategories) { category in
-                let count = usageCount(for: category)
-
-                HStack(spacing: 12) {
-                    CategoryIconBadge(
-                        systemImage: category.icon,
-                        color: category.displayColor
-                    )
-                    .opacity(0.65)
-
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(category.name)
-                            .foregroundStyle(.primary)
-
-                        Text(count > 0 ? "\(category.type.title) · v uporabi" : category.type.title)
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
-
+            Button {
+                withAnimation {
+                    showArchivedCategories.toggle()
+                }
+            } label: {
+                HStack {
+                    Label("Arhivirane kategorije", systemImage: "archivebox")
+                        .foregroundStyle(.primary)
                     Spacer()
+                    Text("\(archivedCategories.count)")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                    Image(systemName: showArchivedCategories ? "chevron.up" : "chevron.down")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.tertiary)
                 }
-                .contentShape(Rectangle())
-                .onTapGesture {
-                    editingCategory = category
-                }
-                .swipeActions(edge: .leading, allowsFullSwipe: true) {
-                    Button("Obnovi") {
-                        restore(category)
+            }
+            .buttonStyle(.plain)
+
+            if showArchivedCategories {
+                ForEach(archivedCategories) { category in
+                    let count = usageCount(for: category)
+
+                    HStack(spacing: 12) {
+                        CategoryIconBadge(
+                            systemImage: category.icon,
+                            color: category.displayColor
+                        )
+                        .opacity(0.65)
+
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(category.name)
+                                .foregroundStyle(.primary)
+
+                            Text(count > 0 ? "\(category.type.title) · v uporabi" : category.type.title)
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+
+                        Spacer()
                     }
-                    .tint(.green)
-                }
-                .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-                    if count == 0 {
-                        Button("Izbriši", role: .destructive) {
-                            categoryPendingDeletion = category
+                    .contentShape(Rectangle())
+                    .onTapGesture {
+                        editingCategory = category
+                    }
+                    .swipeActions(edge: .leading, allowsFullSwipe: true) {
+                        Button("Obnovi") {
+                            restore(category)
+                        }
+                        .tint(.green)
+                    }
+                    .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                        if count == 0 {
+                            Button("Izbriši", role: .destructive) {
+                                categoryPendingDeletion = category
+                            }
                         }
                     }
                 }
             }
-        } header: {
-            Text("Arhivirane")
-        } footer: {
-            Text("Arhivirane kategorije se ne prikazujejo pri novih transakcijah. Kategorije, uporabljene v transakcijah ali ponavljajočih pravilih, lahko obnoviš, ne pa trajno izbrišeš.")
         }
     }
+
 }
 
 private struct CategoryEditorView: View {
