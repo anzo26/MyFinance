@@ -75,7 +75,14 @@ final class ProgressAnalytics {
         to: periodRange.end
     )
 
+    lazy var incomeByCategory: [CategorySpending] = FinanceCalculator.categoryIncome(
+        transactions: transactions,
+        from: periodRange.start,
+        to: periodRange.end
+    )
+
     lazy var totalSpending: Decimal = spending.reduce(Decimal.zero) { $0 + $1.amount }
+    lazy var totalIncomeByCategory: Decimal = incomeByCategory.reduce(Decimal.zero) { $0 + $1.amount }
 
     lazy var netWorthSnapshot: HistoricalWealthSnapshot = WealthHistory.snapshot(
         accounts: accounts,
