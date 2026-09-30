@@ -25,6 +25,7 @@ struct LiabilityEditorView: View {
     @State private var balanceDate: Date
     @State private var note: String
     @State private var isIncludedInNetWorth: Bool
+    @State private var showAdvancedOptions = false
     @State private var saveErrorMessage: String?
 
     init(liability: Liability? = nil) {
@@ -47,7 +48,7 @@ struct LiabilityEditorView: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section("Osnovno") {
+                Section("Obveznost") {
                     TextField("Naziv", text: $name)
 
                     Picker("Vrsta", selection: $type) {
@@ -58,55 +59,59 @@ struct LiabilityEditorView: View {
                     }
                 }
 
+                if liability == nil {
+                    Section {
+                        TextField("0,00", value: $currentBalance, format: .number)
+                            .keyboardType(.decimalPad)
+
+                        LabeledContent("Valuta", value: baseCurrency)
+                    } header: {
+                        Text("Trenutni dolg")
+                    } footer: {
+                        Text("Vnesi znesek, ki ga trenutno še dolguješ. Kasneje ga posodobiš z enim gumbom.")
+                    }
+                }
+
                 Section {
-                    TextField("0,00", value: $currentBalance, format: .number)
-                        .keyboardType(.decimalPad)
+                    DisclosureGroup("Dodatne možnosti", isExpanded: $showAdvancedOptions) {
+                        if liability == nil {
+                            DatePicker(
+                                "Stanje na dan",
+                                selection: $balanceDate,
+                                in: ...Date.now,
+                                displayedComponents: .date
+                            )
+                        }
 
-                    LabeledContent("Valuta", value: liability?.currencyCode ?? baseCurrency)
+                        TextField("Prvotni znesek", text: $originalAmountText)
+                            .keyboardType(.decimalPad)
 
-                    DatePicker(
-                        "Stanje na dan",
-                        selection: $balanceDate,
-                        in: ...Date.now,
-                        displayedComponents: .date
-                    )
-                } header: {
-                    Text("Trenutni dolg")
+                        TextField("Obrestna mera (%)", text: $interestRateText)
+                            .keyboardType(.decimalPad)
+
+                        TextField("Mesečni obrok", text: $monthlyPaymentText)
+                            .keyboardType(.decimalPad)
+
+                        Toggle("Dodaj začetni datum", isOn: $hasStartDate)
+                        if hasStartDate {
+                            DatePicker("Začetek", selection: $startDate, displayedComponents: .date)
+                        }
+
+                        Toggle("Dodaj datum zapadlosti", isOn: $hasMaturityDate)
+                        if hasMaturityDate {
+                            DatePicker("Zapadlost", selection: $maturityDate, displayedComponents: .date)
+                        }
+
+                        Toggle("Vključi v neto premoženje", isOn: $isIncludedInNetWorth)
+
+                        TextField("Opomba", text: $note, axis: .vertical)
+                            .lineLimit(1...4)
+                    }
                 } footer: {
-                    Text("Vsako shranjeno stanje postane datirana točka v zgodovini dolga in se v neto premoženju odšteje.")
-                }
-
-                Section("Podrobnosti · neobvezno") {
-                    TextField("Prvotni znesek", text: $originalAmountText)
-                        .keyboardType(.decimalPad)
-
-                    TextField("Obrestna mera (%)", text: $interestRateText)
-                        .keyboardType(.decimalPad)
-
-                    TextField("Mesečni obrok", text: $monthlyPaymentText)
-                        .keyboardType(.decimalPad)
-
-                    Toggle("Dodaj začetni datum", isOn: $hasStartDate)
-                    if hasStartDate {
-                        DatePicker("Začetek", selection: $startDate, displayedComponents: .date)
-                    }
-
-                    Toggle("Dodaj datum zapadlosti", isOn: $hasMaturityDate)
-                    if hasMaturityDate {
-                        DatePicker("Zapadlost", selection: $maturityDate, displayedComponents: .date)
-                    }
-                }
-
-                Section {
-                    Toggle("Vključi v neto premoženje", isOn: $isIncludedInNetWorth)
-                }
-
-                Section("Opomba") {
-                    TextField("Neobvezno", text: $note, axis: .vertical)
-                        .lineLimit(1...4)
+                    Text("Obresti, obrok, datumi, opomba in vključitev v neto premoženje so neobvezni.")
                 }
             }
-            .navigationTitle(liability == nil ? "Nova obveznost" : "Uredi obveznost")
+            .navigationTitle(liability == nil ? "Dodaj obveznost" : "Uredi obveznost")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -134,24 +139,27 @@ struct LiabilityEditorView: View {
 
     private var canSave: Bool {
         guard !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
-              currentBalance >= 0,
-              balanceDate <= .now,
               optionalDecimal(from: originalAmountText) != .invalid,
               optionalDecimal(from: interestRateText) != .invalid,
               optionalDecimal(from: monthlyPaymentText) != .invalid else {
             return false
         }
 
+        if liability == nil, currentBalance < 0 || balanceDate > .now {
+            return false
+        }
+
         if hasStartDate && hasMaturityDate && maturityDate < startDate {
             return false
         }
+
         return true
     }
 
     private func save() {
         let trimmedName = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmedName.isEmpty, currentBalance >= 0 else {
-            saveErrorMessage = "Vnesi veljaven naziv in trenutno stanje dolga."
+        guard !trimmedName.isEmpty else {
+            saveErrorMessage = "Vnesi naziv obveznosti."
             return
         }
 
@@ -168,9 +176,7 @@ struct LiabilityEditorView: View {
         }
 
         do {
-            let target: Liability
             if let liability {
-                target = liability
                 liability.name = trimmedName
                 liability.type = type
                 liability.originalAmount = originalAmount?.magnitude
@@ -183,8 +189,13 @@ struct LiabilityEditorView: View {
                 liability.isIncludedInNetWorth = isIncludedInNetWorth
                 liability.updatedAt = .now
             } else {
+                guard currentBalance >= 0, balanceDate <= .now else {
+                    saveErrorMessage = "Vnesi veljavno trenutno stanje dolga."
+                    return
+                }
+
                 let nextSortOrder = (liabilities.map(\.sortOrder).max() ?? -1) + 1
-                target = Liability(
+                let target = Liability(
                     name: trimmedName,
                     type: type,
                     currentBalance: currentBalance,
@@ -200,14 +211,15 @@ struct LiabilityEditorView: View {
                     sortOrder: nextSortOrder
                 )
                 modelContext.insert(target)
+
+                try ManualWealthHistoryService.upsertLiabilityBalance(
+                    for: target,
+                    balance: currentBalance,
+                    date: balanceDate,
+                    context: modelContext
+                )
             }
 
-            try ManualWealthHistoryService.upsertLiabilityBalance(
-                for: target,
-                balance: currentBalance,
-                date: balanceDate,
-                context: modelContext
-            )
             try modelContext.save()
             dismiss()
         } catch {

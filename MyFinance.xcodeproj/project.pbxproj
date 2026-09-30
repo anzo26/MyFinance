@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		B40000000000000000000001 /* StatementExportView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A40000000000000000000001 /* StatementExportView.swift */; };
 		01553822B41B02B321594DE2 /* AccountListView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CA4D9898D34F3ADC3F031206 /* AccountListView.swift */; };
 		09C38BCF8B3F511D6BA8DC42 /* SummaryCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 40252748E40E1CEB8E1B21DA /* SummaryCard.swift */; };
 		09FE6EA1AA7D81B21E2FD06A /* ManualWealthHistoryService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 73E25C28D9D7AB3FE947C4ED /* ManualWealthHistoryService.swift */; };
@@ -130,6 +131,7 @@
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
+		A40000000000000000000001 /* StatementExportView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StatementExportView.swift; sourceTree = "<group>"; };
 		0020425F4AA64C12B4366B8D /* MyFinanceApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MyFinanceApp.swift; sourceTree = "<group>"; };
 		0E63860AB7BD4AE64A351869 /* DashboardView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DashboardView.swift; sourceTree = "<group>"; };
 		149740B0D7A680673E1DD076 /* AssetValueSnapshotEditorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AssetValueSnapshotEditorView.swift; sourceTree = "<group>"; };
@@ -383,6 +385,7 @@
 		A10000000000000000000009 /* Settings */ = {
 			isa = PBXGroup;
 			children = (
+				A40000000000000000000001 /* StatementExportView.swift */,
 				E18504D950DBC17267CC9B9B /* CategoryListView.swift */,
 				A91C0D3E4F5A6B7C8D9E0001 /* CategoryIconPickerView.swift */,
 				ECB0C3B914E022B0912FB176 /* CurrencySettingsView.swift */,
@@ -641,6 +644,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				B40000000000000000000001 /* StatementExportView.swift in Sources */,
 				B20000000000000000000001 /* AppStorageKeys.swift in Sources */,
 				B20000000000000000000002 /* Category+Presentation.swift in Sources */,
 				C77ECAED3036F30A00F730A2 /* GoalDetailView.swift in Sources */,

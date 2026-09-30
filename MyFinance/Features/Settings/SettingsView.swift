@@ -153,7 +153,7 @@ struct SettingsView: View {
                     NavigationLink {
                         WealthView()
                     } label: {
-                        Label("Premoženje in obveznosti", systemImage: "chart.pie")
+                        Label("Neto premoženje", systemImage: "chart.pie")
                     }
 
                     NavigationLink {
@@ -230,6 +230,18 @@ struct SettingsView: View {
                     Text("Hiter vnos")
                 } footer: {
                     Text("Pri novi transakciji aplikacija samodejno predizbere TRR. Če TRR ni na voljo, uporabi prvi aktivni račun. Tukaj lahko izbereš drug privzeti račun.")
+                }
+
+                Section {
+                    NavigationLink {
+                        StatementExportView()
+                    } label: {
+                        Label("Izpiski", systemImage: "doc.text")
+                    }
+                } header: {
+                    Text("Podatki")
+                } footer: {
+                    Text("Ustvari mesečni, letni ali celotni PDF izpisek prihodkov, odhodkov in prenosov.")
                 }
 
                 Section {
