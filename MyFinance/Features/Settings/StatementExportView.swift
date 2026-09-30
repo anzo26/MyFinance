@@ -10,6 +10,7 @@ struct StatementExportView: View {
 
     @State private var period: StatementPeriod = .month
     @State private var selectedDate = Date.now
+    @State private var includeDetailedTransactions = false
     @State private var statementDocument: StatementPDFDocument?
     @State private var isExporting = false
     @State private var isGenerating = false
@@ -57,6 +58,14 @@ struct StatementExportView: View {
         totalIncome - totalExpenses
     }
 
+    private var incomeCategories: [StatementCategorySummary] {
+        categorySummaries(for: .income)
+    }
+
+    private var expenseCategories: [StatementCategorySummary] {
+        categorySummaries(for: .expense)
+    }
+
     var body: some View {
         List {
             Section {
@@ -93,6 +102,26 @@ struct StatementExportView: View {
                 LabeledContent("Transakcije", value: "\(selectedTransactions.count)")
             }
 
+            Section("Prihodki po kategorijah") {
+                categoryRows(incomeCategories, emptyText: "V izbranem obdobju ni prihodkov.")
+            }
+
+            Section("Odhodki po kategorijah") {
+                categoryRows(expenseCategories, emptyText: "V izbranem obdobju ni odhodkov.")
+            }
+
+            Section {
+                Toggle("Vključi podrobne transakcije", isOn: $includeDetailedTransactions)
+            } header: {
+                Text("Vsebina PDF")
+            } footer: {
+                Text(
+                    includeDetailedTransactions
+                        ? "PDF bo vseboval povzetek po kategorijah in še kompakten seznam vseh transakcij."
+                        : "Priporočeno. PDF bo vseboval samo pregleden finančni povzetek po kategorijah, zato ostane kratek tudi pri veliko transakcijah."
+                )
+            }
+
             Section {
                 Button {
                     createStatement()
@@ -110,7 +139,7 @@ struct StatementExportView: View {
                 Text(
                     selectedTransactions.isEmpty
                         ? "Za izbrano obdobje ni transakcij."
-                        : "PDF vsebuje povzetek ter seznam vseh prihodkov, odhodkov in prenosov v izbranem obdobju. Backup ostaja ločen in je namenjen obnovitvi aplikacije."
+                        : "Izpisek združi prihodke in odhodke po kategorijah. Prenosi so upoštevani samo v številu transakcij in ne vplivajo na prihodke, odhodke ali razliko."
                 )
             }
         }
@@ -183,6 +212,39 @@ struct StatementExportView: View {
         }
     }
 
+    @ViewBuilder
+    private func categoryRows(_ items: [StatementCategorySummary], emptyText: String) -> some View {
+        if items.isEmpty {
+            Text(emptyText)
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+        } else {
+            ForEach(items) { item in
+                HStack(spacing: 12) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(item.name)
+                            .lineLimit(1)
+
+                        Text("\(item.transactionCount) trans.")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+
+                    Spacer(minLength: 12)
+
+                    VStack(alignment: .trailing, spacing: 2) {
+                        Text(MoneyFormatter.string(item.amount, currencyCode: baseCurrency))
+                            .fontWeight(.semibold)
+
+                        Text(percentageString(item.percentage))
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+            }
+        }
+    }
+
     private var periodTitle: String {
         switch period {
         case .month:
@@ -238,6 +300,51 @@ struct StatementExportView: View {
         return "MyFinance-Izpisek-\(suffix).pdf"
     }
 
+    private func categorySummaries(for type: TransactionType) -> [StatementCategorySummary] {
+        let matchingTransactions = selectedTransactions.filter { $0.type == type }
+        let total = matchingTransactions.reduce(Decimal.zero) { $0 + $1.amount }
+        var grouped: [String: (amount: Decimal, count: Int)] = [:]
+
+        for transaction in matchingTransactions {
+            let name = transaction.category?.name ?? "Brez kategorije"
+            let current = grouped[name] ?? (Decimal.zero, 0)
+            grouped[name] = (current.amount + transaction.amount, current.count + 1)
+        }
+
+        return grouped.map { name, value in
+            let percentage: Double
+            if total > 0 {
+                percentage = NSDecimalNumber(decimal: (value.amount / total) * 100).doubleValue
+            } else {
+                percentage = 0
+            }
+
+            return StatementCategorySummary(
+                type: type,
+                name: name,
+                amount: value.amount,
+                transactionCount: value.count,
+                percentage: percentage
+            )
+        }
+        .sorted {
+            if $0.amount == $1.amount {
+                return $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending
+            }
+            return $0.amount > $1.amount
+        }
+    }
+
+    private func percentageString(_ value: Double) -> String {
+        let formatter = NumberFormatter()
+        formatter.locale = Locale(identifier: "sl_SI")
+        formatter.numberStyle = .decimal
+        formatter.minimumFractionDigits = 1
+        formatter.maximumFractionDigits = 1
+        let number = formatter.string(from: NSNumber(value: value)) ?? "0,0"
+        return "\(number) %"
+    }
+
     private func movePeriod(by value: Int) {
         let component: Calendar.Component
         switch period {
@@ -273,6 +380,9 @@ struct StatementExportView: View {
             currencyCode: baseCurrency,
             income: totalIncome,
             expenses: totalExpenses,
+            incomeCategories: incomeCategories,
+            expenseCategories: expenseCategories,
+            includeDetailedTransactions: includeDetailedTransactions,
             transactions: selectedTransactions.map { transaction in
                 StatementTransaction(
                     date: transaction.date,
@@ -320,9 +430,23 @@ private struct StatementReport {
     let currencyCode: String
     let income: Decimal
     let expenses: Decimal
+    let incomeCategories: [StatementCategorySummary]
+    let expenseCategories: [StatementCategorySummary]
+    let includeDetailedTransactions: Bool
     let transactions: [StatementTransaction]
 
     var difference: Decimal { income - expenses }
+    var transferCount: Int { transactions.filter { $0.type == .transfer }.count }
+}
+
+private struct StatementCategorySummary: Identifiable {
+    let type: TransactionType
+    let name: String
+    let amount: Decimal
+    let transactionCount: Int
+    let percentage: Double
+
+    var id: String { "\(type.rawValue)-\(name)" }
 }
 
 private struct StatementTransaction {
@@ -360,6 +484,7 @@ private enum StatementPDFGenerator {
     private static let secondaryText = UIColor(white: 0.36, alpha: 1)
     private static let tertiaryText = UIColor(white: 0.52, alpha: 1)
     private static let cardBackground = UIColor(white: 0.96, alpha: 1)
+    private static let tableHeaderBackground = UIColor(white: 0.94, alpha: 1)
     private static let separatorColor = UIColor(white: 0.84, alpha: 1)
 
     static func makePDF(report: StatementReport) -> Data {
@@ -380,7 +505,7 @@ private enum StatementPDFGenerator {
 
                 if pageNumber > 1 {
                     drawText(
-                        "MyFinance - Izpisek",
+                        "MyFinance - Finančni izpisek",
                         frame: CGRect(x: margin, y: y, width: contentWidth, height: 18),
                         font: .systemFont(ofSize: 10, weight: .semibold),
                         color: secondaryText
@@ -389,11 +514,93 @@ private enum StatementPDFGenerator {
                 }
             }
 
-            func ensureSpace(_ requiredHeight: CGFloat) {
+            @discardableResult
+            func ensureSpace(_ requiredHeight: CGFloat) -> Bool {
                 if y + requiredHeight > pageSize.height - margin - 24 {
-                    drawPageNumber(pageNumber, in: context.cgContext)
+                    drawPageNumber(pageNumber)
                     beginPage()
+                    return true
                 }
+                return false
+            }
+
+            func drawCategorySection(title: String, items: [StatementCategorySummary]) {
+                ensureSpace(68)
+
+                drawText(
+                    title,
+                    frame: CGRect(x: margin, y: y, width: contentWidth, height: 24),
+                    font: .systemFont(ofSize: 17, weight: .bold),
+                    color: primaryText
+                )
+                y += 30
+
+                guard !items.isEmpty else {
+                    drawText(
+                        "Ni podatkov za izbrano obdobje.",
+                        frame: CGRect(x: margin, y: y, width: contentWidth, height: 20),
+                        font: .systemFont(ofSize: 10),
+                        color: secondaryText
+                    )
+                    y += 32
+                    return
+                }
+
+                drawCategoryTableHeader(originY: y)
+                y += 22
+
+                for item in items {
+                    let didStartNewPage = ensureSpace(27)
+                    if didStartNewPage {
+                        drawText(
+                            "\(title) - nadaljevanje",
+                            frame: CGRect(x: margin, y: y, width: contentWidth, height: 22),
+                            font: .systemFont(ofSize: 14, weight: .bold),
+                            color: primaryText
+                        )
+                        y += 28
+                        drawCategoryTableHeader(originY: y)
+                        y += 22
+                    }
+
+                    drawCategoryRow(item, currencyCode: report.currencyCode, originY: y)
+                    y += 27
+                }
+
+                y += 14
+            }
+
+            func drawTransactionTableHeader() {
+                let frame = CGRect(x: margin, y: y, width: contentWidth, height: 22)
+                tableHeaderBackground.setFill()
+                UIBezierPath(roundedRect: frame, cornerRadius: 5).fill()
+
+                drawText(
+                    "Datum",
+                    frame: CGRect(x: margin + 8, y: y + 5, width: 70, height: 14),
+                    font: .systemFont(ofSize: 8, weight: .semibold),
+                    color: secondaryText
+                )
+                drawText(
+                    "Opis",
+                    frame: CGRect(x: margin + 80, y: y + 5, width: 205, height: 14),
+                    font: .systemFont(ofSize: 8, weight: .semibold),
+                    color: secondaryText
+                )
+                drawText(
+                    "Račun",
+                    frame: CGRect(x: margin + 287, y: y + 5, width: 115, height: 14),
+                    font: .systemFont(ofSize: 8, weight: .semibold),
+                    color: secondaryText
+                )
+                drawText(
+                    "Znesek",
+                    frame: CGRect(x: margin + 405, y: y + 5, width: 102, height: 14),
+                    font: .systemFont(ofSize: 8, weight: .semibold),
+                    color: secondaryText,
+                    alignment: .right
+                )
+                y += 24
             }
 
             beginPage()
@@ -432,41 +639,66 @@ private enum StatementPDFGenerator {
             y += 34
 
             drawSummary(report: report, originY: y)
-            y += 88
+            y += 82
 
+            let countText: String
+            if report.transferCount > 0 {
+                countText = "\(report.transactions.count) transakcij · od tega \(report.transferCount) prenosov"
+            } else {
+                countText = "\(report.transactions.count) transakcij"
+            }
             drawText(
-                "Transakcije (\(report.transactions.count))",
-                frame: CGRect(x: margin, y: y, width: contentWidth, height: 24),
-                font: .systemFont(ofSize: 17, weight: .bold),
-                color: primaryText
+                countText,
+                frame: CGRect(x: margin, y: y, width: contentWidth, height: 18),
+                font: .systemFont(ofSize: 9),
+                color: tertiaryText
             )
             y += 30
 
-            if report.transactions.isEmpty {
+            drawCategorySection(title: "Prihodki po kategorijah", items: report.incomeCategories)
+            drawCategorySection(title: "Odhodki po kategorijah", items: report.expenseCategories)
+
+            if report.includeDetailedTransactions {
+                drawPageNumber(pageNumber)
+                beginPage()
+
                 drawText(
-                    "Za izbrano obdobje ni transakcij.",
-                    frame: CGRect(x: margin, y: y, width: contentWidth, height: 22),
-                    font: .systemFont(ofSize: 12),
-                    color: secondaryText
+                    "Podrobne transakcije (\(report.transactions.count))",
+                    frame: CGRect(x: margin, y: y, width: contentWidth, height: 26),
+                    font: .systemFont(ofSize: 18, weight: .bold),
+                    color: primaryText
                 )
-                y += 28
-            } else {
+                y += 34
+                drawTransactionTableHeader()
+
                 for transaction in report.transactions.sorted(by: { $0.date > $1.date }) {
-                    let rowHeight = transaction.note.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? 52.0 : 66.0
-                    ensureSpace(rowHeight + 8)
-                    drawTransactionRow(
+                    let hasNote = !transaction.note.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                    let rowHeight: CGFloat = hasNote ? 38 : 28
+                    let didStartNewPage = ensureSpace(rowHeight + 2)
+                    if didStartNewPage {
+                        drawText(
+                            "Podrobne transakcije - nadaljevanje",
+                            frame: CGRect(x: margin, y: y, width: contentWidth, height: 22),
+                            font: .systemFont(ofSize: 14, weight: .bold),
+                            color: primaryText
+                        )
+                        y += 28
+                        drawTransactionTableHeader()
+                    }
+
+                    drawCompactTransactionRow(
                         transaction,
                         currencyCode: report.currencyCode,
                         dateFormatter: dateFormatter,
                         originY: y,
                         height: rowHeight
                     )
-                    y += rowHeight + 8
+                    y += rowHeight
                 }
             }
 
-            ensureSpace(48)
-            y += 12
+            ensureSpace(50)
+            y += 10
             drawSeparator(y: y)
             y += 12
             drawText(
@@ -476,7 +708,7 @@ private enum StatementPDFGenerator {
                 color: tertiaryText
             )
 
-            drawPageNumber(pageNumber, in: context.cgContext)
+            drawPageNumber(pageNumber)
         }
     }
 
@@ -491,7 +723,7 @@ private enum StatementPDFGenerator {
 
         for (index, item) in items.enumerated() {
             let x = margin + (CGFloat(index) * (itemWidth + gap))
-            let frame = CGRect(x: x, y: originY, width: itemWidth, height: 72)
+            let frame = CGRect(x: x, y: originY, width: itemWidth, height: 68)
             let path = UIBezierPath(roundedRect: frame, cornerRadius: 10)
             cardBackground.setFill()
             path.fill()
@@ -508,7 +740,7 @@ private enum StatementPDFGenerator {
                 : MoneyFormatter.string(item.1, currencyCode: report.currencyCode)
             drawText(
                 value,
-                frame: CGRect(x: x + 10, y: originY + 33, width: itemWidth - 20, height: 24),
+                frame: CGRect(x: x + 10, y: originY + 32, width: itemWidth - 20, height: 24),
                 font: .systemFont(ofSize: 13, weight: .bold),
                 color: item.2,
                 alignment: .left,
@@ -517,70 +749,136 @@ private enum StatementPDFGenerator {
         }
     }
 
-    private static func drawTransactionRow(
+    private static func drawCategoryTableHeader(originY: CGFloat) {
+        let frame = CGRect(x: margin, y: originY, width: contentWidth, height: 20)
+        tableHeaderBackground.setFill()
+        UIBezierPath(roundedRect: frame, cornerRadius: 5).fill()
+
+        drawText(
+            "Kategorija",
+            frame: CGRect(x: margin + 8, y: originY + 4, width: 225, height: 14),
+            font: .systemFont(ofSize: 8, weight: .semibold),
+            color: secondaryText
+        )
+        drawText(
+            "Št.",
+            frame: CGRect(x: margin + 240, y: originY + 4, width: 55, height: 14),
+            font: .systemFont(ofSize: 8, weight: .semibold),
+            color: secondaryText,
+            alignment: .right
+        )
+        drawText(
+            "Delež",
+            frame: CGRect(x: margin + 302, y: originY + 4, width: 70, height: 14),
+            font: .systemFont(ofSize: 8, weight: .semibold),
+            color: secondaryText,
+            alignment: .right
+        )
+        drawText(
+            "Znesek",
+            frame: CGRect(x: margin + 380, y: originY + 4, width: 127, height: 14),
+            font: .systemFont(ofSize: 8, weight: .semibold),
+            color: secondaryText,
+            alignment: .right
+        )
+    }
+
+    private static func drawCategoryRow(
+        _ item: StatementCategorySummary,
+        currencyCode: String,
+        originY: CGFloat
+    ) {
+        drawText(
+            item.name,
+            frame: CGRect(x: margin + 8, y: originY + 5, width: 225, height: 16),
+            font: .systemFont(ofSize: 10, weight: .medium),
+            color: primaryText
+        )
+        drawText(
+            "\(item.transactionCount)",
+            frame: CGRect(x: margin + 240, y: originY + 5, width: 55, height: 16),
+            font: .systemFont(ofSize: 9),
+            color: secondaryText,
+            alignment: .right
+        )
+        drawText(
+            percentageText(item.percentage),
+            frame: CGRect(x: margin + 302, y: originY + 5, width: 70, height: 16),
+            font: .systemFont(ofSize: 9),
+            color: secondaryText,
+            alignment: .right
+        )
+        drawText(
+            MoneyFormatter.string(item.amount, currencyCode: currencyCode),
+            frame: CGRect(x: margin + 380, y: originY + 5, width: 127, height: 16),
+            font: .systemFont(ofSize: 10, weight: .semibold),
+            color: item.type == .income ? .systemGreen : .systemRed,
+            alignment: .right,
+            minimumScaleFactor: 0.75
+        )
+
+        drawSeparator(y: originY + 26)
+    }
+
+    private static func drawCompactTransactionRow(
         _ transaction: StatementTransaction,
         currencyCode: String,
         dateFormatter: DateFormatter,
         originY: CGFloat,
         height: CGFloat
     ) {
-        let frame = CGRect(x: margin, y: originY, width: contentWidth, height: height)
-        let path = UIBezierPath(roundedRect: frame, cornerRadius: 8)
-        cardBackground.setFill()
-        path.fill()
-
-        let leftX = margin + 10
-        let amountWidth: CGFloat = 118
-        let leftWidth = contentWidth - amountWidth - 30
+        let top = originY + 5
+        let hasNote = !transaction.note.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
 
         drawText(
             dateFormatter.string(from: transaction.date),
-            frame: CGRect(x: leftX, y: originY + 8, width: 82, height: 16),
-            font: .systemFont(ofSize: 9),
+            frame: CGRect(x: margin + 8, y: top, width: 68, height: 15),
+            font: .systemFont(ofSize: 8),
             color: secondaryText
         )
 
         drawText(
             transactionTitle(transaction),
-            frame: CGRect(x: leftX + 88, y: originY + 7, width: leftWidth - 88, height: 18),
-            font: .systemFont(ofSize: 11, weight: .semibold),
+            frame: CGRect(x: margin + 80, y: top, width: 205, height: 15),
+            font: .systemFont(ofSize: 9, weight: .semibold),
             color: primaryText
         )
 
-        drawText(
-            accountText(transaction),
-            frame: CGRect(x: leftX, y: originY + 28, width: leftWidth, height: 16),
-            font: .systemFont(ofSize: 9),
-            color: secondaryText
-        )
-
-        let trimmedNote = transaction.note.trimmingCharacters(in: .whitespacesAndNewlines)
-        if !trimmedNote.isEmpty {
+        if hasNote {
             drawText(
-                trimmedNote,
-                frame: CGRect(x: leftX, y: originY + 45, width: leftWidth, height: 15),
-                font: .systemFont(ofSize: 8),
+                transaction.note.trimmingCharacters(in: .whitespacesAndNewlines),
+                frame: CGRect(x: margin + 80, y: top + 15, width: 205, height: 13),
+                font: .systemFont(ofSize: 7.5),
                 color: tertiaryText,
                 lineBreakMode: .byTruncatingTail
             )
         }
 
         drawText(
+            accountText(transaction),
+            frame: CGRect(x: margin + 287, y: top, width: 115, height: 15),
+            font: .systemFont(ofSize: 8),
+            color: secondaryText
+        )
+
+        drawText(
             amountText(transaction, currencyCode: currencyCode),
-            frame: CGRect(x: pageSize.width - margin - amountWidth - 10, y: originY + 18, width: amountWidth, height: 22),
-            font: .systemFont(ofSize: 11, weight: .bold),
+            frame: CGRect(x: margin + 405, y: top, width: 102, height: 15),
+            font: .systemFont(ofSize: 9, weight: .bold),
             color: amountColor(transaction.type),
             alignment: .right,
-            minimumScaleFactor: 0.7
+            minimumScaleFactor: 0.72
         )
+
+        drawSeparator(y: originY + height - 1)
     }
 
     private static func transactionTitle(_ transaction: StatementTransaction) -> String {
         switch transaction.type {
         case .expense:
-            return "Odhodek - \(transaction.categoryName ?? "Brez kategorije")"
+            return transaction.categoryName ?? "Brez kategorije"
         case .income:
-            return "Prihodek - \(transaction.categoryName ?? "Brez kategorije")"
+            return transaction.categoryName ?? "Brez kategorije"
         case .transfer:
             return "Prenos"
         }
@@ -617,6 +915,16 @@ private enum StatementPDFGenerator {
         }
     }
 
+    private static func percentageText(_ value: Double) -> String {
+        let formatter = NumberFormatter()
+        formatter.locale = Locale(identifier: "sl_SI")
+        formatter.numberStyle = .decimal
+        formatter.minimumFractionDigits = 1
+        formatter.maximumFractionDigits = 1
+        let number = formatter.string(from: NSNumber(value: value)) ?? "0,0"
+        return "\(number) %"
+    }
+
     private static func drawSeparator(y: CGFloat) {
         let path = UIBezierPath()
         path.move(to: CGPoint(x: margin, y: y))
@@ -626,7 +934,7 @@ private enum StatementPDFGenerator {
         path.stroke()
     }
 
-    private static func drawPageNumber(_ pageNumber: Int, in context: CGContext) {
+    private static func drawPageNumber(_ pageNumber: Int) {
         drawText(
             "Stran \(pageNumber)",
             frame: CGRect(x: margin, y: pageSize.height - 28, width: contentWidth, height: 14),
@@ -658,14 +966,11 @@ private enum StatementPDFGenerator {
             ]
         )
 
-        if minimumScaleFactor < 1 {
-            let currentContext = UIGraphicsGetCurrentContext()
-            currentContext?.saveGState()
-            attributed.draw(with: frame, options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine], context: nil)
-            currentContext?.restoreGState()
-        } else {
-            attributed.draw(with: frame, options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine], context: nil)
-        }
+        attributed.draw(
+            with: frame,
+            options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine],
+            context: nil
+        )
     }
 
     private static func makeDateFormatter(format: String) -> DateFormatter {

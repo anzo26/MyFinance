@@ -24,15 +24,25 @@ struct MainTabView: View {
     var body: some View {
         ZStack(alignment: .bottom) {
             TabView(selection: $selectedTab) {
-                DashboardView {
-                    selectedTab = .transactions
-                }
+                DashboardView(
+                    onShowAllTransactions: {
+                        selectedTab = .transactions
+                    },
+                    onAddTransaction: {
+                        showTransactionComposer = true
+                    }
+                )
                 .tabItem {
                     Label("Pregled", systemImage: selectedTab == .dashboard ? "house.fill" : "house")
                 }
                 .tag(AppTab.dashboard)
 
-                TransactionsView(filterRequest: $transactionFilterRequest)
+                TransactionsView(
+                    filterRequest: $transactionFilterRequest,
+                    onAddTransaction: {
+                        showTransactionComposer = true
+                    }
+                )
                     .badge(pendingRecurringCount)
                     .tabItem {
                         Label(

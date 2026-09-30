@@ -259,7 +259,7 @@ final class ProgressAnalytics {
 
     private func makeNetWorthSubtitle() -> String {
         switch period {
-        case .month: return "Računi + investicije + premoženje − obveznosti"
+        case .month: return "Računi + drugo premoženje − obveznosti"
         case .year: return "Celotni neto položaj skozi izbrano leto"
         case .all: return "Dolgoročni razvoj celotnega neto premoženja"
         }

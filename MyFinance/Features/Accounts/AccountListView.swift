@@ -23,6 +23,7 @@ struct AccountListView: View {
     @State private var showDeleteConfirmation = false
     @State private var showDeleteBlockedAlert = false
     @State private var persistenceErrorMessage: String?
+    @State private var showArchivedAccounts = false
 
     private var visibleAccounts: [Account] {
         accounts.filter { !$0.isArchived }
@@ -99,30 +100,52 @@ struct AccountListView: View {
             }
 
             if !archivedAccounts.isEmpty {
-                Section("Arhivirani") {
-                    ForEach(archivedAccounts) { account in
-                        NavigationLink {
-                            AccountDetailView(account: account)
-                        } label: {
-                            AccountRow(
-                            account: account,
-                            transactions: transactions,
-                            investmentTransactions: investmentTransactions,
-                            snapshots: snapshots
-                        )
+                Section {
+                    Button {
+                        withAnimation {
+                            showArchivedAccounts.toggle()
                         }
-                        .swipeActions(edge: .trailing) {
-                            Button("Aktiviraj") {
-                                reactivate(account)
-                            }
-                            .tint(.green)
+                    } label: {
+                        HStack {
+                            Label("Arhivirani računi", systemImage: "archivebox")
+                                .foregroundStyle(.primary)
+                            Spacer()
+                            Text("\(archivedAccounts.count)")
+                                .font(.subheadline)
+                                .foregroundStyle(.secondary)
+                            Image(systemName: showArchivedAccounts ? "chevron.up" : "chevron.down")
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(.tertiary)
+                        }
+                    }
+                    .buttonStyle(.plain)
 
-                            Button("Izbriši", role: .destructive) {
-                                requestDeletion(of: account)
+                    if showArchivedAccounts {
+                        ForEach(archivedAccounts) { account in
+                            NavigationLink {
+                                AccountDetailView(account: account)
+                            } label: {
+                                AccountRow(
+                                    account: account,
+                                    transactions: transactions,
+                                    investmentTransactions: investmentTransactions,
+                                    snapshots: snapshots
+                                )
+                                .opacity(0.7)
                             }
+                            .swipeActions(edge: .trailing) {
+                                Button("Aktiviraj") {
+                                    reactivate(account)
+                                }
+                                .tint(.green)
 
-                            Button("Uredi") {
-                                editingAccount = account
+                                Button("Izbriši", role: .destructive) {
+                                    requestDeletion(of: account)
+                                }
+
+                                Button("Uredi") {
+                                    editingAccount = account
+                                }
                             }
                         }
                     }

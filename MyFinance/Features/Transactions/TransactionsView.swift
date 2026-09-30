@@ -20,6 +20,7 @@ struct TransactionsView: View {
     [RecurringTransaction]
 
   @Binding private var filterRequest: TransactionFilterRequest?
+  private let onAddTransaction: () -> Void
 
   @State private var searchText = ""
   @State private var typeFilter: TransactionType?
@@ -32,9 +33,14 @@ struct TransactionsView: View {
   @State private var groupingMode: TransactionGroupingMode = .day
   @State private var showFilters = false
   @State private var persistenceErrorMessage: String?
+  @State private var deletedTransactionSnapshot: DeletedTransactionSnapshot?
 
-  init(filterRequest: Binding<TransactionFilterRequest?> = .constant(nil)) {
+  init(
+    filterRequest: Binding<TransactionFilterRequest?> = .constant(nil),
+    onAddTransaction: @escaping () -> Void = {}
+  ) {
     _filterRequest = filterRequest
+    self.onAddTransaction = onAddTransaction
   }
 
   private var filteredTransactions: [FinanceTransaction] {
@@ -162,13 +168,36 @@ struct TransactionsView: View {
         }
 
         if filteredTransactions.isEmpty {
-          EmptyStateView(
-            systemImage: "list.bullet.rectangle",
-            title: "Ni transakcij",
-            message: transactions.isEmpty
-              ? "Uporabi gumb + in dodaj prvi prihodek, odhodek ali prenos."
-              : "Za izbrane filtre ni rezultatov."
-          )
+          VStack(spacing: 0) {
+            EmptyStateView(
+              systemImage: "list.bullet.rectangle",
+              title: transactions.isEmpty ? "Še ni transakcij" : "Ni rezultatov",
+              message: transactions.isEmpty
+                ? (accounts.contains(where: { !$0.isArchived })
+                    ? "Dodaj prvi prihodek, odhodek ali prenos."
+                    : "Najprej dodaj račun v Nastavitvah, nato lahko začneš vnašati transakcije.")
+                : "Poskusi spremeniti iskanje ali filtre."
+            )
+
+            if transactions.isEmpty && accounts.contains(where: { !$0.isArchived }) {
+              Button {
+                onAddTransaction()
+              } label: {
+                Label("Dodaj transakcijo", systemImage: "plus")
+                  .frame(maxWidth: .infinity)
+              }
+              .buttonStyle(.borderedProminent)
+              .padding(.horizontal, 16)
+              .padding(.bottom, 18)
+            } else if !transactions.isEmpty {
+              Button("Ponastavi filtre") {
+                searchText = ""
+                clearDetailFilters()
+              }
+              .font(.subheadline.weight(.semibold))
+              .padding(.bottom, 18)
+            }
+          }
           .listRowSeparator(.hidden)
         } else {
           ForEach(groupedTransactions, id: \.date) { group in
@@ -254,7 +283,37 @@ struct TransactionsView: View {
       .onChange(of: filterRequest) { _, request in
         applyFilterRequest(request)
       }
+      .safeAreaInset(edge: .bottom) {
+        if deletedTransactionSnapshot != nil {
+          undoDeleteBar
+            .padding(.horizontal, 16)
+            .padding(.bottom, 8)
+            .transition(.move(edge: .bottom).combined(with: .opacity))
+        }
+      }
+      .animation(.easeInOut(duration: 0.2), value: deletedTransactionSnapshot?.id)
     }
+  }
+
+  private var undoDeleteBar: some View {
+    HStack(spacing: 12) {
+      Image(systemName: "trash")
+        .foregroundStyle(.secondary)
+
+      Text("Transakcija izbrisana")
+        .font(.subheadline.weight(.medium))
+
+      Spacer(minLength: 8)
+
+      Button("Razveljavi") {
+        restoreDeletedTransaction()
+      }
+      .font(.subheadline.weight(.semibold))
+    }
+    .padding(.horizontal, 14)
+    .frame(minHeight: 50)
+    .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+    .shadow(color: .black.opacity(0.12), radius: 8, y: 3)
   }
 
   private var recurringToolbarIcon: some View {
@@ -511,12 +570,56 @@ struct TransactionsView: View {
   }
 
   private func delete(_ transaction: FinanceTransaction) {
+    let snapshot = DeletedTransactionSnapshot(transaction: transaction)
     modelContext.delete(transaction)
+
     do {
       try modelContext.save()
+      withAnimation {
+        deletedTransactionSnapshot = snapshot
+      }
+      scheduleUndoDismissal(for: snapshot.id)
     } catch {
       modelContext.rollback()
       persistenceErrorMessage = "Brisanje ni uspelo: \(error.localizedDescription)"
+    }
+  }
+
+  private func restoreDeletedTransaction() {
+    guard let snapshot = deletedTransactionSnapshot else { return }
+
+    let restored = FinanceTransaction(
+      id: snapshot.id,
+      type: snapshot.type,
+      amount: snapshot.amount,
+      date: snapshot.date,
+      note: snapshot.note,
+      account: snapshot.account,
+      transferAccount: snapshot.transferAccount,
+      category: snapshot.category,
+      createdAt: snapshot.createdAt,
+      updatedAt: snapshot.updatedAt
+    )
+
+    modelContext.insert(restored)
+    do {
+      try modelContext.save()
+      withAnimation {
+        deletedTransactionSnapshot = nil
+      }
+    } catch {
+      modelContext.rollback()
+      persistenceErrorMessage = "Transakcije ni bilo mogoče obnoviti: \(error.localizedDescription)"
+    }
+  }
+
+  private func scheduleUndoDismissal(for id: UUID) {
+    Task { @MainActor in
+      try? await Task.sleep(for: .seconds(5))
+      guard deletedTransactionSnapshot?.id == id else { return }
+      withAnimation {
+        deletedTransactionSnapshot = nil
+      }
     }
   }
 
@@ -572,6 +675,32 @@ struct TransactionsView: View {
         .year()
         .locale(Locale(identifier: "sl_SI"))
     )
+  }
+}
+
+private struct DeletedTransactionSnapshot {
+  let id: UUID
+  let type: TransactionType
+  let amount: Decimal
+  let date: Date
+  let note: String
+  let account: Account?
+  let transferAccount: Account?
+  let category: Category?
+  let createdAt: Date
+  let updatedAt: Date
+
+  init(transaction: FinanceTransaction) {
+    id = transaction.id
+    type = transaction.type
+    amount = transaction.amount
+    date = transaction.date
+    note = transaction.note
+    account = transaction.account
+    transferAccount = transaction.transferAccount
+    category = transaction.category
+    createdAt = transaction.createdAt
+    updatedAt = transaction.updatedAt
   }
 }
 

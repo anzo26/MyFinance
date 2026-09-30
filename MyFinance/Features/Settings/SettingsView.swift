@@ -136,7 +136,7 @@ struct SettingsView: View {
     var body: some View {
         NavigationStack {
             List {
-                Section("Upravljanje") {
+                Section("Finance") {
                     NavigationLink {
                         AccountListView()
                     } label: {
@@ -148,7 +148,6 @@ struct SettingsView: View {
                     } label: {
                         Label("Kategorije", systemImage: "tag")
                     }
-
 
                     NavigationLink {
                         WealthView()
@@ -169,22 +168,6 @@ struct SettingsView: View {
                 }
 
                 Section {
-                    Picker(selection: $appearanceMode) {
-                        ForEach(AppAppearance.allCases) { appearance in
-                            Label(appearance.title, systemImage: appearance.systemImage)
-                                .tag(appearance.rawValue)
-                        }
-                    } label: {
-                        Label("Videz aplikacije", systemImage: "circle.lefthalf.filled")
-                    }
-                    .pickerStyle(.menu)
-                } header: {
-                    Text("Videz")
-                } footer: {
-                    Text("Sistemsko sledi videzu iPhona. Svetlo ali Temno prisilita izbrani videz samo za My Finance.")
-                }
-
-                Section {
                     Button {
                         showDefaultAccountPicker.toggle()
                     } label: {
@@ -197,23 +180,10 @@ struct SettingsView: View {
 
                             Spacer(minLength: 12)
 
-                            if let selectedDefaultAccount {
-                                AccountIconBadge(
-                                    account: selectedDefaultAccount,
-                                    size: 28,
-                                    cornerRadius: 8,
-                                    font: .caption.weight(.semibold)
-                                )
-
-                                Text(selectedDefaultAccount.name)
-                                    .font(.subheadline)
-                                    .foregroundStyle(.secondary)
-                                    .lineLimit(1)
-                            } else {
-                                Text("Samodejno (TRR)")
-                                    .font(.subheadline)
-                                    .foregroundStyle(.secondary)
-                            }
+                            Text(selectedDefaultAccount?.name ?? "Samodejno (TRR)")
+                                .font(.subheadline)
+                                .foregroundStyle(.secondary)
+                                .lineLimit(1)
 
                             Image(systemName: "chevron.up.chevron.down")
                                 .font(.caption2.weight(.semibold))
@@ -226,26 +196,18 @@ struct SettingsView: View {
                         defaultAccountPickerPopover
                             .presentationCompactAdaptation(.popover)
                     }
-                } header: {
-                    Text("Hiter vnos")
-                } footer: {
-                    Text("Pri novi transakciji aplikacija samodejno predizbere TRR. Če TRR ni na voljo, uporabi prvi aktivni račun. Tukaj lahko izbereš drug privzeti račun.")
-                }
 
-                Section {
-                    NavigationLink {
-                        StatementExportView()
+                    Picker(selection: $appearanceMode) {
+                        ForEach(AppAppearance.allCases) { appearance in
+                            Label(appearance.title, systemImage: appearance.systemImage)
+                                .tag(appearance.rawValue)
+                        }
                     } label: {
-                        Label("Izpiski", systemImage: "doc.text")
+                        Label("Videz", systemImage: "circle.lefthalf.filled")
                     }
-                } header: {
-                    Text("Podatki")
-                } footer: {
-                    Text("Ustvari mesečni, letni ali celotni PDF izpisek prihodkov, odhodkov in prenosov.")
-                }
+                    .pickerStyle(.menu)
 
-                Section {
-                    Toggle("Face ID / zaklep naprave", isOn: Binding(
+                    Toggle(isOn: Binding(
                         get: { biometricsEnabled },
                         set: { enabled in
                             if enabled {
@@ -259,19 +221,27 @@ struct SettingsView: View {
                                 biometricsEnabled = false
                             }
                         }
-                    ))
+                    )) {
+                        Label("Face ID / zaklep", systemImage: "faceid")
+                    }
                 } header: {
-                    Text("Varnost")
+                    Text("Aplikacija")
                 } footer: {
-                    Text("Ko je vklopljeno, aplikacija ob ponovnem odpiranju zahteva preverjanje identitete naprave.")
+                    Text("Privzeti račun se samodejno izbere pri novem vnosu. Videz in Face ID veljata samo na tej napravi.")
                 }
 
                 Section {
+                    NavigationLink {
+                        StatementExportView()
+                    } label: {
+                        Label("Izpiski", systemImage: "doc.text")
+                    }
+
                     Button {
                         passwordPurpose = .export
                     } label: {
                         HStack {
-                            Label("Izvozi šifriran backup", systemImage: "lock.doc")
+                            Label("Izvozi backup", systemImage: "lock.doc")
                             Spacer()
                             if isBackupWorking {
                                 SwiftUI.ProgressView()
@@ -283,13 +253,13 @@ struct SettingsView: View {
                     Button {
                         isImporting = true
                     } label: {
-                        Label("Obnovi iz šifriranega backupa", systemImage: "square.and.arrow.down")
+                        Label("Obnovi backup", systemImage: "square.and.arrow.down")
                     }
                     .disabled(isBackupWorking)
                 } header: {
-                    Text("Backup in podatki")
+                    Text("Podatki")
                 } footer: {
-                    Text("Backup je zaščiten z geslom. V9 vključuje investicije, poravnave, zgodovino cen ter celotno zgodovino vrednosti premoženja in obveznosti. Geslo se ne shrani v aplikacijo; brez njega backupa ni mogoče obnoviti. Face ID, videz in nastavitev skritih zneskov ostanejo vezani na napravo.")
+                    Text("Izpiski so namenjeni pregledu in deljenju. Šifriran backup je namenjen obnovitvi podatkov MyFinance.")
                 }
 
                 Section("O aplikaciji") {

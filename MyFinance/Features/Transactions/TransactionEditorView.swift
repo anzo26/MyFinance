@@ -6,6 +6,8 @@ struct TransactionEditorView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.modelContext) private var modelContext
     @AppStorage(AppStorageKeys.defaultTransactionAccountID) private var defaultTransactionAccountID = ""
+    @AppStorage(AppStorageKeys.lastExpenseCategoryID) private var lastExpenseCategoryID = ""
+    @AppStorage(AppStorageKeys.lastIncomeCategoryID) private var lastIncomeCategoryID = ""
     @AppStorage(AppStorageKeys.baseCurrency) private var baseCurrency = "EUR"
 
     @Query(sort: \Account.sortOrder) private var accounts: [Account]
@@ -231,6 +233,7 @@ struct TransactionEditorView: View {
             }
             .task {
                 selectDefaultAccountIfNeeded()
+                selectRememberedCategoryIfNeeded()
 
                 if transaction == nil {
                     await Task.yield()
@@ -245,6 +248,7 @@ struct TransactionEditorView: View {
 
                 if newType != .transfer {
                     transferAccountID = nil
+                    selectRememberedCategoryIfNeeded()
                 } else if transferAccountID == accountID {
                     transferAccountID = nil
                 }
@@ -586,6 +590,29 @@ struct TransactionEditorView: View {
         }
     }
 
+    private func selectRememberedCategoryIfNeeded() {
+        guard transaction == nil, type != .transfer, categoryID == nil else { return }
+
+        let storedID = type == .income ? lastIncomeCategoryID : lastExpenseCategoryID
+        guard let id = UUID(uuidString: storedID),
+              availableCategories.contains(where: { $0.id == id }) else {
+            return
+        }
+
+        categoryID = id
+    }
+
+    private func rememberCategory(_ category: Category?) {
+        guard let category else { return }
+
+        switch category.type {
+        case .expense:
+            lastExpenseCategoryID = category.id.uuidString
+        case .income:
+            lastIncomeCategoryID = category.id.uuidString
+        }
+    }
+
     private func selectDefaultAccountIfNeeded() {
         guard transaction == nil, accountID == nil else { return }
 
@@ -714,6 +741,7 @@ struct TransactionEditorView: View {
 
         do {
             try modelContext.save()
+            rememberCategory(category)
             dismiss()
         } catch {
             modelContext.rollback()
